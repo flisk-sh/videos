@@ -180,7 +180,7 @@ describe('result page', () => {
     expect(policy).toContain("img-src 'self' data: https://flisk.si https://archive.org https://sepiasearch.org;");
     expect(policy).toContain("frame-src 'none';");
     expect(policy).not.toMatch(/img-src[^;]*\shttps:(\s|;)/);
-    expect(policy).toContain("frame-ancestors 'none'");
+    expect(policy).toContain("frame-ancestors 'self' https://analytics.flisk.si");
     const empty = (await run('/?q=ljubljana', fakeFetch({ sepia: () => Response.json({ data: [] }), archive: () => Response.json({ response: { docs: [] } }) }))).headers.get('content-security-policy');
     expect(empty).toContain("img-src 'self' data: https://flisk.si;");
   });

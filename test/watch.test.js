@@ -94,7 +94,7 @@ describe('/watch for a PeerTube video', () => {
     expect(policy).not.toMatch(/frame-src[^;]*https:(\s|;|$)/);
     expect(policy).not.toContain('child-src');
     expect(directive(policy, 'default-src')).toBe("default-src 'none'");
-    expect(directive(policy, 'frame-ancestors')).toBe("frame-ancestors 'none'");
+    expect(directive(policy, 'frame-ancestors')).toBe("frame-ancestors 'self' https://analytics.flisk.si");
     expect(directive(policy, 'img-src')).toBe("img-src 'self' data: https://flisk.si");
     expect(policy.split('video.igem.org')).toHaveLength(2); // the host appears once, in frame-src
   });

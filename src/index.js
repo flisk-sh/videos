@@ -33,7 +33,7 @@ export const csp = ({ imgHosts = [], frameOrigin = null } = {}) => {
     "connect-src 'self' https://analytics.flisk.si https://flisk.sh",
     `frame-src ${frame}`,
     "form-action 'self'",
-    "frame-ancestors 'none'",
+    "frame-ancestors 'self' https://analytics.flisk.si",
     "base-uri 'none'",
   ].join('; ');
 };
