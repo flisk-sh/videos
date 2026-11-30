@@ -45,7 +45,9 @@ export const searchPath = ({ q, src, dur, page } = {}) => {
 
 const FONTS = '<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&display=swap">';
 const BAR = '<script src="https://flisk.si/assets/bar.js" data-product="Videos" data-icon="play" data-accent="#e11d48" data-text="Search open video sources and watch the result." defer></script><script src="https://flisk.si/assets/footer.js" defer></script>';
-const FAVICON = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect width="24" height="24" rx="5.5" fill="#e11d48"/><path d="M9 6.8v10.4L17.4 12z" fill="#fff"/></svg>')}`;
+// Flisk analytics: one deferred script from flisk.sh (allowed by script-src and connect-src in csp()).
+const ANALYTICS = '<script defer data-domain="videos.flisk.si" src="https://flisk.sh/a.js"></script>';
+const FAVICON =`data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect width="24" height="24" rx="5.5" fill="#e11d48"/><path d="M9 6.8v10.4L17.4 12z" fill="#fff"/></svg>')}`;
 
 const CSS = `
 *{box-sizing:border-box}html,body{margin:0}body{font:15px/1.5 Geist,system-ui,-apple-system,Segoe UI,sans-serif;color:#1f2328;background:#fff}
@@ -119,7 +121,7 @@ body{color:#e6e8eb;background:#0f1115}a{color:#fb7185}
 }
 `;
 
-const shell = (title, body, { bar = true, noindex = false } = {}) => `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title><meta name="description" content="videos.flisk.si: search open video sources (PeerTube and the Internet Archive) and watch the result. Not YouTube.">${noindex ? '<meta name="robots" content="noindex">' : ''}<link rel="icon" href="${FAVICON}">${bar ? SEARCH_LINK : ''}${FONTS}<style>${CSS}</style></head><body>${BAR}${body}</body></html>`;
+const shell = (title, body, { bar = true, noindex = false } = {}) => `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title><meta name="description" content="videos.flisk.si: search open video sources (PeerTube and the Internet Archive) and watch the result. Not YouTube.">${noindex ? '<meta name="robots" content="noindex">' : ''}<link rel="icon" href="${FAVICON}">${bar ? SEARCH_LINK : ''}${FONTS}<style>${CSS}</style>${ANALYTICS}</head><body>${BAR}${body}</body></html>`;
 
 const logo = (size) => `<a class="logo" href="/"><i style="width:${size}px;height:${size}px">${ICON.play(Math.round(size * 0.62))}</i><b>videos<span>.</span>flisk</b></a>`;
 

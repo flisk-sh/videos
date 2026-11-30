@@ -12,6 +12,18 @@ const imgSrc = (res) => /img-src ([^;]*);/.exec(res.headers.get('content-securit
 const manySepia = () => Response.json({ total: 30, data: Array.from({ length: 16 }, (_, i) => ({ uuid: `aaaaaaaa-0000-4000-8000-${String(i).padStart(12, '0')}`, name: `Popular ${i}`, duration: 120, views: 100 - i, publishedAt: '2026-11-01T00:00:00Z', thumbnailUrl: 'https://sepiasearch.org/images-proxy/p', channel: { displayName: `Chan ${i}`, host: 'tube.example.org' } })) });
 const manyArchive = () => Response.json({ response: { numFound: 99, docs: Array.from({ length: 14 }, (_, i) => ({ identifier: `classic-${i}`, title: `Classic ${i}`, creator: 'Someone', date: '1930-01-01T00:00:00Z', downloads: 1000 - i, runtime: '00:10:00' })) } });
 
+describe('Flisk analytics snippet', () => {
+  test('every HTML page has the snippet in <head>, and the CSP allows flisk.sh', async () => {
+    const snippet = '<script defer data-domain="videos.flisk.si" src="https://flisk.sh/a.js"></script>';
+    const home = await (await run('/')).text();
+    const head = home.slice(0, home.indexOf('</head>'));
+    expect(head).toContain(snippet);
+    const res = await run('/');
+    expect(res.headers.get('content-security-policy')).toContain('script-src https://flisk.si https://flisk.sh');
+    expect(res.headers.get('content-security-policy')).toContain('connect-src \'self\' https://analytics.flisk.si https://flisk.sh');
+  });
+});
+
 describe('home page', () => {
   test('topic chips, both rows from fixtures, how it works, and the usual home basics', async () => {
     const r = await run('/');
