@@ -44,7 +44,7 @@ export const searchPath = ({ q, src, dur, page } = {}) => {
 };
 
 const FONTS = '<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&display=swap">';
-const BAR = '<script src="https://flisk.si/assets/bar.js" data-product="Videos" data-icon="play" data-accent="#e11d48" data-text="Search open video sources and watch the result." defer></script>';
+const BAR = '<script src="https://flisk.si/assets/bar.js" data-product="Videos" data-icon="play" data-accent="#e11d48" data-text="Search open video sources and watch the result." defer></script><script src="https://flisk.si/assets/footer.js" defer></script>';
 const FAVICON = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect width="24" height="24" rx="5.5" fill="#e11d48"/><path d="M9 6.8v10.4L17.4 12z" fill="#fff"/></svg>')}`;
 
 const CSS = `

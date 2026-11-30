@@ -21,6 +21,7 @@ describe('home page', () => {
     expect(h).toContain('name="q"');
     expect(h).toContain('not YouTube');
     expect(h).toContain('https://flisk.si/assets/bar.js');
+    expect(h).toContain('https://flisk.si/assets/footer.js');
     expect(r.headers.get('content-security-policy')).toContain("frame-src 'none'");
     for (const t of TOPICS) expect(h).toContain(`<a class="chip" href="/?q=${t.toLowerCase()}">${t}</a>`);
     expect(TOPICS).toEqual(['Science', 'Nature', 'Space', 'History', 'Music', 'Documentary', 'Education', 'Technology', 'Art', 'Cooking', 'Sport', 'Travel']);
