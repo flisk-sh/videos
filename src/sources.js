@@ -3,7 +3,7 @@
 //   archive:  the Internet Archive's advanced search, restricted to mediatype:movies
 // Not YouTube, and nothing from YouTube's private APIs. Each source gets at most one request per page view, its answer
 // is kept 10 minutes in the Cache API, and a source that fails never fails the page: the other one is shown.
-import { cleanQuery, validHost, validId, httpsImage, inBucket, DURATIONS } from './validate.js';
+import { cleanQuery, validHost, validId, httpsImage, inBucket, DURATIONS, MAX_PAGE } from './validate.js';
 
 export const UA = 'flisk-videos/1.0 (https://videos.flisk.si)';
 export const PAGE_SIZE = 20;
@@ -196,7 +196,7 @@ export async function searchVideos({ q, src = 'all', page = 1, dur = null }, { f
   const sources = { peertube: 'skipped', archive: 'skipped' };
   wanted.forEach((s, i) => (sources[s] = answers[i] ? 'ok' : 'failed'));
   const ok = answers.filter(Boolean);
-  return { results: interleave(ok.map((a) => a.items), PAGE_SIZE), sources, hasMore: ok.some((a) => a.full), page };
+  return { results: interleave(ok.map((a) => a.items), PAGE_SIZE), sources, hasMore: page < MAX_PAGE && ok.some((a) => a.full), page };
 }
 
 // ---- the home page: two rows, at most two requests per home view, kept 15 minutes as one finished piece of data ----

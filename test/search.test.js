@@ -2,9 +2,20 @@ import { describe, expect, test } from 'bun:test';
 import { handle } from '../src/index.js';
 import { parseSepia, parseArchive, seconds, plain, interleave, searchVideos, UA } from '../src/sources.js';
 import { fmtDuration, fmtViews, fmtDate } from '../src/page.js';
+import { MAX_PAGE } from '../src/validate.js';
 import { SEPIA, ARCHIVE, fakeFetch, fakeCache } from './fakes.js';
 
 const run = (path, fetch = fakeFetch(), init, cache = null) => handle(new Request(`https://videos.flisk.si${path}`, init), {}, { fetch, cache });
+
+const fullPage = () => fakeFetch({
+  sepia: () => Response.json({
+    data: Array.from({ length: 10 }, (_, i) => ({
+      uuid: `aaaaaaaa-0000-4000-8000-${String(i).padStart(12, '0')}`,
+      name: `Video ${i}`,
+      channel: { host: 'a.example.org' },
+    })),
+  }),
+});
 
 describe('parsing SepiaSearch (PeerTube)', () => {
   test('a good answer becomes results; bad host, live and nsfw entries are dropped', () => {
@@ -195,14 +206,21 @@ describe('result page', () => {
     expect(h).toContain('<input type="hidden" name="dur" value="short">');
   });
   test('"More videos" appears when a source returned a full page, and page 2 asks the sources for page 2', async () => {
-    const full = { data: Array.from({ length: 10 }, (_, i) => ({ uuid: `aaaaaaaa-0000-4000-8000-${String(i).padStart(12, '0')}`, name: `Video ${i}`, channel: { host: 'a.example.org' } })) };
-    const f = fakeFetch({ sepia: () => Response.json(full) });
+    const f = fullPage();
     const h = await (await run('/?q=x&page=2', f)).text();
     expect(h).toContain('href="/?q=x&amp;page=3" rel="next"');
     expect(h).toContain('href="/?q=x" rel="prev"');
     expect(new URL(f.calls.find((c) => c.url.includes('sepiasearch')).url).searchParams.get('start')).toBe('10');
     const last = await (await run('/?q=x')).text();
     expect(last).not.toContain('rel="next"');
+  });
+  test('a full last page keeps Previous and a page number, without linking outside the supported range', async () => {
+    const response = await run(`/?q=x&page=${MAX_PAGE}`, fullPage());
+    expect(response.status).toBe(200);
+    const html = await response.text();
+    expect(html).toContain(`page ${MAX_PAGE}`);
+    expect(html).toContain(`href="/?q=x&amp;page=${MAX_PAGE - 1}" rel="prev"`);
+    expect(html).not.toContain('rel="next"');
   });
   test('one source down: a note and the other source\'s results; both down: a message, no crash', async () => {
     const one = await (await run('/?q=x', fakeFetch({ sepia: () => new Response('', { status: 502 }) }))).text();
@@ -231,6 +249,16 @@ describe('result page', () => {
 });
 
 describe('API /api/search', () => {
+  test('hasMore respects the public page limit even when the source returns a full page', async () => {
+    for (const [page, hasMore] of [[MAX_PAGE - 1, true], [MAX_PAGE, false]]) {
+      const fetch = fullPage();
+      const response = await run(`/api/search?q=x&page=${page}`, fetch);
+      expect(response.status).toBe(200);
+      expect(await response.json()).toMatchObject({ page, hasMore });
+      expect(fetch.calls).toHaveLength(2);
+    }
+  });
+
   test('returns { q, results } with the documented fields, CORS open and no cookies', async () => {
     const r = await run('/api/search?q=ljubljana');
     expect(r.status).toBe(200);
