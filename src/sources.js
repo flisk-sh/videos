@@ -20,7 +20,7 @@ const first = (v) => (Array.isArray(v) ? v.find((x) => typeof x === 'string') : 
 export function plain(html, n) {
   const s = String(first(html) ?? '')
     .replace(/<(?:br|\/p|\/div|\/li|\/h\d)\b[^>]*>/gi, '\n')
-    .replace(/<[^>]*>/g, '')
+    .split("<").map((part, i) => (!i ? part : /^[\s\d=-]/.test(part) ? "<" + part : part.slice(part.indexOf(">") + 1))).join("")
     .replace(/&(?:amp|lt|gt|quot|#39|#x27|nbsp);/g, (m) => entities[m])
     .replace(/[^\S\n]+/g, ' ')
     .replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, '')
