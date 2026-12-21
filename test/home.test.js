@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import { handle } from '../src/index.js';
 import { homeFeeds, spread, popularUrl, archiveUrl, HOME_SECONDS, CLASSICS, UA } from '../src/sources.js';
 import { homePage, TOPICS } from '../src/page.js';
-import { SEPIA, ARCHIVE, fakeFetch, fakeCache } from './fakes.js';
+import { SEPIA, ARCHIVE, fakeFetch, fakeCache, htmlOf, expectEscapedTitles } from './fakes.js';
 
 const run = (path = '/', fetch = fakeFetch(), init, cache = null) => handle(new Request(`https://videos.flisk.si${path}`, init), {}, { fetch, cache });
 const down = () => new Response('boom', { status: 500 });
@@ -27,9 +27,7 @@ describe('Flisk analytics snippet', () => {
 describe('home page', () => {
   test('topic chips, both rows from fixtures, how it works, and the usual home basics', async () => {
     const r = await run('/');
-    expect(r.status).toBe(200);
-    expect(r.headers.get('content-type')).toContain('text/html');
-    const h = await r.text();
+    const h = await htmlOf(r, expect);
     expect(h).toContain('name="q"');
     expect(h).toContain('not YouTube');
     expect(h).toContain('https://flisk.si/assets/bar.js');
@@ -59,10 +57,7 @@ describe('home page', () => {
   });
   test('remote text in titles and channels is escaped', async () => {
     const h = await (await run('/')).text();
-    expect(h).toContain('Ljubljana &lt;b&gt;iGEM&lt;/b&gt; 2006');
-    expect(h).toContain('2006 &lt;i&gt;Jamboree&lt;/i&gt;');
-    expect(h).not.toContain('<b>iGEM</b>');
-    expect(h).not.toContain('<i>Jamboree</i>');
+    expectEscapedTitles(h, expect);
     const evil = fakeFetch({ sepia: () => Response.json({ data: [{ uuid: '11111111-2222-4333-8444-555555555555', name: '"><script>alert(1)</script>', channel: { displayName: '<img src=x onerror=1>', host: 'tube.example.org' } }] }) });
     const e = await (await run('/', evil)).text();
     expect(e).not.toContain('<script>alert(1)');
