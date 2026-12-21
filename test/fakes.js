@@ -50,3 +50,16 @@ export function fakeCache() {
 }
 
 export const PEERTUBE_VIDEO = { name: 'A <script>alert(1)</script> video', description: 'Line one\nLine <b>two</b> & more', channel: { displayName: 'Chan <x>' }, account: { displayName: 'Acct' }, duration: 754, views: 1234, publishedAt: '2020-05-06T07:08:09Z' };
+
+// Shared checks of the page tests: a 200 HTML answer (returns its text), and the escaped fixture titles of SEPIA and ARCHIVE.
+export async function htmlOf(res, expect) {
+  expect(res.status).toBe(200);
+  expect(res.headers.get('content-type')).toContain('text/html');
+  return res.text();
+}
+export function expectEscapedTitles(h, expect) {
+  expect(h).toContain('Ljubljana &lt;b&gt;iGEM&lt;/b&gt; 2006');
+  expect(h).toContain('2006 &lt;i&gt;Jamboree&lt;/i&gt;');
+  expect(h).not.toContain('<b>iGEM</b>');
+  expect(h).not.toContain('<i>Jamboree</i>');
+}

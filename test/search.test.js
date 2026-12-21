@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import { handle } from '../src/index.js';
 import { parseSepia, parseArchive, seconds, plain, interleave, searchVideos, UA } from '../src/sources.js';
 import { fmtDuration, fmtViews, fmtDate } from '../src/page.js';
-import { SEPIA, ARCHIVE, fakeFetch, fakeCache } from './fakes.js';
+import { SEPIA, ARCHIVE, fakeFetch, fakeCache, htmlOf, expectEscapedTitles } from './fakes.js';
 
 const run = (path, fetch = fakeFetch(), init, cache = null) => handle(new Request(`https://videos.flisk.si${path}`, init), {}, { fetch, cache });
 
@@ -152,13 +152,8 @@ describe('caching', () => {
 describe('result page', () => {
   test('shows thumbnail, title, channel, duration, views or date and the source; remote text is escaped', async () => {
     const r = await run('/?q=ljubljana');
-    expect(r.status).toBe(200);
-    expect(r.headers.get('content-type')).toContain('text/html');
-    const h = await r.text();
-    expect(h).toContain('Ljubljana &lt;b&gt;iGEM&lt;/b&gt; 2006');
-    expect(h).toContain('2006 &lt;i&gt;Jamboree&lt;/i&gt;');
-    expect(h).not.toContain('<b>iGEM</b>');
-    expect(h).not.toContain('<i>Jamboree</i>');
+    const h = await htmlOf(r, expect);
+    expectEscapedTitles(h, expect);
     expect(h).toContain('src="https://sepiasearch.org/images-proxy/abc/def"');
     expect(h).toContain('src="https://archive.org/services/img/ljubljana-film"');
     expect(h).toContain('17:51'); // 1071 s
