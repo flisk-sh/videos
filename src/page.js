@@ -44,7 +44,7 @@ export const searchPath = ({ q, src, dur, page } = {}) => {
   return p.length ? `/?${p.join('&')}` : '/';
 };
 
-const FONTS = '<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&display=swap">';
+const FONTS = '<link rel="stylesheet" href="/fonts/fonts-b68c9970.css">';
 const BAR = '<script src="https://flisk.si/assets/bar.js" data-product="Videos" data-icon="videos" data-accent="#e11d48" data-text="Search open video sources and watch the result." defer></script><script src="https://flisk.si/assets/footer.js" defer></script>';
 // Flisk analytics: one deferred script from flisk.sh (allowed by script-src and connect-src in csp()).
 const ANALYTICS = '<script defer data-domain="videos.flisk.si" src="https://flisk.sh/a.js"></script>';
