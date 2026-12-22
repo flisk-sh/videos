@@ -1,5 +1,6 @@
 // The pages of videos.flisk.si: home, results, watch. Server-rendered HTML, no framework, no build step. Every remote
 // string (titles, channels, descriptions, hosts) goes through esc(); nothing remote is ever put in as markup.
+import { ICON_SVG } from './icon.js';
 import { SEARCH_LINK } from './opensearch.js';
 import { SOURCE_NAMES } from './sources.js';
 import { embedUrl, originalUrl } from './watch.js';
@@ -44,10 +45,10 @@ export const searchPath = ({ q, src, dur, page } = {}) => {
 };
 
 const FONTS = '<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&display=swap">';
-const BAR = '<script src="https://flisk.si/assets/bar.js" data-product="Videos" data-icon="play" data-accent="#e11d48" data-text="Search open video sources and watch the result." defer></script><script src="https://flisk.si/assets/footer.js" defer></script>';
+const BAR = '<script src="https://flisk.si/assets/bar.js" data-product="Videos" data-icon="videos" data-accent="#e11d48" data-text="Search open video sources and watch the result." defer></script><script src="https://flisk.si/assets/footer.js" defer></script>';
 // Flisk analytics: one deferred script from flisk.sh (allowed by script-src and connect-src in csp()).
 const ANALYTICS = '<script defer data-domain="videos.flisk.si" src="https://flisk.sh/a.js"></script>';
-const FAVICON =`data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect width="24" height="24" rx="5.5" fill="#e11d48"/><path d="M9 6.8v10.4L17.4 12z" fill="#fff"/></svg>')}`;
+const FAVICON = `data:image/svg+xml,${encodeURIComponent(ICON_SVG)}`;
 
 const CSS = `
 *{box-sizing:border-box}html,body{margin:0}body{font:15px/1.5 Geist,system-ui,-apple-system,Segoe UI,sans-serif;color:#1f2328;background:#fff}
@@ -58,7 +59,7 @@ a{color:#be123c;text-decoration:none}a:hover{text-decoration:underline}
 .ib{display:inline-grid;place-items:center;width:36px;height:36px;border-radius:50%;border:0;background:transparent;color:#5f6368;cursor:pointer;flex:none}
 .ib:hover{background:#f1f3f4;text-decoration:none}.ib.go{color:#e11d48}
 .logo{font-weight:700;font-size:22px;letter-spacing:-.02em;color:#1f2328;display:inline-flex;align-items:center;gap:8px}.logo b{font-weight:inherit}.logo span{color:#e11d48}.logo:hover{text-decoration:none}
-.logo i{display:inline-grid;place-items:center;border-radius:22%;background:#e11d48;color:#fff;font-style:normal}
+.logo img{display:block}
 .home{display:flex;flex-direction:column;align-items:center;padding:44px 24px 8px}
 .home .logo{font-size:44px;margin-bottom:26px}.home form{width:min(620px,100%)}
 .home .tag{color:#5f6368;margin:16px 0 0;text-align:center;max-width:560px;font-size:14px}
@@ -123,7 +124,7 @@ body{color:#e6e8eb;background:#0f1115}a{color:#fb7185}
 
 const shell = (title, body, { bar = true, noindex = false } = {}) => `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title><meta name="description" content="videos.flisk.si: search open video sources (PeerTube and the Internet Archive) and watch the result. Not YouTube.">${noindex ? '<meta name="robots" content="noindex">' : ''}<link rel="icon" href="${FAVICON}">${bar ? SEARCH_LINK : ''}${FONTS}<style>${CSS}</style>${ANALYTICS}</head><body>${BAR}${body}</body></html>`;
 
-const logo = (size) => `<a class="logo" href="/"><i style="width:${size}px;height:${size}px">${ICON.play(Math.round(size * 0.62))}</i><b>videos<span>.</span>flisk</b></a>`;
+const logo = (size) => `<a class="logo" href="/"><img src="/icon.svg" width="${size}" height="${size}" alt=""><b>videos<span>.</span>flisk</b></a>`;
 
 // The filters (source, length) ride along as hidden fields, so a new search keeps them.
 const searchBox = (q, { src, dur } = {}, autofocus = false) => `<form class="box" action="/" method="get" role="search"><input name="q" value="${esc(q)}" aria-label="Search videos" placeholder="Search open videos" autocomplete="off" maxlength="200"${autofocus ? ' autofocus' : ''}>${src && src !== 'all' ? `<input type="hidden" name="src" value="${esc(src)}">` : ''}${dur ? `<input type="hidden" name="dur" value="${esc(dur)}">` : ''}<button class="ib go" type="submit" aria-label="Search">${ICON.search(20)}</button></form>`;
