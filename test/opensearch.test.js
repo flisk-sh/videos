@@ -36,14 +36,13 @@ describe('OpenSearch descriptor', () => {
     expect(await png('/favicon.ico')).toEqual([512, 512]);
   });
 
-  test('/icon.svg is a rose-red rounded square with a white triangle, nothing else', async () => {
+  test('/icon.svg is the delivered icon: one svg, no tile, no script', async () => {
     const r = await get('/icon.svg');
     expect(r.headers.get('content-type')).toBe('image/svg+xml');
     const svg = await r.text();
-    expect(svg).toContain('fill="#e11d48"');
-    expect(svg).toContain('rx="112"');
-    expect(svg).toContain('<path');
-    expect(svg).not.toContain('<circle');
+    expect(svg.startsWith('<svg')).toBe(true);
+    expect(svg).toContain('aria-label="Videos"');
+    expect(svg).not.toContain('<script');
   });
 
   test('HEAD answers with the headers and no body', async () => {

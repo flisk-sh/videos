@@ -10,8 +10,8 @@ import { searchVideos, homeFeeds } from './sources.js';
 import { videoDetails, embedOrigin } from './watch.js';
 import { homePage, resultsPage, watchPage, messagePage, watchPath } from './page.js';
 import { cleanQuery, validHost, validId, pageNumber, DURATIONS } from './validate.js';
-import { ICON_SVG, ICON_PNG_BASE64 } from './icon.js';
-import { ICON_16_PNG_BASE64 } from './icon-16.js';
+import { ICON_SVG, FAVICON_ICO_BASE64 } from './icon.js';
+import { ICON_512_PNG_BASE64 } from './icon-512.js';
 import { openSearchXml, OPENSEARCH_TYPE } from './opensearch.js';
 
 const selfOrigin = (env) => String(env.PUBLIC_ORIGIN || 'https://videos.flisk.si').replace(/\/+$/, '');
@@ -51,6 +51,12 @@ export const json = (data, status = 200, cache = status === 200) =>
   new Response(JSON.stringify(data), { status, headers: { ...BASE_HEADERS, 'content-type': 'application/json; charset=utf-8', 'access-control-allow-origin': '*', 'cache-control': cache ? 'public, max-age=300' : 'no-store' } });
 
 const bytes = (b64) => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+// The 16x16 PNG for the search engine entry is the first image inside the delivered favicon.ico (no second copy of the icon).
+const icon16 = () => {
+  const ico = bytes(FAVICON_ICO_BASE64);
+  const v = new DataView(ico.buffer);
+  return ico.slice(v.getUint32(18, true), v.getUint32(18, true) + v.getUint32(14, true));
+};
 const thumbHosts = (results) => results.map((r) => { try { return new URL(r.thumbnail).hostname; } catch { return ''; } }).filter(Boolean);
 
 // The one shape of a result that the API returns.
@@ -117,9 +123,9 @@ async function route(request, env, deps) {
       return search(url, self, deps);
     case '/icon-512.png':
     case '/favicon.ico': // the PNG: browsers read PNG data at this path
-      return new Response(bytes(ICON_PNG_BASE64), { headers: { ...BASE_HEADERS, 'content-type': 'image/png', 'cache-control': 'public, max-age=86400' } });
+      return new Response(bytes(ICON_512_PNG_BASE64), { headers: { ...BASE_HEADERS, 'content-type': 'image/png', 'cache-control': 'public, max-age=86400' } });
     case '/icon-16.png': // the search engine's icon in Dia, Chrome and Edge (they take only 16x16)
-      return new Response(bytes(ICON_16_PNG_BASE64), { headers: { ...BASE_HEADERS, 'content-type': 'image/png', 'cache-control': 'public, max-age=86400' } });
+      return new Response(icon16(), { headers: { ...BASE_HEADERS, 'content-type': 'image/png', 'cache-control': 'public, max-age=86400' } });
     case '/icon.svg':
       return new Response(ICON_SVG, { headers: { ...BASE_HEADERS, 'content-type': 'image/svg+xml', 'cache-control': 'public, max-age=86400' } });
     case '/opensearch.xml':
