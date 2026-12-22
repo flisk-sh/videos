@@ -26,8 +26,8 @@ export const csp = ({ imgHosts = [], frameOrigin = null } = {}) => {
   const images = [...new Set(imgHosts.filter(validHost))].sort().map((h) => `https://${h}`);
   return [
     "default-src 'none'",
-    "style-src 'unsafe-inline' https://fonts.googleapis.com",
-    'font-src https://fonts.gstatic.com',
+    "style-src 'self' 'unsafe-inline'",
+    'font-src \'self\'',
     "script-src https://flisk.si https://flisk.sh",
     `img-src ${["'self'", 'data:', 'https://flisk.si', ...images].join(' ')}`,
     "connect-src 'self' https://analytics.flisk.si https://flisk.sh",
