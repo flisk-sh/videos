@@ -190,32 +190,35 @@ describe('result page', () => {
     const empty = (await run('/?q=ljubljana', fakeFetch({ sepia: () => Response.json({ data: [] }), archive: () => Response.json({ response: { docs: [] } }) }))).headers.get('content-security-policy');
     expect(empty).toContain("img-src 'self' data: https://flisk.si;");
   });
-  test('filters are plain links with query params and keep the query', async () => {
+  test('filters are form buttons, not links a crawler can follow, and keep the query', async () => {
     const h = await (await run('/?q=ljubljana&dur=short&src=archive')).text();
-    expect(h).toContain('href="/?q=ljubljana&amp;src=archive"'); // "Any length" keeps the source
-    expect(h).toContain('href="/?q=ljubljana&amp;src=archive&amp;dur=long"'); // changing the length keeps the source
-    expect(h).toContain('href="/?q=ljubljana&amp;dur=short"'); // source "All" is the default, so it is left out, length stays
-    expect(h).toContain('href="/?q=ljubljana&amp;src=peertube&amp;dur=short"');
-    expect(h).toContain('<a class="pill on" href="/?q=ljubljana&amp;src=archive&amp;dur=short">Short (under 4 min)</a>');
-    expect(h).toContain('<a class="pill on" href="/?q=ljubljana&amp;src=archive&amp;dur=short">Internet Archive</a>');
-    expect(h).toContain('<input type="hidden" name="dur" value="short">');
+    const q = '<input type="hidden" name="q" value="ljubljana">';
+    const [archive, short] = ['<input type="hidden" name="src" value="archive">', '<input type="hidden" name="dur" value="short">'];
+    expect(h).toContain(`<form class="go" action="/" method="get">${q}${archive}<button class="pill" type="submit">Any length</button></form>`); // keeps the source
+    expect(h).toContain(`<form class="go" action="/" method="get">${q}${archive}<input type="hidden" name="dur" value="long"><button class="pill" type="submit">Long (over 20 min)</button></form>`);
+    expect(h).toContain(`<form class="go" action="/" method="get">${q}${short}<button class="pill" type="submit">All sources</button></form>`); // "All" is the default, so it is left out
+    expect(h).toContain(`<form class="go" action="/" method="get">${q}<input type="hidden" name="src" value="peertube">${short}<button class="pill" type="submit">PeerTube</button></form>`);
+    expect(h).toContain(`${q}${archive}${short}<button class="pill on" type="submit">Short (under 4 min)</button>`);
+    expect(h).toContain(`${q}${archive}${short}<button class="pill on" type="submit">Internet Archive</button>`);
+    // the only links on a results page lead to a video, the home page or another site: never to another search
+    expect(h).not.toMatch(/href="\/\?/);
   });
   test('"More videos" appears when a source returned a full page, and page 2 asks the sources for page 2', async () => {
     const f = fullPage();
     const h = await (await run('/?q=x&page=2', f)).text();
-    expect(h).toContain('href="/?q=x&amp;page=3" rel="next"');
-    expect(h).toContain('href="/?q=x" rel="prev"');
+    expect(h).toContain('<form class="go" action="/" method="get"><input type="hidden" name="q" value="x"><input type="hidden" name="page" value="3"><button type="submit">More videos</button></form>');
+    expect(h).toContain('<form class="go" action="/" method="get"><input type="hidden" name="q" value="x"><button type="submit">Previous</button></form>');
     expect(new URL(f.calls.find((c) => c.url.includes('sepiasearch')).url).searchParams.get('start')).toBe('10');
     const last = await (await run('/?q=x')).text();
-    expect(last).not.toContain('rel="next"');
+    expect(last).not.toContain('More videos');
   });
   test('a full last page keeps Previous and a page number, without linking outside the supported range', async () => {
     const response = await run(`/?q=x&page=${MAX_PAGE}`, fullPage());
     expect(response.status).toBe(200);
     const html = await response.text();
     expect(html).toContain(`page ${MAX_PAGE}`);
-    expect(html).toContain(`href="/?q=x&amp;page=${MAX_PAGE - 1}" rel="prev"`);
-    expect(html).not.toContain('rel="next"');
+    expect(html).toContain(`<input type="hidden" name="q" value="x"><input type="hidden" name="page" value="${MAX_PAGE - 1}"><button type="submit">Previous</button>`);
+    expect(html).not.toContain('More videos');
   });
   test('one source down: a note and the other source\'s results; both down: a message, no crash', async () => {
     const one = await (await run('/?q=x', fakeFetch({ sepia: () => new Response('', { status: 502 }) }))).text();

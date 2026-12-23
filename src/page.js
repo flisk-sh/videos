@@ -44,6 +44,13 @@ export const searchPath = ({ q, src, dur, page } = {}) => {
   return p.length ? `/?${p.join('&')}` : '/';
 };
 
+// A search as a form button, not a link: a crawler follows links, so links from a watch page to a search and from a search to
+// its filters and pages made an endless walk that ran the Worker for each step (flisk-sh/gel ADR 0019, Dec 23). The address
+// a click leads to is the same as searchPath gives.
+const hiddenField = (name, value) => `<input type="hidden" name="${name}" value="${esc(value)}">`;
+export const searchButton = (cls, { q, src, dur, page } = {}, inner) =>
+  `<form class="go" action="/" method="get">${q ? hiddenField('q', q) : ''}${src && src !== 'all' ? hiddenField('src', src) : ''}${dur ? hiddenField('dur', dur) : ''}${page && page > 1 ? hiddenField('page', page) : ''}<button${cls ? ` class="${cls}"` : ''} type="submit">${inner}</button></form>`;
+
 // Flisk Sans: one stylesheet from flisk.si, its font files come from raw.githubusercontent.com (allowed in csp()). No font files live in this repo.
 export const FONTS = '<link rel="stylesheet" href="https://flisk.si/assets/fonts/flisk-sans.css?v=1">';
 const BAR = '<script src="https://flisk.si/assets/bar.js" data-product="Videos" data-icon="videos" data-accent="#e11d48" data-text="Search open video sources and watch the result." defer></script><script src="https://flisk.si/assets/footer.js" defer></script>';
@@ -82,7 +89,9 @@ main{padding:18px 24px 60px}
 .v h3 a{color:#1f2328}.v p{margin:0;color:#4d5156;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .srcb{display:inline-block;margin-top:5px;padding:1px 8px;border-radius:10px;background:#f1f3f4;color:#4d5156;font-size:12px}
 .srcb.archive{background:#eff6ff;color:#1e40af}.srcb.peertube{background:#fff1f2;color:#9f1239}
-.pager{display:flex;gap:10px;margin-top:28px}.pager a{padding:8px 18px;border:1px solid #e1e3e6;border-radius:20px;color:#1f2328;font-weight:500}.pager a:hover{border-color:#c4c7cc;text-decoration:none}
+.pager{display:flex;gap:10px;margin-top:28px}.pager button{padding:8px 18px;border:1px solid #e1e3e6;border-radius:20px;color:#1f2328;font-weight:500}.pager button:hover{border-color:#c4c7cc}
+form.go{display:contents}
+:where(form.go button){font-family:inherit;font-size:inherit;line-height:inherit;background:transparent;cursor:pointer}
 .empty{color:#4d5156}.empty b{color:#202124}
 footer.f{padding:0 24px 40px;color:#5a5f64;font-size:12px;max-width:720px}
 .watch{max-width:1080px;margin:0 auto}
@@ -109,14 +118,14 @@ section.rowsec{margin:0 0 30px}section.rowsec h2,.how h2{font-size:18px;line-hei
 body{color:#e6e8eb;background:#0f1115}a{color:#fb7185}
 .box{background:#171a20;border-color:#2a2e35;box-shadow:none}.box:focus-within{border-color:#fb7185;box-shadow:none}
 .ib{color:#b4bac0}.ib:hover{background:#23272e}.ib.go{color:#fb7185}
-.logo,.v h3 a,.watch .by b,.pager a,.btn{color:#e6e8eb}.empty b{color:#f1f3f4}
+.logo,.v h3 a,.watch .by b,.pager button,.btn{color:#e6e8eb}.empty b{color:#f1f3f4}
 .home .tag,.v p,.watch .by,.empty,.meta,.filters label,footer.f,section.rowsec h2 small{color:#b4bac0}
 .chip{background:#171a20;border-color:#2a2e35;color:#d2d5d9}.chip:hover{border-color:#4a4f58}
 .pill{border-color:#2a2e35;color:#d2d5d9}.pill:hover{border-color:#4a4f58}.pill.on{background:#3b1220;border-color:#9f1239;color:#fecdd3}
 .note{background:#2a1a0c;border-color:#7c3a12;color:#fdba74}
 .v .th{background-color:#23272e}
 .srcb{background:#23272e;color:#c0c5ca}.srcb.archive{background:#13233f;color:#93c5fd}.srcb.peertube{background:#3b1220;color:#fda4af}
-.pager a,.btn{border-color:#2a2e35}.pager a:hover,.btn:hover{border-color:#4a4f58}
+.pager button,.btn{border-color:#2a2e35}.pager button:hover,.btn:hover{border-color:#4a4f58}
 .btn.main{background:#e11d48;border-color:#e11d48;color:#fff}.btn.main:hover{background:#be123c}
 .desc{background:#171a20;color:#d2d5d9}
 .how{background:#171a20;border-color:#2a2e35}.how p{color:#c4c8cd}.how code,.how pre{background:#23272e}
@@ -163,7 +172,7 @@ const card = (r) =>
 
 export function resultsPage({ q, src, dur, page, results, sources, hasMore }) {
   const f = { q, src, dur };
-  const filters = `<div class="filters"><div><label>Length</label>${DUR_FILTERS.map(([k, label]) => `<a class="pill${(dur || null) === k ? ' on' : ''}" href="${esc(searchPath({ q, src, dur: k }))}">${esc(label)}</a>`).join('')}</div><div><label>Source</label>${SRC_FILTERS.map(([k, label]) => `<a class="pill${src === k ? ' on' : ''}" href="${esc(searchPath({ q, src: k, dur }))}">${esc(label)}</a>`).join('')}</div></div>`;
+  const filters = `<div class="filters"><div><label>Length</label>${DUR_FILTERS.map(([k, label]) => searchButton(`pill${(dur || null) === k ? ' on' : ''}`, { q, src, dur: k }, esc(label))).join('')}</div><div><label>Source</label>${SRC_FILTERS.map(([k, label]) => searchButton(`pill${src === k ? ' on' : ''}`, { q, src: k, dur }, esc(label))).join('')}</div></div>`;
   const failed = Object.keys(sources).filter((s) => sources[s] === 'failed');
   const alive = Object.keys(sources).filter((s) => sources[s] === 'ok');
   let note = '';
@@ -174,7 +183,7 @@ export function resultsPage({ q, src, dur, page, results, sources, hasMore }) {
     : failed.length && !alive.length
       ? ''
       : `<p class="empty"><b>No videos for “${esc(q)}”.</b> Try other words${dur || src !== 'all' ? ', or <a href="' + esc(searchPath({ q })) + '">clear the filters</a>' : ''}.</p>`;
-  const pager = page > 1 || hasMore ? `<nav class="pager" aria-label="Pages">${page > 1 ? `<a href="${esc(searchPath({ ...f, page: page - 1 }))}" rel="prev">Previous</a>` : ''}${hasMore ? `<a href="${esc(searchPath({ ...f, page: page + 1 }))}" rel="next">More videos</a>` : ''}</nav>` : '';
+  const pager = page > 1 || hasMore ? `<nav class="pager" aria-label="Pages">${page > 1 ? searchButton('', { ...f, page: page - 1 }, 'Previous') : ''}${hasMore ? searchButton('', { ...f, page: page + 1 }, 'More videos') : ''}</nav>` : '';
   return shell(`${q} - videos.flisk.si`, `<header class="top">${logo(30)}${searchBox(q, f)}</header>${filters}<main>${note}${body}${pager}</main><footer class="f">Results come from open video sources: PeerTube (through SepiaSearch) and the Internet Archive. Not YouTube.</footer>`, { noindex: true });
 }
 
@@ -185,10 +194,9 @@ export function watchPage({ src, host, id, video, q }) {
   const title = video?.title || (src === 'archive' ? id : `Video on ${host}`);
   const site = src === 'peertube' ? host : 'archive.org';
   const meta = video ? [video.views != null ? fmtViews(video.views, src === 'archive' ? 'download' : 'view') : '', fmtDate(video.published), video.duration != null ? fmtDuration(video.duration) : ''].filter(Boolean).join(' · ') : '';
-  const more = `/?q=${encodeURIComponent(q || title)}`;
   return shell(
     `${title} - videos.flisk.si`,
-    `<header class="top">${logo(30)}${searchBox('')}</header><main><div class="watch"><div class="player"><iframe src="${esc(embedUrl(target))}" title="${esc(title)}" sandbox="allow-scripts allow-same-origin allow-popups allow-presentation" referrerpolicy="no-referrer" allow="fullscreen" loading="lazy"></iframe></div><h1>${esc(title)}</h1><p class="by">${video?.channel ? `<b>${esc(video.channel)}</b> · ` : ''}${esc(meta ? `${meta} · ` : '')}<span class="srcb ${esc(src)}">${esc(src === 'peertube' ? `PeerTube · ${host}` : SOURCE_NAMES.archive)}</span></p><div class="acts"><a class="btn main" href="${esc(originalUrl(target))}" rel="noopener noreferrer" target="_blank">${ICON.external(16)}Open on ${esc(site)}</a><a class="btn" href="${esc(more)}">${ICON.similar(16)}More like this</a></div>${video?.description ? `<div class="desc">${esc(video.description)}</div>` : ''}${video ? '' : `<p class="note">The details of this video could not be loaded from ${esc(site)}, but the player may still work.</p>`}</div></main><footer class="f">The player is embedded from ${esc(site)} and runs in a sandbox. videos.flisk.si only links to open video sources, not YouTube.</footer>`,
+    `<header class="top">${logo(30)}${searchBox('')}</header><main><div class="watch"><div class="player"><iframe src="${esc(embedUrl(target))}" title="${esc(title)}" sandbox="allow-scripts allow-same-origin allow-popups allow-presentation" referrerpolicy="no-referrer" allow="fullscreen" loading="lazy"></iframe></div><h1>${esc(title)}</h1><p class="by">${video?.channel ? `<b>${esc(video.channel)}</b> · ` : ''}${esc(meta ? `${meta} · ` : '')}<span class="srcb ${esc(src)}">${esc(src === 'peertube' ? `PeerTube · ${host}` : SOURCE_NAMES.archive)}</span></p><div class="acts"><a class="btn main" href="${esc(originalUrl(target))}" rel="noopener noreferrer" target="_blank">${ICON.external(16)}Open on ${esc(site)}</a>${searchButton('btn', { q: q || title }, `${ICON.similar(16)}More like this`)}</div>${video?.description ? `<div class="desc">${esc(video.description)}</div>` : ''}${video ? '' : `<p class="note">The details of this video could not be loaded from ${esc(site)}, but the player may still work.</p>`}</div></main><footer class="f">The player is embedded from ${esc(site)} and runs in a sandbox. videos.flisk.si only links to open video sources, not YouTube.</footer>`,
     { noindex: true },
   );
 }
