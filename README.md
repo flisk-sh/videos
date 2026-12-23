@@ -39,5 +39,4 @@ The site publishes an OpenSearch descriptor at `https://videos.flisk.si/opensear
 bun test
 bun run dev        # http://localhost:8803, live sources, no cache
 bun run check      # wrangler dry-run bundle
-bun scripts/make-icon.js   # regenerates src/icon.js and src/icon-16.js
 ```

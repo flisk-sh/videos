@@ -1,5 +1,6 @@
 // The pages of videos.flisk.si: home, results, watch. Server-rendered HTML, no framework, no build step. Every remote
 // string (titles, channels, descriptions, hosts) goes through esc(); nothing remote is ever put in as markup.
+import { ICON_SVG } from './icon.js';
 import { SEARCH_LINK } from './opensearch.js';
 import { SOURCE_NAMES } from './sources.js';
 import { embedUrl, originalUrl } from './watch.js';
@@ -43,55 +44,56 @@ export const searchPath = ({ q, src, dur, page } = {}) => {
   return p.length ? `/?${p.join('&')}` : '/';
 };
 
-const FONTS = '<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&display=swap">';
-const BAR = '<script src="https://flisk.si/assets/bar.js" data-product="Videos" data-icon="play" data-accent="#e11d48" data-text="Search open video sources and watch the result." defer></script><script src="https://flisk.si/assets/footer.js" defer></script>';
+// Flisk Sans: one stylesheet from flisk.si, its font files come from raw.githubusercontent.com (allowed in csp()). No font files live in this repo.
+export const FONTS = '<link rel="stylesheet" href="https://flisk.si/assets/fonts/flisk-sans.css?v=1">';
+const BAR = '<script src="https://flisk.si/assets/bar.js" data-product="Videos" data-icon="videos" data-accent="#e11d48" data-text="Search open video sources and watch the result." defer></script><script src="https://flisk.si/assets/footer.js" defer></script>';
 // Flisk analytics: one deferred script from flisk.sh (allowed by script-src and connect-src in csp()).
 const ANALYTICS = '<script defer data-domain="videos.flisk.si" src="https://flisk.sh/a.js"></script>';
-const FAVICON =`data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect width="24" height="24" rx="5.5" fill="#e11d48"/><path d="M9 6.8v10.4L17.4 12z" fill="#fff"/></svg>')}`;
+const FAVICON = `data:image/svg+xml,${encodeURIComponent(ICON_SVG)}`;
 
 const CSS = `
-*{box-sizing:border-box}html,body{margin:0}body{font:15px/1.5 Geist,system-ui,-apple-system,Segoe UI,sans-serif;color:#1f2328;background:#fff}
+*{box-sizing:border-box}html,body{margin:0}h1,h2,h3{font-weight:450;letter-spacing:-.016em}body{font:15px/1.5 'Flisk Sans',system-ui,-apple-system,Segoe UI,sans-serif;color:#1f2328;background:#fff}
 a{color:#be123c;text-decoration:none}a:hover{text-decoration:underline}
 .box{display:flex;align-items:center;gap:6px;border:1px solid #dfe1e5;border-radius:24px;padding:0 6px 0 16px;height:46px;background:#fff;box-shadow:0 1px 6px rgba(32,33,36,.08)}
 .box:focus-within{box-shadow:0 1px 8px rgba(32,33,36,.2);border-color:transparent}
 .box input{flex:1;min-width:0;border:0;outline:0;font:inherit;font-size:16px;background:transparent;color:inherit}
-.ib{display:inline-grid;place-items:center;width:36px;height:36px;border-radius:50%;border:0;background:transparent;color:#5f6368;cursor:pointer;flex:none}
+.ib{display:inline-grid;place-items:center;width:36px;height:36px;border-radius:50%;border:0;background:transparent;color:#4d5156;cursor:pointer;flex:none}
 .ib:hover{background:#f1f3f4;text-decoration:none}.ib.go{color:#e11d48}
 .logo{font-weight:700;font-size:22px;letter-spacing:-.02em;color:#1f2328;display:inline-flex;align-items:center;gap:8px}.logo b{font-weight:inherit}.logo span{color:#e11d48}.logo:hover{text-decoration:none}
-.logo i{display:inline-grid;place-items:center;border-radius:22%;background:#e11d48;color:#fff;font-style:normal}
+.logo img{display:block}
 .home{display:flex;flex-direction:column;align-items:center;padding:44px 24px 8px}
 .home .logo{font-size:44px;margin-bottom:26px}.home form{width:min(620px,100%)}
-.home .tag{color:#5f6368;margin:16px 0 0;text-align:center;max-width:560px;font-size:14px}
+.home .tag{color:#4d5156;margin:16px 0 0;text-align:center;max-width:560px;font-size:14px}
 .chips{display:flex;gap:8px 10px;justify-content:center;margin-top:20px;flex-wrap:wrap;max-width:760px}
 .chip{display:inline-flex;align-items:center;gap:6px;padding:7px 14px;border-radius:18px;background:#f8f9fa;border:1px solid #f1f3f4;color:#3c4043;font-size:14px}.chip:hover{border-color:#dadce0;text-decoration:none}
 header.top{display:flex;align-items:center;gap:20px;padding:18px 24px 0;flex-wrap:wrap}header.top form{flex:1;max-width:690px;min-width:260px}
 .filters{display:flex;gap:6px 22px;flex-wrap:wrap;padding:14px 24px 0;align-items:center;font-size:14px}
-.filters div{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.filters label{color:#70757a;font-size:13px;margin-right:2px}
+.filters div{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.filters label{color:#5a5f64;font-size:13px;margin-right:2px}
 .pill{display:inline-block;padding:4px 12px;border-radius:16px;border:1px solid #e1e3e6;color:#3c4043;white-space:nowrap}
 .pill:hover{text-decoration:none;border-color:#c4c7cc}.pill.on{background:#fff1f2;border-color:#fda4af;color:#9f1239}
 main{padding:18px 24px 60px}
-.meta{color:#70757a;font-size:13px;margin:0 0 16px}
+.meta{color:#5a5f64;font-size:13px;margin:0 0 16px}
 .note{margin:0 0 16px;padding:10px 14px;border-radius:10px;background:#fff7ed;border:1px solid #fed7aa;color:#9a3412;font-size:14px}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:22px 18px}
 .v .th{position:relative;display:block;aspect-ratio:16/9;border-radius:12px;overflow:hidden;background:#eceff1 center/36px no-repeat url("data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9 6.8v10.4L17.4 12z" fill="#c5cbd1"/></svg>')}")}
 .v .th img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .v .dur{position:absolute;right:6px;bottom:6px;background:rgba(0,0,0,.78);color:#fff;font-size:12px;font-weight:500;padding:1px 6px;border-radius:5px}
-.v h3{margin:8px 0 2px;font-size:15px;font-weight:600;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
-.v h3 a{color:#1f2328}.v p{margin:0;color:#5f6368;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.srcb{display:inline-block;margin-top:5px;padding:1px 8px;border-radius:10px;background:#f1f3f4;color:#5f6368;font-size:12px}
+.v h3{margin:8px 0 2px;font-size:15px;font-weight:450;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.v h3 a{color:#1f2328}.v p{margin:0;color:#4d5156;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.srcb{display:inline-block;margin-top:5px;padding:1px 8px;border-radius:10px;background:#f1f3f4;color:#4d5156;font-size:12px}
 .srcb.archive{background:#eff6ff;color:#1e40af}.srcb.peertube{background:#fff1f2;color:#9f1239}
 .pager{display:flex;gap:10px;margin-top:28px}.pager a{padding:8px 18px;border:1px solid #e1e3e6;border-radius:20px;color:#1f2328;font-weight:500}.pager a:hover{border-color:#c4c7cc;text-decoration:none}
 .empty{color:#4d5156}.empty b{color:#202124}
-footer.f{padding:0 24px 40px;color:#70757a;font-size:12px;max-width:720px}
+footer.f{padding:0 24px 40px;color:#5a5f64;font-size:12px;max-width:720px}
 .watch{max-width:1080px;margin:0 auto}
 .player{position:relative;aspect-ratio:16/9;background:#000;border-radius:12px;overflow:hidden}.player iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
 .watch h1{font-size:22px;line-height:1.3;margin:16px 0 6px;overflow-wrap:anywhere}
-.watch .by{color:#5f6368;font-size:14px;margin:0 0 12px}.watch .by b{color:#1f2328;font-weight:600}
+.watch .by{color:#4d5156;font-size:14px;margin:0 0 12px}.watch .by b{color:#1f2328;font-weight:600}
 .acts{display:flex;gap:10px;flex-wrap:wrap;margin:12px 0 18px}
 .btn{display:inline-flex;align-items:center;gap:8px;padding:8px 16px;border-radius:20px;border:1px solid #e1e3e6;color:#1f2328;font-weight:500;font-size:14px}.btn:hover{border-color:#c4c7cc;text-decoration:none}
 .btn.main{background:#e11d48;border-color:#e11d48;color:#fff}.btn.main:hover{background:#be123c}
 .desc{white-space:pre-line;background:#f8f9fa;border-radius:12px;padding:14px 16px;color:#3c4043;font-size:14px;overflow-wrap:anywhere}
-section.rowsec{margin:0 0 30px}section.rowsec h2,.how h2{font-size:18px;line-height:1.3;margin:0 0 12px;letter-spacing:-.01em}section.rowsec h2 small{font-weight:400;font-size:13px;color:#70757a;margin-left:6px}
+section.rowsec{margin:0 0 30px}section.rowsec h2,.how h2{font-size:18px;line-height:1.3;margin:0 0 12px;letter-spacing:-.01em}section.rowsec h2 small{font-weight:400;font-size:13px;color:#5a5f64;margin-left:6px}
 .row{display:grid;grid-auto-flow:column;grid-auto-columns:min(78%,280px);gap:16px;overflow-x:auto;scroll-snap-type:x mandatory;scroll-padding:0 16px;margin:0 -16px;padding:0 16px 10px;overscroll-behavior-x:contain}
 .row>.v{scroll-snap-align:start;min-width:0}
 .how{border:1px solid #e1e3e6;border-radius:14px;padding:18px 20px;background:#f8f9fa;margin-top:8px}
@@ -106,14 +108,14 @@ section.rowsec{margin:0 0 30px}section.rowsec h2,.how h2{font-size:18px;line-hei
 @media (prefers-color-scheme:dark){
 body{color:#e6e8eb;background:#0f1115}a{color:#fb7185}
 .box{background:#171a20;border-color:#2a2e35;box-shadow:none}.box:focus-within{border-color:#fb7185;box-shadow:none}
-.ib{color:#9aa0a6}.ib:hover{background:#23272e}.ib.go{color:#fb7185}
+.ib{color:#b4bac0}.ib:hover{background:#23272e}.ib.go{color:#fb7185}
 .logo,.v h3 a,.watch .by b,.pager a,.btn{color:#e6e8eb}.empty b{color:#f1f3f4}
-.home .tag,.v p,.watch .by,.empty,.meta,.filters label,footer.f,section.rowsec h2 small{color:#9aa0a6}
+.home .tag,.v p,.watch .by,.empty,.meta,.filters label,footer.f,section.rowsec h2 small{color:#b4bac0}
 .chip{background:#171a20;border-color:#2a2e35;color:#d2d5d9}.chip:hover{border-color:#4a4f58}
 .pill{border-color:#2a2e35;color:#d2d5d9}.pill:hover{border-color:#4a4f58}.pill.on{background:#3b1220;border-color:#9f1239;color:#fecdd3}
 .note{background:#2a1a0c;border-color:#7c3a12;color:#fdba74}
 .v .th{background-color:#23272e}
-.srcb{background:#23272e;color:#aeb4bb}.srcb.archive{background:#13233f;color:#93c5fd}.srcb.peertube{background:#3b1220;color:#fda4af}
+.srcb{background:#23272e;color:#c0c5ca}.srcb.archive{background:#13233f;color:#93c5fd}.srcb.peertube{background:#3b1220;color:#fda4af}
 .pager a,.btn{border-color:#2a2e35}.pager a:hover,.btn:hover{border-color:#4a4f58}
 .btn.main{background:#e11d48;border-color:#e11d48;color:#fff}.btn.main:hover{background:#be123c}
 .desc{background:#171a20;color:#d2d5d9}
@@ -123,7 +125,7 @@ body{color:#e6e8eb;background:#0f1115}a{color:#fb7185}
 
 const shell = (title, body, { bar = true, noindex = false } = {}) => `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title><meta name="description" content="videos.flisk.si: search open video sources (PeerTube and the Internet Archive) and watch the result. Not YouTube.">${noindex ? '<meta name="robots" content="noindex">' : ''}<link rel="icon" href="${FAVICON}">${bar ? SEARCH_LINK : ''}${FONTS}<style>${CSS}</style>${ANALYTICS}</head><body>${BAR}${body}</body></html>`;
 
-const logo = (size) => `<a class="logo" href="/"><i style="width:${size}px;height:${size}px">${ICON.play(Math.round(size * 0.62))}</i><b>videos<span>.</span>flisk</b></a>`;
+const logo = (size) => `<a class="logo" href="/"><img src="/icon.svg" width="${size}" height="${size}" alt=""><b>videos<span>.</span>flisk</b></a>`;
 
 // The filters (source, length) ride along as hidden fields, so a new search keeps them.
 const searchBox = (q, { src, dur } = {}, autofocus = false) => `<form class="box" action="/" method="get" role="search"><input name="q" value="${esc(q)}" aria-label="Search videos" placeholder="Search open videos" autocomplete="off" maxlength="200"${autofocus ? ' autofocus' : ''}>${src && src !== 'all' ? `<input type="hidden" name="src" value="${esc(src)}">` : ''}${dur ? `<input type="hidden" name="dur" value="${esc(dur)}">` : ''}<button class="ib go" type="submit" aria-label="Search">${ICON.search(20)}</button></form>`;
