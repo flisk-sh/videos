@@ -198,17 +198,27 @@ describe('home cache and CSP', () => {
     expect(r.status).toBe(200);
     expect(await r.text()).not.toContain('class="rowsec"');
   });
-  test('the home loads Geist from this host: no Google Fonts or unpkg in the page, the CSP or the font stylesheet', async () => {
-    const r = await run('/');
-    const html = await r.text();
-    const policy = r.headers.get('content-security-policy');
-    for (const h of ['fonts.googleapis.com', 'fonts.gstatic.com', 'unpkg.com']) {
-      expect(html).not.toContain(h);
-      expect(policy).not.toContain(h);
+  test('every page kind loads Flisk Sans from flisk.si and the CSP allows exactly that: no old font host, no font files here', async () => {
+    const LINK = '<link rel="stylesheet" href="https://flisk.si/assets/fonts/flisk-sans.css?v=1">';
+    const pages = ['/', '/?q=ljubljana', '/watch?src=peertube&host=tube.example.org&id=11111111-2222-4333-8444-555555555555', '/watch?src=bad'];
+    for (const path of pages) {
+      const r = await run(path);
+      const html = await r.text();
+      const policy = r.headers.get('content-security-policy');
+      expect(html, path).toContain(LINK);
+      expect(html, path).toContain("'Flisk Sans'");
+      expect(policy, path).toContain("style-src 'self' 'unsafe-inline' https://flisk.si;");
+      expect(policy, path).toContain('font-src https://raw.githubusercontent.com;');
+      for (const h of ['fonts.googleapis.com', 'fonts.gstatic.com', 'unpkg.com', 'fonts/fonts-', 'geist']) {
+        expect(html.toLowerCase(), path).not.toContain(h);
+        expect(policy, path).not.toContain(h);
+      }
     }
-    expect(html).toContain('/fonts/fonts-b68c9970.css');
-    const css = await Bun.file(new URL('../public/fonts/fonts-b68c9970.css', import.meta.url)).text();
-    expect(css).not.toMatch(/https?:\/\//);
+    expect(await Bun.file(new URL('../public/fonts', import.meta.url)).exists()).toBe(false);
+    const privacy = await Bun.file(new URL('../public/privacy/index.html', import.meta.url)).text();
+    expect(privacy).toContain(LINK);
+    expect(privacy).toContain('raw.githubusercontent.com');
+    expect(await Bun.file(new URL('../PRIVACY.md', import.meta.url)).text()).toContain('Flisk Sans');
   });
   test('img-src lists exactly the thumbnail hosts on the page, never https: in general, and the rest of the policy is unchanged', async () => {
     const r = await run('/');
@@ -217,7 +227,7 @@ describe('home cache and CSP', () => {
     const hosts = [...(await r.clone().text()).matchAll(/<img src="https:\/\/([^/"]+)\//g)].map((m) => m[1]);
     expect([...new Set(hosts)].sort()).toEqual(['archive.org', 'sepiasearch.org']);
     const policy = r.headers.get('content-security-policy');
-    for (const part of ["default-src 'none'", "style-src 'self' 'unsafe-inline'", "font-src 'self'", 'script-src https://flisk.si https://flisk.sh', "connect-src 'self' https://analytics.flisk.si https://flisk.sh", "frame-src 'none'", "form-action 'self'", "frame-ancestors 'self' https://analytics.flisk.si", "base-uri 'none'"]) expect(policy).toContain(part);
+    for (const part of ["default-src 'none'", "style-src 'self' 'unsafe-inline' https://flisk.si", 'font-src https://raw.githubusercontent.com', 'script-src https://flisk.si https://flisk.sh', "connect-src 'self' https://analytics.flisk.si https://flisk.sh", "frame-src 'none'", "form-action 'self'", "frame-ancestors 'self' https://analytics.flisk.si", "base-uri 'none'"]) expect(policy).toContain(part);
     expect(policy).not.toContain("frame-ancestors 'none'");
     // a thumbnail on another host makes that host appear, and only that host
     const other = fakeFetch({ sepia: () => Response.json({ data: [{ uuid: '11111111-2222-4333-8444-555555555555', name: 'x', thumbnailUrl: 'https://thumbs.example.org/a.jpg', channel: { host: 'tube.example.org' } }] }), archive: () => Response.json({ response: { docs: [] } }) });
