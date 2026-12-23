@@ -14,3 +14,8 @@ directory = "./public"
 PUBLIC_ORIGIN = "https://videos.flisk.si"
 
 # Local: bun run dev (port 8803). wrangler dev does not work under Bun.
+
+# Stored logs: errors and console lines, not a record of every request (invocation_logs).
+[observability.logs]
+enabled = true
+invocation_logs = false
