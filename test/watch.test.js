@@ -119,7 +119,9 @@ describe('/watch for a PeerTube video', () => {
     expect(h).toContain(`href="https://video.igem.org/videos/watch/${UUID}" rel="noopener noreferrer" target="_blank"`);
     expect(h).toContain('Open on video.igem.org');
     expect(h).toContain('More like this');
-    expect(h).toContain('href="/?q=A%20%3Cscript%3Ealert(1)%3C%2Fscript%3E%20video"');
+    // a form button: a link here sent crawlers from every video to a search and on to twenty more videos, without end
+    expect(h).toContain('<input type="hidden" name="q" value="A &lt;script&gt;alert(1)&lt;/script&gt; video"><button class="btn" type="submit">');
+    expect(h).not.toMatch(/href="\/\?/);
     expect(h).toContain('<meta name="robots" content="noindex">');
   });
   test('a long description is capped', async () => {
