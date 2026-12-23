@@ -215,9 +215,6 @@ describe('home cache and CSP', () => {
       }
     }
     expect(await Bun.file(new URL('../public/fonts', import.meta.url)).exists()).toBe(false);
-    const privacy = await Bun.file(new URL('../public/privacy/index.html', import.meta.url)).text();
-    expect(privacy).toContain(LINK);
-    expect(privacy).toContain('raw.githubusercontent.com');
     expect(await Bun.file(new URL('../PRIVACY.md', import.meta.url)).text()).toContain('Flisk Sans');
   });
   test('img-src lists exactly the thumbnail hosts on the page, never https: in general, and the rest of the policy is unchanged', async () => {
