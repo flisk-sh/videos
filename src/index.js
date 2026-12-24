@@ -23,7 +23,7 @@ const selfOrigin = (env) => String(env.PUBLIC_ORIGIN || 'https://videos.flisk.si
 // Both are re-checked here, so a bad value can never widen the policy.
 export const csp = ({ imgHosts = [], frameOrigin = null } = {}) => {
   const frame = typeof frameOrigin === 'string' && /^https:\/\/[^/]+$/.test(frameOrigin) && validHost(frameOrigin.slice(8)) ? frameOrigin : "'none'";
-  const images = [...new Set(imgHosts.filter(validHost))].sort().map((h) => `https://${h}`);
+  const images = [...new Set(imgHosts.filter(validHost))].sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0)).map((h) => `https://${h}`);
   return [
     "default-src 'none'",
     "style-src 'self' 'unsafe-inline' https://flisk.si",
