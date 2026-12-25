@@ -49,6 +49,19 @@ export function homeRows(catalogue, now, n = HOME_CARDS) {
 // is empty when nobody could tell it.
 export const titleAndTopics = (target, catalogue, title = '') => [...PICKS, ...catalogue].find((v) => same(v, target)) ?? { title, topics: wordsOf(title) };
 
+const ENOUGH = 4;
+// The search behind "More like this". A search wants every one of its words, so the title of one of our videos finds only
+// that video: the first of its topics that enough others have is asked for, or else the one that most have. What is not ours
+// has only its title, and that finds something only where anybody can upload. null: nothing to ask for.
+export function similarSearch(target, catalogue, title = '') {
+  const pool = [...PICKS, ...catalogue];
+  const own = pool.find((v) => same(v, target));
+  if (!own) return title ? { q: title, src: 'open' } : null;
+  const shared = [...topicsOf(own.topics)].map((t) => ({ t, n: pool.filter((v) => !same(v, target) && v.topics.split(' ').includes(t)).length }));
+  const best = shared.find((x) => x.n >= ENOUGH) ?? shared.sort((a, b) => b.n - a.n)[0];
+  return best ? { q: best.t } : null;
+}
+
 const YOURS_MAX = 300;
 // What "Because you watched" can choose from (public/watched.js): our picks and the newest of the catalogue that is for the
 // home page. The same for everybody, because only the visitor's browser knows what was watched. Another order each day, and

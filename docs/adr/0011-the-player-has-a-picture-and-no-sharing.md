@@ -1,6 +1,6 @@
 # 0011. The player starts with a picture, and PeerTube viewers do not share the video
 
-- Status: proposed
+- Status: accepted, live since 2026-12-25
 - Date: 2026-12-25
 
 ## Context

@@ -16,7 +16,7 @@ import { latestPage, loadCatalogue, searchCatalogue } from './catalogue.js';
 import { loadAd } from './ad.js';
 import { videoDetails, embedOrigin } from './watch.js';
 import { PICKS, pickRows, pickOfTheDay, searchPicks } from './picks.js';
-import { homeRows, titleAndTopics, watchNext, yours } from './recommend.js';
+import { homeRows, similarSearch, titleAndTopics, watchNext, yours } from './recommend.js';
 import { isBlocked } from './quality.js';
 import { TOPICS, WATCHED_JS, cardsPage, homePage, latestVideosPage, resultsPage, watchPage, messagePage } from './page.js';
 import { parseLatestPath, searchPath, watchPath, parseSearchPath, parseWatchPath } from './paths.js';
@@ -25,7 +25,7 @@ import { ICON_SVG, FAVICON_ICO_BASE64 } from './icon.js';
 import { ICON_512_PNG_BASE64 } from './icon-512.js';
 import { openSearchXml, OPENSEARCH_TYPE } from './opensearch.js';
 
-const selfOrigin = (env) => String(env.PUBLIC_ORIGIN || 'https://videos.flisk.si').replace(/\/+$/, '');
+const selfOrigin = (env) => String(env.PUBLIC_ORIGIN || 'https://videos.flisk.si').replace(/\/$/, '');
 
 // The Content-Security-Policy is built per response.
 //  - frame-src is 'none' everywhere except the watch page, where it is the one origin of the video's embed, never a wildcard.
@@ -132,7 +132,7 @@ async function watch(url, self, deps) {
   const catalogue = await ours;
   const next = watchNext(target, catalogue, { title: video?.title, now: (deps.now ?? Date.now)() });
   const known = titleAndTopics(target, catalogue, video?.title);
-  return html(watchPage({ ...target, video, next, known }), { imgHosts: thumbHosts([known, ...next]), frameOrigin: embedOrigin(target), script: self + WATCHED_JS });
+  return html(watchPage({ ...target, video, next, known, similar: similarSearch(target, catalogue, video?.title) }), { imgHosts: thumbHosts([known, ...next]), frameOrigin: embedOrigin(target), script: self + WATCHED_JS });
 }
 
 const SEARCH_PARAMS = ['q', 'src', 'dur', 'page'];
@@ -152,6 +152,9 @@ async function results(asked, deps) {
 
 async function latest(url, deps) {
   const asked = parseLatestPath(url.pathname);
+  // The first page has one address, and a slash at the end is not another page.
+  const short = url.pathname.replace(/\/$/, '').replace(/\/page-1$/, '');
+  if (!asked && short !== url.pathname && parseLatestPath(short)) return redirect(short, url);
   if (!asked) return html(messagePage('Page not found.', 'There is no such page of new videos.'), { status: 404 });
   // With our picks, so that a kind that no channel feeds is not an empty page.
   const catalogue = await loadCatalogue(deps);
@@ -209,7 +212,8 @@ async function route(request, env, deps) {
     case '/robots.txt':
       return new Response('User-agent: *\nAllow: /$\nDisallow: /?\nDisallow: /search\nDisallow: /watch\nDisallow: /cards\nDisallow: /api/\n', { headers: { 'content-type': 'text/plain' } });
     default:
-      return new Response('Not found', { status: 404, headers: { ...BASE_HEADERS, 'content-type': 'text/plain' } });
+      if (url.pathname.startsWith('/api/')) return json({ error: 'not found, the API is /api/search?q=' }, 404);
+      return html(messagePage('Page not found.', 'There is nothing at this address.'), { status: 404 });
   }
 }
 

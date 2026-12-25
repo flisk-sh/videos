@@ -24,6 +24,15 @@ The code calls or loads these hosts:
 
 The typeface, Flisk Sans, loads from GitHub (raw.githubusercontent.com, with its stylesheet from flisk.si), so GitHub receives your IP address.
 
+The pictures and players of videos come from the sites that host them, and each of those sites receives your IP address when a page shows its picture or its player:
+
+- Vimeo: pictures from i.vimeocdn.com, players from player.vimeo.com, with its "do not track" setting on.
+- PeerTube servers: the server of the video that you open or whose card is on the page. Pictures in wider searches come through sepiasearch.org. Players run with peer-to-peer sharing off, so other viewers do not see your IP address.
+- The Internet Archive (archive.org): pictures and players.
+- ads.flisk.si: the picture of the partner's card on the home page.
+
+What you search for is sent to SepiaSearch and the Internet Archive only when you choose "Everything", "PeerTube" or "Internet Archive". Our server asks them, so they do not see your IP address in that request. The words are also part of the page's address, which Flisk Analytics counts.
+
 ## Signing in
 
 GEL found nothing here in the code it can read.

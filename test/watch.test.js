@@ -2,6 +2,8 @@ import { describe, expect, test } from 'bun:test';
 import { handle, csp } from '../src/index.js';
 import { validHost, validId, httpsImage, pageNumber } from '../src/validate.js';
 import { embedUrl, embedOrigin, videoDetails } from '../src/watch.js';
+import { similarSearch } from '../src/recommend.js';
+import { PICKS, searchPicks } from '../src/picks.js';
 import { fakeFetch, fakeCache, ARCHIVE, SEPIA, PEERTUBE_VIDEO } from './fakes.js';
 
 const UUID = 'ea93f187-4ac1-4d1a-acdb-5d9ff733563f';
@@ -131,14 +133,14 @@ describe('/watch for a PeerTube video', () => {
     expect(h).toContain('Open on video.igem.org');
     expect(h).toContain('More like this');
     // a form button: a link here sent crawlers from every video to a search and on to twenty more videos, without end
-    expect(h).toContain('<form class="go" action="/search/a+%3Cscript%3Ealert(1)%3C%2Fscript%3E+video" method="get"><button class="btn" type="submit" data-flisk-event="more_like_this">');
+    expect(h).toContain('<form class="go" action="/search/a+%3Cscript%3Ealert(1)%3C%2Fscript%3E+video/open" method="get"><button class="btn" type="submit" data-flisk-event="more_like_this">');
     expect(h).not.toMatch(/href="\/(\?|search)/);
     expect(h).toContain('<meta name="robots" content="noindex">');
   });
   test('a long description is capped', async () => {
     const f = fakeFetch({ peertube: () => Response.json({ ...PEERTUBE_VIDEO, description: 'x'.repeat(50000) }) });
     const h = await (await run(path, f)).text();
-    expect(h.match(/x{10,}/)[0].length).toBe(1500);
+    expect(h.match(/<div class="desc">(x+)/)[1].length).toBe(1500);
   });
   test('the short id works too', async () => {
     const r = await run(`/watch/peertube/a-script-alert-1-script-video/video.igem.org/${SHORT}`);
@@ -263,5 +265,29 @@ describe('a result from a hostile source cannot reach the page as markup or wide
   test('httpsImage', () => {
     expect(httpsImage('https://a.example.org/x.jpg?y=1')).toBe('https://a.example.org/x.jpg?y=1');
     for (const u of ['', null, 'x', 'http://a.example.org/x', 'data:image/png;base64,AAA', 'https://a.example.org:444/x', 'https://u@a.example.org/x', `https://a.example.org/${'x'.repeat(2100)}`]) expect(httpsImage(u)).toBe('');
+  });
+});
+
+describe('"More like this"', () => {
+  const id = '11111111-2222-4333-8444-555555555555';
+  const others = Array.from({ length: 5 }, (_, i) => ({ src: 'peertube', id: `22222222-2222-4333-8444-55555555555${i}`, host: 'tube.example.org', title: `Other ${i}`, channel: 'C', topics: 'documentary trains' }));
+  const own = { src: 'peertube', id, host: 'tube.example.org', title: 'A long title that only this video has', channel: 'C', topics: 'documentary oddity trains' };
+  test('asks for a topic that others have, because the title of a video finds only that video', () => {
+    expect(similarSearch(own, [own, ...others])).toEqual({ q: 'trains' });
+    for (const film of PICKS) {
+      const { q } = similarSearch(film, []);
+      expect([film.title, q, searchPicks(q).filter((p) => p.id !== film.id).length > 3]).toEqual([film.title, q, true]);
+    }
+  });
+  test('a video that is not ours is searched for by its title, everywhere; without a title there is no button', async () => {
+    expect(similarSearch({ src: 'archive', id: 'x' }, [], 'A Fox in Space')).toEqual({ q: 'A Fox in Space', src: 'open' });
+    const h = await (await run(`/watch/peertube/video/tube.example.org/${id}`, fakeFetch())).text();
+    expect(h).toContain('<h1>Video on tube.example.org</h1>');
+    expect(h).not.toContain('More like this');
+  });
+  test('a video we follow keeps its title when its server does not answer', async () => {
+    const v = { ...own, snippet: 'About it.', duration: 600, published: '2026-01-02T00:00:00.000Z' };
+    const d = await videoDetails({ src: 'peertube', host: own.host, id }, { fetch: fakeFetch(), cache: null, catalogue: async () => [v] });
+    expect([d.status, d.video.title, d.video.description]).toEqual(['ok', own.title, 'About it.']);
   });
 });

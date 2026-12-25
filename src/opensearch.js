@@ -4,7 +4,7 @@
 export const OPENSEARCH_TYPE = 'application/opensearchdescription+xml';
 
 export const openSearchXml = (origin) => {
-  const base = String(origin).replace(/\/+$/, '');
+  const base = String(origin).replace(/\/$/, '');
   return `<?xml version="1.0" encoding="UTF-8"?>
 <OpenSearchDescription xmlns="http://a9.com/-/spec/opensearch/1.1/" xmlns:moz="http://www.mozilla.org/2006/browser/search/">
   <ShortName>flisk videos</ShortName>

@@ -1,6 +1,6 @@
 # 0005. The catalogue grows by itself, from channels we trust
 
-- Status: proposed (YouTube as a source: accepted by the owner on 2026-12-25)
+- Status: accepted, live since 2026-12-25 (YouTube as a source: accepted by the owner, now on hold, see [ADR 0010](0010-short-films-and-music-by-hand-too.md))
 - Date: 2026-12-25
 - Changed by: [ADR 0006](0006-only-good-videos-get-in-and-stay-in.md): older videos come most watched first, and weak titles are skipped
 - Changed by: [ADR 0008](0008-each-kind-of-video-grows-on-its-own-schedule.md) (groups, schedules and limits)

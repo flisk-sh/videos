@@ -388,7 +388,11 @@ describe('the pages', () => {
     const two = await (await s.get('/latest/page-2')).text();
     expect(two).not.toContain('Doc 144');
     expect(two).toContain('action="/latest"');
-    for (const bad of ['/latest/', '/latest/page-1', '/latest/page-02', '/latest/page-99', '/latest/x']) expect((await s.get(bad)).status).toBe(404);
+    for (const bad of ['/latest/page-02', '/latest/page-99', '/latest/x']) expect((await s.get(bad)).status).toBe(404);
+    for (const [typed, path] of [['/latest/', '/latest'], ['/latest/page-1', '/latest'], ['/latest/music/', '/latest/music'], ['/latest/music/page-1/?utm_source=x', '/latest/music?utm_source=x']]) {
+      const r = await s.get(typed);
+      expect([typed, r.status, r.headers.get('location')]).toEqual([typed, 302, path]);
+    }
     expect(parseLatestPath('/latest/page-50')).toEqual({ group: null, page: 50 });
     expect(parseLatestPath('/latest/music/page-2')).toEqual({ group: 'music', page: 2 });
     for (const bad of ['/latest/music/page-1', '/latest/constructor', '/latest/music/x']) expect(parseLatestPath(bad)).toBe(null);
@@ -398,7 +402,7 @@ describe('the pages', () => {
     const v = (feed, n) => ({ feed, src: 'youtube', id: ytId(n), host: 'www.youtube.com', title: `Doc ${n}`, channel: 'c', thumbnail: '', duration: 900, published: day(n), topics: 't', text: '' });
     const s = await site({ videos: [v('cercle', 1), v('nova', 2)] });
     const h = await (await s.get('/latest/music')).text();
-    expect(h).toContain('<h2>Music');
+    expect(h).toContain('<h1>Music');
     expect(h).toContain('Doc 1');
     expect(h).not.toContain('Doc 2');
     expect(h).toContain('Broken Orchestra');

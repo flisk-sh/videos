@@ -1,6 +1,6 @@
 # 0001. Documentaries come from their publishers, on Vimeo
 
-- Status: proposed
+- Status: accepted, live since 2026-12-25
 - Date: 2026-12-25
 
 ## Context
