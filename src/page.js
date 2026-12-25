@@ -93,7 +93,7 @@ form.go{display:contents}
 .empty{color:#4d5156}.empty b{color:#202124}
 footer.f{padding:0 24px 40px;color:#5a5f64;font-size:12px;max-width:720px}
 .watch{max-width:1080px;margin:0 auto}
-.player{position:relative;aspect-ratio:16/9;background:#000;border-radius:12px;overflow:hidden}.player iframe{position:absolute;inset:0;width:100%;height:100%;border:0;color-scheme:light}
+.player{position:relative;aspect-ratio:16/9;background:#000;border-radius:12px;overflow:hidden}.player iframe,.player img{position:absolute;inset:0;width:100%;height:100%;border:0}.player iframe{color-scheme:light}.player img{object-fit:cover}
 .watch h1{font-size:22px;line-height:1.3;margin:16px 0 6px;overflow-wrap:anywhere}
 .watch section.rowsec{margin:28px 0 0}.watch .by{color:#4d5156;font-size:14px;margin:0 0 12px}.watch .by b{color:#1f2328;font-weight:600}
 .acts{display:flex;gap:10px;flex-wrap:wrap;margin:12px 0 18px}
@@ -243,7 +243,8 @@ export function latestVideosPage({ results, hasMore, group, page }) {
 }
 
 // The watch page: the player is one sandboxed iframe on the video's own host (the CSP for this page allows exactly that
-// origin), then the text we know about it and what to watch `next` (src/recommend.js). `video` is null when the source did not answer.
+// origin). Behind it is the picture of the video, if it is one of ours, which shows until the player has loaded (docs/adr/0011).
+// Then the text we know about it and what to watch `next` (src/recommend.js). `video` is null when the source did not answer.
 export function watchPage({ src, host, id, video, next = [], known = { title: '', topics: '' }, q }) {
   const target = { src, host, id };
   const title = video?.title || (src === 'peertube' ? `Video on ${host}` : id);
@@ -251,7 +252,7 @@ export function watchPage({ src, host, id, video, next = [], known = { title: ''
   const meta = video ? [video.views != null ? fmtViews(video.views, src === 'archive' ? 'download' : 'view') : '', fmtDate(video.published), video.duration != null ? fmtDuration(video.duration) : ''].filter(Boolean).join(' · ') : '';
   return shell(
     `${title} - videos.flisk.si`,
-    `<header class="top">${logo(30)}${searchBox('')}</header><main><div class="watch"><div class="player" data-key="${esc(videoKey(target))}" data-title="${esc(known.title)}" data-topics="${esc(known.topics)}"><iframe src="${esc(embedUrl(target))}" title="${esc(title)}" sandbox="allow-scripts allow-same-origin allow-popups allow-presentation" referrerpolicy="${src === 'youtube' ? 'strict-origin-when-cross-origin' : 'no-referrer'}" allow="fullscreen" loading="lazy"></iframe></div><h1>${esc(title)}</h1><p class="by">${video?.channel ? `<b>${esc(video.channel)}</b> · ` : ''}${esc(meta ? `${meta} · ` : '')}<span class="srcb ${esc(src)}">${esc(siteName(target))}</span>${badge(video)}</p><div class="acts"><a class="btn main" href="${esc(originalUrl(target))}" rel="noopener noreferrer" target="_blank">${ICON.external(16)}Open on ${esc(site)}</a>${searchButton('btn', { q: q || video?.similar || title }, `${ICON.similar(16)}More like this`, 'more_like_this')}</div>${video?.description ? `<div class="desc">${esc(video.description)}</div>` : ''}${video ? '' : `<p class="note">The details of this video could not be loaded from ${esc(site)}, but the player may still work.</p>`}${rowSection('Watch next', '', next, { event: 'watch_next' })}</div></main><footer class="f">The player is embedded from ${esc(site)} and runs in a sandbox.${[src, ...next.map((r) => r.src)].includes('youtube') ? ` ${YOUTUBE_TERMS}` : ''}</footer>`,
+    `<header class="top">${logo(30)}${searchBox('')}</header><main><div class="watch"><div class="player" data-key="${esc(videoKey(target))}" data-title="${esc(known.title)}" data-topics="${esc(known.topics)}">${known.thumbnail ? `<img src="${esc(known.thumbnail)}" alt="" referrerpolicy="no-referrer">` : ''}<iframe src="${esc(embedUrl(target))}" title="${esc(title)}" sandbox="allow-scripts allow-same-origin allow-popups allow-presentation" referrerpolicy="${src === 'youtube' ? 'strict-origin-when-cross-origin' : 'no-referrer'}" allow="fullscreen" loading="lazy"></iframe></div><h1>${esc(title)}</h1><p class="by">${video?.channel ? `<b>${esc(video.channel)}</b> · ` : ''}${esc(meta ? `${meta} · ` : '')}<span class="srcb ${esc(src)}">${esc(siteName(target))}</span>${badge(video)}</p><div class="acts"><a class="btn main" href="${esc(originalUrl(target))}" rel="noopener noreferrer" target="_blank">${ICON.external(16)}Open on ${esc(site)}</a>${searchButton('btn', { q: q || video?.similar || title }, `${ICON.similar(16)}More like this`, 'more_like_this')}</div>${video?.description ? `<div class="desc">${esc(video.description)}</div>` : ''}${video ? '' : `<p class="note">The details of this video could not be loaded from ${esc(site)}, but the player may still work.</p>`}${rowSection('Watch next', '', next, { event: 'watch_next' })}</div></main><footer class="f">The player is embedded from ${esc(site)} and runs in a sandbox.${[src, ...next.map((r) => r.src)].includes('youtube') ? ` ${YOUTUBE_TERMS}` : ''}</footer>`,
     { noindex: true, script: true },
   );
 }

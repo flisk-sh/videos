@@ -131,7 +131,8 @@ async function watch(url, self, deps) {
   if (old || (video && path !== url.pathname)) return redirect(path, url, old ? ['src', 'host', 'id'] : []);
   const catalogue = await ours;
   const next = watchNext(target, catalogue, { title: video?.title, now: (deps.now ?? Date.now)() });
-  return html(watchPage({ ...target, video, next, known: titleAndTopics(target, catalogue, video?.title) }), { imgHosts: thumbHosts(next), frameOrigin: embedOrigin(target), script: self + WATCHED_JS });
+  const known = titleAndTopics(target, catalogue, video?.title);
+  return html(watchPage({ ...target, video, next, known }), { imgHosts: thumbHosts([known, ...next]), frameOrigin: embedOrigin(target), script: self + WATCHED_JS });
 }
 
 const SEARCH_PARAMS = ['q', 'src', 'dur', 'page'];

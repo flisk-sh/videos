@@ -124,6 +124,18 @@ describe('the pages', () => {
     expect(policy).toContain("img-src 'self' data: https://flisk.si https://i.vimeocdn.com https://i.ytimg.com;");
     expect(policy).toContain('frame-src https://player.vimeo.com;');
   });
+  test('the picture of one of our videos is behind its player, and the page allows it', async () => {
+    const film = pick('The Last Repair Shop');
+    const h = await (await run(watchPath(film))).text();
+    expect(h).toContain(`<img src="${film.thumbnail}" alt="" referrerpolicy="no-referrer"><iframe`);
+    const id = '11111111-2222-4333-8444-555555555555';
+    const path = `/watch/peertube/x/tube.example.org/${id}`;
+    const entry = { ...entries(1, 1)[0], id, src: 'peertube', host: 'tube.example.org', thumbnail: 'https://pictures.example.org/a.jpg' };
+    const ours = await run(path, [entry]);
+    expect(await ours.text()).toContain('<img src="https://pictures.example.org/a.jpg" alt="" referrerpolicy="no-referrer"><iframe');
+    expect(ours.headers.get('content-security-policy')).toMatch(/img-src [^;]*https:\/\/pictures\.example\.org/);
+    expect(await (await run(path)).text()).toMatch(/data-topics=""><iframe/); // not ours: no picture
+  });
   test('the row is there when neither the catalogue nor the source of the video answers', async () => {
     const res = await run('/watch/peertube/x/tube.example.org/11111111-2222-4333-8444-555555555555', [], fakeFetch({ over: () => new Response('', { status: 503 }) }));
     expect(res.status).toBe(200);
