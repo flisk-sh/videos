@@ -25,7 +25,6 @@ function world({ pt = [], yt = [], edit = {}, down = () => false } = {}) {
     w.calls.push({ url: String(url), init });
     if (w.down(u)) return new Response('', { status: 503 });
     const newest = (list) => [...list].sort((a, b) => b - a);
-    if (u.host === 'vimeo.com') return new Response('{}', { status: w.vimeo ?? 200 });
     if (u.host === PT.host) {
       const one = /\/videos\/(.+)$/.exec(u.pathname);
       if (one && !u.pathname.includes('video-channels')) return new Response('{}', { status: w.pt.some((n) => uuid(n) === one[1]) ? 200 : 404 });
@@ -52,7 +51,7 @@ function world({ pt = [], yt = [], edit = {}, down = () => false } = {}) {
   };
   return w;
 }
-const run = (w, before, { feeds = [PT, YT], group, picks = [], now = NOW, key = 'k' } = {}) => collect({ ...before, feeds, group, picks, now, key, fetch: w.fetch });
+const run = (w, before, { feeds = [PT, YT], group, now = NOW, key = 'k' } = {}) => collect({ ...before, feeds, group, now, key, fetch: w.fetch });
 const titles = (r) => r.catalogue.videos.map((v) => v.title);
 const range = (a, b) => Array.from({ length: b - a }, (_, i) => a + i);
 
@@ -174,18 +173,11 @@ describe('the collector', () => {
     expect(new Set(r.catalogue.videos.map((v) => v.feed))).toEqual(new Set(['moved'])); // so nothing is lost when the old address closes
   });
 
-  test('a pick of ours that is gone is reported once, after three times, and a refusal does not count', async () => {
-    const w = world({});
-    const picks = [{ src: 'vimeo', id: '123456', title: 'A film', url: 'https://vimeo.com/123456' }];
-    let r = {};
-    const said = [];
-    for (const status of [404, 403, 404, 404, 404, 200, 404]) {
-      w.vimeo = status;
-      r = await run(w, r, { picks });
-      said.push(summary(r.report).includes('pick is gone: A film https://vimeo.com/123456'));
-    }
-    expect(said).toEqual([false, false, false, true, false, false, false]);
-    expect(r.state.picks).toEqual({ 123456: 1 });
+  test('Vimeo is never asked: it forbids automated access', async () => {
+    const w = world({ pt: [1], yt: [100] });
+    await collectDue({ feeds: [{ ...PT, group: 'documentaries' }, { ...YT, group: 'science' }], now: NOW, key: 'k', fetch: w.fetch });
+    expect(w.calls.length).toBeGreaterThan(0);
+    expect(w.calls.filter((c) => new URL(c.url).host.endsWith('vimeo.com'))).toEqual([]);
   });
 
   test('one channel that does not answer does not hold up the other', async () => {
@@ -266,7 +258,7 @@ describe('the collector', () => {
   test('a run does every group that is behind, because GitHub starts only some of the schedules', async () => {
     const feeds = [{ ...PT, group: 'science' }, { ...YT, group: 'music' }];
     const w = world({ pt: range(0, 5), yt: range(100, 105) });
-    const go = (before, now, more) => collectDue({ ...before, feeds, picks: [], now, key: 'k', fetch: w.fetch, ...more });
+    const go = (before, now, more) => collectDue({ ...before, feeds, now, key: 'k', fetch: w.fetch, ...more });
     let r = await go({}, NOW);
     expect(r.reports.map(([g]) => g)).toEqual(Object.keys(EVERY));
     expect(titles(r)).toHaveLength(10);
@@ -283,7 +275,7 @@ describe('the collector', () => {
   test('several groups in one run give a video that is gone one strike, and a group nobody answered for stays due', async () => {
     const feeds = [{ ...PT, group: 'documentaries' }, { ...YT, group: 'science' }];
     const w = world({ pt: range(0, 5), yt: range(100, 105) });
-    const go = (before, now) => collectDue({ ...before, feeds, picks: [], now, key: 'k', fetch: w.fetch });
+    const go = (before, now) => collectDue({ ...before, feeds, now, key: 'k', fetch: w.fetch });
     let r = await go({}, NOW);
     w.pt = w.pt.filter((n) => n !== 2);
     r = await go(r, NOW + 24 * HOUR);

@@ -5,7 +5,6 @@
 //   YOUTUBE_API_KEY=... bun scripts/collect.js <folder> <group>     reads and writes <folder>/catalogue.json and <folder>/state.json
 // Without the key the YouTube channels are left out of the run. Why it works like this: docs/adr/0005-the-catalogue-grows-by-itself.md
 import { FEEDS, GROUPS } from '../src/feeds.js';
-import { PICKS } from '../src/picks.js';
 import { isBlocked, weakTitle } from '../src/quality.js';
 import { clean, getJson } from '../src/sources.js';
 import { httpsImage, validHost, validId } from '../src/validate.js';
@@ -20,7 +19,6 @@ export const LIMITS = {
   list: 25, // videos in one answer of a channel
   minSeconds: 300,
   checks: { peertube: 10, youtube: 100 }, // known videos asked about again in one run: one request each, and one per 50
-  pickStrikes: 3, // the same for one of our own picks, which is then reported, not removed
   strikes: 2, // a video leaves after this many checks in a row that say it is gone
   staleDays: 25, // YouTube's rules: what its API said may be kept for 30 days, then it is refreshed or deleted
   blockedIn: 10, // a video that may not be played in more countries than this is left out
@@ -147,23 +145,12 @@ export const ADAPTERS = {
 
 const newestFirst = (a, b) => b.published.localeCompare(a.published) || a.id.localeCompare(b.id);
 
-// Is a film of our own still at its source? true, false, or null when the source did not say. Vimeo's oEmbed answers 404 for
-// a film that is gone; a film that is only blocked in some country still looks fine here (docs/adr/0002).
-async function pickIsThere(p, { fetch }) {
-  if (p.src !== 'vimeo') return null;
-  const { status } = await getJson(fetch, `https://vimeo.com/api/oembed.json?url=${encodeURIComponent(p.url)}`);
-  return status === 200 ? true : status === 404 ? false : null;
-}
-
-// The workflow of this group also checks our own picks, because it is the one that can open an issue.
-const PICKS_GROUP = 'documentaries';
-
 const rotate = (list, by) => list.map((_, i) => list[(i + by) % list.length]);
 
 // catalogue: { videos }; state: { since: { <feed>: date }, top: { <feed>: { page, at, n } | 'done' }, strikes: { <id>: n },
-// picks: { <id>: n }, blocked: [{ src, id, feed, title }] }. `since`: what came out after it is new. `top`: our place in the channel's most watched videos.
+// blocked: [{ src, id, feed, title }] }. `since`: what came out after it is new. `top`: our place in the channel's most watched videos.
 // Returns new ones and a report. `group` limits the run to the channels of one group. A channel that does not answer keeps its videos and its place; the others go on.
-export async function collect({ catalogue, state, feeds: all = FEEDS, group = null, picks = PICKS, check = true, checkPicks = true, now = Date.now(), fetch = globalThis.fetch, key = '' }) {
+export async function collect({ catalogue, state, feeds: all = FEEDS, group = null, check = true, now = Date.now(), fetch = globalThis.fetch, key = '' }) {
   const ctx = { fetch, key };
   const usable = (f) => !ADAPTERS[f.type].needsKey || !!key;
   const mine = all.filter((f) => !group || f.group === group);
@@ -263,21 +250,11 @@ export async function collect({ catalogue, state, feeds: all = FEEDS, group = nu
   const here = new Set(videos.map((v) => v.id));
   for (const id of Object.keys(strikes)) if (!here.has(id)) delete strikes[id];
 
-  // The next one of our own picks, and those that seemed gone last time. Only a report: they were chosen by hand.
-  const pickStrikes = Object.fromEntries(Object.entries(state?.picks ?? {}).filter(([id]) => picks.some((p) => p.id === id)));
-  const gonePicks = [];
-  const turn = (state?.nextPick ?? 0) % Math.max(1, picks.length);
-  for (const p of checkPicks ? picks.filter((x, i) => pickStrikes[x.id] || i === turn) : []) {
-    const there = await pickIsThere(p, ctx);
-    if (there) delete pickStrikes[p.id];
-    if (there === false && (pickStrikes[p.id] = (pickStrikes[p.id] ?? 0) + 1) === LIMITS.pickStrikes) gonePicks.push(p);
-  }
-  return { catalogue: { videos }, state: { since, top, strikes, picks: pickStrikes, blocked, nextPick: checkPicks ? turn + 1 : turn }, report: { added, removed, gonePicks, failed: [...failed], asked: feeds.length, left: mine.length - feeds.length, total: videos.length } };
+  return { catalogue: { videos }, state: { since, top, strikes, blocked }, report: { added, removed, failed: [...failed], asked: feeds.length, left: mine.length - feeds.length, total: videos.length } };
 }
 
-// The workflow opens an issue for the "pick is gone" lines.
-export const summary = ({ added, removed, gonePicks, failed, left, total }) =>
-  [`${added.length} added, ${removed} removed, ${total} in all`, ...failed.map((k) => `no answer: ${k}`), ...gonePicks.map((p) => `pick is gone: ${p.title} ${p.url}`), ...(left ? [`${left} YouTube channels left out: there is no YOUTUBE_API_KEY`] : [])].join('\n');
+export const summary = ({ added, removed, failed, left, total }) =>
+  [`${added.length} added, ${removed} removed, ${total} in all`, ...failed.map((k) => `no answer: ${k}`), ...(left ? [`${left} YouTube channels left out: there is no YOUTUBE_API_KEY`] : [])].join('\n');
 
 // How often each group wants a run, in hours. The cron lines in grow-*.yml ask GitHub for the same, but GitHub starts only some
 // of them, and late. So whichever run does start also does the groups that are behind (docs/adr/0008).
@@ -288,7 +265,7 @@ export const dueGroups = (ran = {}, now = Date.now()) =>
 
 // One run of a workflow: every group that is behind, and `force` whatever the clock says. Returns the new files, a report per
 // group, and `ok`, false when no channel of any group answered.
-export async function collectDue({ catalogue, state, force = null, checkPicks = false, now = Date.now(), ...rest }) {
+export async function collectDue({ catalogue, state, force = null, now = Date.now(), ...rest }) {
   const due = dueGroups(state?.ran, now);
   const groups = force && !due.includes(force) ? [force, ...due] : due;
   const ran = { ...state?.ran };
@@ -296,7 +273,7 @@ export async function collectDue({ catalogue, state, force = null, checkPicks = 
   let files = { catalogue: catalogue ?? { videos: [] }, state: state ?? {} };
   for (const [i, group] of groups.entries()) {
     // The checks for videos that are gone happen once a run: two in the same minute would count as two strikes.
-    const r = await collect({ ...files, group, now, check: i === 0, checkPicks: checkPicks && i === 0, ...rest });
+    const r = await collect({ ...files, group, now, check: i === 0, ...rest });
     files = { catalogue: r.catalogue, state: r.state };
     reports.push([group, r.report]);
     if (!allFailed(r.report)) ran[group] = new Date(now).toISOString(); // otherwise the next run tries again
@@ -311,7 +288,7 @@ if (import.meta.main) {
   if (!dir || !Object.hasOwn(GROUPS, group ?? '')) throw new Error(`usage: bun scripts/collect.js <folder> ${Object.keys(GROUPS).join('|')}`);
   // A file that is there but broken must stop the run: starting over would throw the catalogue away.
   const read = async (name) => { const f = Bun.file(`${dir}/${name}`); return (await f.exists()) ? f.json() : null; };
-  const r = await collectDue({ catalogue: await read('catalogue.json'), state: await read('state.json'), force: process.env.FORCE === 'true' ? group : null, checkPicks: group === PICKS_GROUP, key: process.env.YOUTUBE_API_KEY });
+  const r = await collectDue({ catalogue: await read('catalogue.json'), state: await read('state.json'), force: process.env.FORCE === 'true' ? group : null, key: process.env.YOUTUBE_API_KEY });
   await Bun.write(`${dir}/catalogue.json`, `{"videos":[\n${r.catalogue.videos.map((v) => JSON.stringify(v)).join(',\n')}\n]}\n`);
   await Bun.write(`${dir}/state.json`, `${JSON.stringify(r.state, null, 1)}\n`);
   console.log(r.reports.length ? r.reports.map(([g, report]) => `${g}: ${summary(report)}`).join('\n') : 'nothing is due');

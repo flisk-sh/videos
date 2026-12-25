@@ -3,6 +3,7 @@
 - Status: accepted by the owner on 2026-12-25
 - Date: 2026-12-25
 - Changed by: [ADR 0008](0008-each-kind-of-video-grows-on-its-own-schedule.md): one run a group in place of one an hour, 66 searches a day in place of 72
+- Changed on 2026-12-25: decision 6. The collector no longer asks Vimeo about our picks
 - Changes: the live rows and live search results of ADR 0003, and which older videos ADR 0005 takes
 
 ## Context
@@ -22,7 +23,7 @@ So most of the bad videos came from places where anybody can upload anything. Th
 3. **Weak titles are skipped**: trailers, Q&As, live streams, channel updates, for every channel, in `src/quality.js`. A weak series of one channel is a `skip` in `src/feeds.js`. The rules are asked again on every run, so a new rule also removes what is already in.
 4. **A block list** (`BLOCKED` in `src/quality.js`) takes one video off for good: one line with a reason. It works everywhere from the moment it is deployed, the watch page included.
 5. **Older videos come most watched first**, not newest first, and only the first 100 of a channel. A channel that we start to follow begins with its three newest.
-6. **Our own picks are checked**: one an hour, through Vimeo's oEmbed. When Vimeo has said three times that a film does not exist, the workflow opens an issue. It does not remove the film: a person chose it, so a person takes it out.
+6. **Our own picks are checked by hand**, in the monthly round of [ADR 0002](0002-a-film-gets-in-by-hand.md): open each film's page on our site, one at a time, and press play. Until 2026-12-25 the collector asked Vimeo's oEmbed about one film a run. [Vimeo's robots.txt](https://vimeo.com/robots.txt) forbids automated access without written permission, so that check is gone.
 
 All of this runs in the hourly run of ADR 0005. There is no new schedule.
 
@@ -46,4 +47,4 @@ Scored by impact, confidence and ease, 1 to 10 each, and multiplied. The six dec
 - A search finds less until the catalogue is larger, above all until the YouTube key exists (ADR 0005). Topics with no match have no chip on the home page.
 - Title rules are blunt. They miss a weak video with a good title, and could skip a good film with an unlucky one. Both are fixed with one line.
 - "Most watched" favours what is old and popular. The new videos of every channel still come in first.
-- A film that is blocked only in some countries still looks fine to the check of our picks.
+- A pick that Vimeo takes down can show a dead player until the next monthly round. A film that is blocked only in some countries is found only by somebody there.

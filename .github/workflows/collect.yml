@@ -14,10 +14,6 @@ on:
       YOUTUBE_API_KEY:
         description: optional, without it the YouTube channels are left out
         required: false
-    outputs:
-      gone:
-        description: our own picks (src/picks.js) that are gone, one a line, or empty
-        value: ${{ jobs.collect.outputs.gone }}
 
 permissions: {}
 
@@ -32,8 +28,6 @@ jobs:
     concurrency: # they all write the same branch
       group: catalogue
       cancel-in-progress: false
-    outputs:
-      gone: ${{ steps.collect.outputs.gone }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -57,15 +51,12 @@ jobs:
             exit "$code"
           fi
       - name: Collect
-        id: collect
         env:
           YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
           GROUP: ${{ inputs.group }}
           FORCE: ${{ github.event_name == 'workflow_dispatch' }} # started by hand: run the group even if it is not due
         run: |
           bun scripts/collect.js data "$GROUP" | tee "$RUNNER_TEMP/summary.txt"
-          end="end-$(openssl rand -hex 16)"
-          { echo "gone<<$end"; grep '^pick is gone: ' "$RUNNER_TEMP/summary.txt" || true; echo "$end"; } >> "$GITHUB_OUTPUT"
         shell: bash # with pipefail, so a failed collector fails the step
       - name: Commit and push
         env:
