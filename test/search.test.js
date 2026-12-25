@@ -90,7 +90,7 @@ describe('searchVideos', () => {
       expect(UA).toBe('flisk-videos/1.0 (https://videos.flisk.si)');
       expect(UA).not.toMatch(/@/);
     }
-    expect(r.sources).toEqual({ peertube: 'ok', archive: 'ok' });
+    expect(r.sources).toEqual({ peertube: 'ok', archive: 'ok', vimeo: 'skipped', youtube: 'skipped' });
     expect(r.results.map((x) => x.src)).toEqual(['peertube', 'archive', 'peertube', 'archive']);
     expect(r.results).toHaveLength(4);
   });
@@ -284,7 +284,7 @@ describe('API /api/search', () => {
     const r = await run('/api/search?q=x', fakeFetch({ sepia: () => new Response('', { status: 500 }) }));
     expect(r.status).toBe(200);
     expect(r.headers.get('cache-control')).toBe('no-store');
-    expect((await r.json()).sources).toEqual({ peertube: 'failed', archive: 'ok' });
+    expect((await r.json()).sources).toEqual({ peertube: 'failed', archive: 'ok', vimeo: 'skipped' });
   });
   test('src filters to one source', async () => {
     const j = await (await run('/api/search?q=x&src=archive')).json();

@@ -55,7 +55,7 @@ describe('old, typed and changed addresses redirect once to the address analytic
     ['/watch/archive/another-title/N1SLV_20250929_040000?utm_source=x', `${FILM}?utm_source=x`],
     ['/?q=World%20War', '/search/world+war'],
     ['/?q=x&src=archive&dur=long&page=2&utm_source=hn', '/search/x/archive/long/page-2?utm_source=hn'],
-    ['/?q=x&src=youtube&dur=constructor&page=abc', '/search/x'],
+    ['/?q=x&src=tiktok&dur=constructor&page=abc', '/search/x'],
     ['/search?q=c%2B%2B&src=peertube', '/search/c%2B%2B/peertube'],
     ['/search/World%20War/', '/search/world+war'],
     ['/search/a/b/page-1', '/search/a+b'],

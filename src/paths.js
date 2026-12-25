@@ -3,6 +3,7 @@
 //   /watch/<source>/<title-slug>/<id>             /watch/archive/from-the-ground-up/FromtheG1954
 //   /watch/peertube/<title-slug>/<host>/<id>      a PeerTube id only means something on its own host
 //   /search/<words>[/<source>][/<length>][/page-<n>]   /search/world+war/archive/long/page-2
+//   /latest[/page-<n>]                            videos from the channels we follow, newest first
 // Nothing here touches the network, and nothing parsed here is trusted: the caller validates src, host and id.
 import { cleanQuery, pageNumber, DURATIONS, SOURCES } from './validate.js';
 
@@ -26,6 +27,13 @@ export function slug(title) {
 
 export const watchPath = (r) =>
   `/watch/${[r.src, slug(r.title), ...(r.src === 'peertube' ? [r.host] : []), r.id].map(encodeURIComponent).join('/')}`;
+
+export const latestPath = (page = 1) => (page > 1 ? `/latest/page-${page}` : '/latest');
+// The page number in such an address, or null when it is not one (page 1 has only the short address).
+export const parseLatestPath = (pathname) => {
+  const page = pageNumber(/^\/latest\/page-(\d+)$/.exec(pathname)?.[1] ?? '');
+  return page && latestPath(page) === pathname ? page : null;
+};
 
 const segments = (pathname) => {
   try {

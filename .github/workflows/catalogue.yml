@@ -1,0 +1,66 @@
+# Every hour: look at the channels in src/feeds.js, add their new videos and a few older ones, take out what is gone, and
+# commit the result to the `catalogue` branch, which videos.flisk.si reads (src/catalogue.js). No deploy, no database.
+# The same pattern as places.yml in flisk-sh/maps. Why: docs/adr/0005-the-catalogue-grows-by-itself.md
+name: Catalogue
+
+on:
+  schedule:
+    - cron: '23 * * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: catalogue
+  cancel-in-progress: false
+
+jobs:
+  collect:
+    permissions:
+      contents: write
+    name: Collect videos
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: 1.4.3
+      - name: Check out the catalogue branch (or start it)
+        env:
+          REPO: ${{ github.repository }}
+        run: |
+          url="https://github.com/${REPO}.git"
+          code=0
+          git ls-remote --exit-code --heads "$url" catalogue >/dev/null || code=$?
+          if [ "$code" = 0 ]; then
+            git clone --quiet --depth 1 --branch catalogue "$url" data
+          elif [ "$code" = 2 ]; then # 2: there is no such branch. Anything else is a failure, not a reason to start over.
+            git init --quiet -b catalogue data
+            printf '# The catalogue of videos.flisk.si\n\nWritten every hour by .github/workflows/catalogue.yml on main. Do not edit: change src/feeds.js on main.\n' > data/README.md
+          else
+            exit "$code"
+          fi
+      - name: Collect
+        env:
+          YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }} # optional: without it the YouTube channels are left out
+        run: bun scripts/collect.js data | tee "$RUNNER_TEMP/summary.txt"
+        shell: bash # with pipefail, so a failed collector fails the step
+      - name: Commit and push
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          cat "$RUNNER_TEMP/summary.txt" >> "$GITHUB_STEP_SUMMARY"
+          cd data
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -A
+          # Always one commit, replaced each time: the branch stays small, and what YouTube told us is not kept in history
+          # for longer than its rules allow. The lease stops the push if somebody else changed the branch meanwhile.
+          before="$(git rev-parse --verify --quiet HEAD || true)"
+          git commit --quiet ${before:+--amend --reset-author} -m "catalogue: $(head -1 "$RUNNER_TEMP/summary.txt")"
+          git push --quiet --force-with-lease="catalogue:${before}" "https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git" catalogue
