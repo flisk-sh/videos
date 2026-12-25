@@ -4,6 +4,7 @@
 //   GET /watch/...        our own watch page: /watch/archive/<title>/<identifier>, /watch/vimeo/<title>/<number> (only films in src/picks.js), /watch/youtube/<title>/<id> (only videos in the catalogue) or /watch/peertube/<title>/<host>/<uuid|shortid>
 //   Old and typed addresses (/?q=, /search?q=, /watch?src=&host=&id=) redirect to these. Why: docs/adr/0004
 //   GET /latest[/<group>][/page-N]  the newest videos of the channels we follow (src/feeds.js)
+//   GET /cards            the cards that "Because you watched" chooses from (public/watched.js)
 //   GET /api/search       { q, results: [...] } for ?q= (&src= &dur= &page=)
 //   GET /icon-512.png     the product icon (also /icon.svg and /favicon.ico); /icon-16.png is the search engine icon
 //   GET /opensearch.xml   the OpenSearch descriptor: a browser can add the site as a search engine
@@ -15,9 +16,9 @@ import { latestPage, loadCatalogue, searchCatalogue } from './catalogue.js';
 import { loadAd } from './ad.js';
 import { videoDetails, embedOrigin } from './watch.js';
 import { PICKS, pickRows, pickOfTheDay, searchPicks } from './picks.js';
-import { homeRows, watchNext } from './recommend.js';
+import { homeRows, topicsFor, watchNext, yours } from './recommend.js';
 import { isBlocked } from './quality.js';
-import { TOPICS, homePage, latestVideosPage, resultsPage, watchPage, messagePage } from './page.js';
+import { TOPICS, WATCHED_JS, cardsPage, homePage, latestVideosPage, resultsPage, watchPage, messagePage } from './page.js';
 import { parseLatestPath, searchPath, watchPath, parseSearchPath, parseWatchPath } from './paths.js';
 import { cleanQuery, validHost, validId, pageNumber, DURATIONS, SEARCH_FILTERS, SOURCES } from './validate.js';
 import { ICON_SVG, FAVICON_ICO_BASE64 } from './icon.js';
@@ -30,15 +31,16 @@ const selfOrigin = (env) => String(env.PUBLIC_ORIGIN || 'https://videos.flisk.si
 //  - frame-src is 'none' everywhere except the watch page, where it is the one origin of the video's embed, never a wildcard.
 //  - img-src lists the exact hosts of the thumbnails that are on that very page (SepiaSearch's image proxy, archive.org),
 //    never https: in general. Thumbnails are loaded straight from those hosts, there is no image proxy of our own.
-// Both are re-checked here, so a bad value can never widen the policy.
-export const csp = ({ imgHosts = [], frameOrigin = null } = {}) => {
+//  - script-src has one script of our own, by its full address, on the two pages that use it (public/watched.js).
+// All are re-checked here, so a bad value can never widen the policy.
+export const csp = ({ imgHosts = [], frameOrigin = null, script = null } = {}) => {
   const frame = typeof frameOrigin === 'string' && /^https:\/\/[^/]+$/.test(frameOrigin) && validHost(frameOrigin.slice(8)) ? frameOrigin : "'none'";
   const images = [...new Set(imgHosts.filter(validHost))].sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0)).map((h) => `https://${h}`);
   return [
     "default-src 'none'",
     "style-src 'self' 'unsafe-inline' https://flisk.si",
     "font-src https://raw.githubusercontent.com",
-    "script-src https://flisk.si https://flisk.sh",
+    `script-src https://flisk.si https://flisk.sh${script && /^https?:\/\/[a-z0-9.:-]+\/[a-z]+\.js$/.test(script) ? ` ${script}` : ''}`,
     `img-src ${["'self'", 'data:', 'https://flisk.si', ...images].join(' ')}`,
     "connect-src 'self' https://analytics.flisk.si https://flisk.sh",
     `frame-src ${frame}`,
@@ -50,10 +52,10 @@ export const csp = ({ imgHosts = [], frameOrigin = null } = {}) => {
 
 const BASE_HEADERS = { 'x-content-type-options': 'nosniff', 'referrer-policy': 'strict-origin-when-cross-origin' };
 
-export const html = (body, { status = 200, imgHosts, frameOrigin, cacheSeconds = 0 } = {}) =>
+export const html = (body, { status = 200, imgHosts, frameOrigin, script, cacheSeconds = 0 } = {}) =>
   new Response(body, {
     status,
-    headers: { ...BASE_HEADERS, 'content-type': 'text/html; charset=utf-8', 'content-security-policy': csp({ imgHosts, frameOrigin }), 'cache-control': cacheSeconds ? `public, max-age=${cacheSeconds}` : 'no-store' },
+    headers: { ...BASE_HEADERS, 'content-type': 'text/html; charset=utf-8', 'content-security-policy': csp({ imgHosts, frameOrigin, script }), 'cache-control': cacheSeconds ? `public, max-age=${cacheSeconds}` : 'no-store' },
   });
 
 // Public data and no cookies, so any page may read it.
@@ -108,7 +110,7 @@ const redirect = (path, url, ours = []) => {
   return new Response(null, { status: 302, headers: { ...BASE_HEADERS, location: query ? `${path}${path.includes('?') ? '&' : '?'}${query}` : path, 'cache-control': 'no-store' } });
 };
 
-async function watch(url, deps) {
+async function watch(url, self, deps) {
   const p = url.searchParams;
   const old = url.pathname === '/watch';
   const asked = old ? { src: p.get('src'), host: p.get('host'), id: p.get('id') } : parseWatchPath(url.pathname);
@@ -127,8 +129,10 @@ async function watch(url, deps) {
   // One address per video, or its views would be spread over several. With no title known, the address stays as it is.
   const path = watchPath({ ...target, title: video?.title });
   if (old || (video && path !== url.pathname)) return redirect(path, url, old ? ['src', 'host', 'id'] : []);
-  const next = watchNext(target, await ours, { title: video?.title, now: (deps.now ?? Date.now)() });
-  return html(watchPage({ ...target, video, next }), { imgHosts: thumbHosts(next), frameOrigin: embedOrigin(target) });
+  const catalogue = await ours;
+  const topics = topicsFor(target, catalogue, video?.title);
+  const next = watchNext(target, catalogue, { title: video?.title, now: (deps.now ?? Date.now)() });
+  return html(watchPage({ ...target, video, next, topics }), { imgHosts: thumbHosts(next), frameOrigin: embedOrigin(target), script: self + WATCHED_JS });
 }
 
 const SEARCH_PARAMS = ['q', 'src', 'dur', 'page'];
@@ -159,7 +163,7 @@ async function route(request, env, deps) {
   const url = new URL(request.url);
   const self = selfOrigin(env);
   if (request.method !== 'GET' && request.method !== 'HEAD') return new Response('Method not allowed', { status: 405, headers: { ...BASE_HEADERS, allow: 'GET, HEAD' } });
-  if (url.pathname.startsWith('/watch/')) return watch(url, deps);
+  if (url.pathname.startsWith('/watch/')) return watch(url, self, deps);
   if (url.pathname.startsWith('/search/')) {
     const asked = parseSearchPath(url.pathname);
     const path = searchPath(asked ?? {});
@@ -181,11 +185,16 @@ async function route(request, env, deps) {
       const now = (deps.now ?? Date.now)();
       const featured = pickOfTheDay(now);
       const { fresh, recommended } = homeRows(catalogue, now);
+      const mine = yours(catalogue, now); // the script may show any of these, so the page has to allow their pictures
       const topics = TOPICS.filter((t) => searchPicks(t).length || searchCatalogue(t, catalogue).length);
-      return html(homePage({ picks: pickRows, fresh, recommended, featured, topics, ad }), { imgHosts: thumbHosts([...pickRows.flatMap((r) => r.results), ...fresh, ...recommended, ...(ad ? [{ thumbnail: ad.image }] : [])]), cacheSeconds: catalogue.length ? 300 : 0 });
+      return html(homePage({ picks: pickRows, fresh, recommended, yours: mine, featured, topics, ad }), { imgHosts: thumbHosts([...mine, ...fresh, ...recommended, ...(ad ? [{ thumbnail: ad.image }] : [])]), script: self + WATCHED_JS, cacheSeconds: catalogue.length ? 300 : 0 });
+    }
+    case '/cards': { // what "Because you watched" chooses from, in the visitor's browser: the same for everybody
+      const catalogue = await loadCatalogue(deps);
+      return html(cardsPage(yours(catalogue, (deps.now ?? Date.now)())), { cacheSeconds: catalogue.length ? 300 : 0 });
     }
     case '/watch':
-      return watch(url, deps);
+      return watch(url, self, deps);
     case '/api/search':
       return search(url, self, deps);
     case '/icon-512.png':
@@ -198,7 +207,7 @@ async function route(request, env, deps) {
     case '/opensearch.xml':
       return new Response(openSearchXml(self), { headers: { ...BASE_HEADERS, 'content-type': OPENSEARCH_TYPE, 'cache-control': 'public, max-age=86400' } });
     case '/robots.txt':
-      return new Response('User-agent: *\nAllow: /$\nDisallow: /?\nDisallow: /search\nDisallow: /watch\nDisallow: /api/\n', { headers: { 'content-type': 'text/plain' } });
+      return new Response('User-agent: *\nAllow: /$\nDisallow: /?\nDisallow: /search\nDisallow: /watch\nDisallow: /cards\nDisallow: /api/\n', { headers: { 'content-type': 'text/plain' } });
     default:
       return new Response('Not found', { status: 404, headers: { ...BASE_HEADERS, 'content-type': 'text/plain' } });
   }

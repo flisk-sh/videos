@@ -81,6 +81,6 @@ describe('pages advertise the descriptor', () => {
 
 describe('robots.txt', () => {
   test('allows the home page only', async () => {
-    expect(await (await get('/robots.txt')).text()).toBe('User-agent: *\nAllow: /$\nDisallow: /?\nDisallow: /search\nDisallow: /watch\nDisallow: /api/\n');
+    expect(await (await get('/robots.txt')).text()).toBe('User-agent: *\nAllow: /$\nDisallow: /?\nDisallow: /search\nDisallow: /watch\nDisallow: /cards\nDisallow: /api/\n');
   });
 });
