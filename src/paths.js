@@ -2,11 +2,11 @@
 // stores the path of a page view and drops what follows the "?" (docs/adr/0004-page-addresses-say-what-is-on-the-page.md).
 //   /watch/<source>/<title-slug>/<id>             /watch/archive/from-the-ground-up/FromtheG1954
 //   /watch/peertube/<title-slug>/<host>/<id>      a PeerTube id only means something on its own host
-//   /search/<words>[/<source>][/<length>][/page-<n>]   /search/world+war/archive/long/page-2
+//   /search/<words>[/<source>|/open][/<length>][/page-<n>]   /search/world+war/archive/long/page-2
 //   /latest[/<group>][/page-<n>]                  videos from the channels we follow, newest first
 // Nothing here touches the network, and nothing parsed here is trusted: the caller validates src, host and id.
 import { GROUPS } from './feeds.js';
-import { cleanQuery, pageNumber, DURATIONS, SOURCES } from './validate.js';
+import { cleanQuery, pageNumber, DURATIONS, SEARCH_FILTERS } from './validate.js';
 
 // Analytics keeps the first 200 characters of a path. A slug of at most 80 (as encoded) leaves room for the id after it.
 const SLUG_MAX = 80;
@@ -61,7 +61,7 @@ export function searchPath({ q, src, dur, page } = {}) {
   // A browser reads "." and ".." in a path as "this folder" and "the one above", so these two stay in the query.
   if (words === '.' || words === '..') return `/?q=${words}`;
   const p = [encodeURIComponent(words.toWellFormed()).replace(/%20/g, '+')];
-  if (SOURCES.includes(src)) p.push(src);
+  if (SEARCH_FILTERS.includes(src)) p.push(src);
   if (DURATIONS[dur]) p.push(dur);
   if (page > 1) p.push(`page-${page}`);
   return `/search/${p.join('/')}`;
@@ -75,7 +75,7 @@ export function parseSearchPath(pathname) {
   const last = (test) => (s.length > 1 && test(s.at(-1)) ? s.pop() : null);
   const page = pageNumber(last((x) => /^page-\d+$/.test(x))?.slice(5)) ?? 1;
   const dur = last((x) => Object.hasOwn(DURATIONS, x));
-  const src = last((x) => SOURCES.includes(x)) ?? 'all';
+  const src = last((x) => SEARCH_FILTERS.includes(x)) ?? 'all';
   const q = cleanQuery(s.join(' '));
   return q ? { q, src, dur, page } : null;
 }

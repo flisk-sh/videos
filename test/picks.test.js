@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { handle } from '../src/index.js';
 import { PICKS, pickRows, pickOfTheDay, searchPicks, findPick } from '../src/picks.js';
-import { dropReposts, homeFeeds, searchVideos, PICKS_FIRST } from '../src/sources.js';
+import { searchVideos, PICKS_FIRST } from '../src/sources.js';
 import { validHost, validId, httpsImage } from '../src/validate.js';
 import { watchPath } from '../src/paths.js';
 import { fakeFetch } from './fakes.js';
@@ -33,18 +33,11 @@ describe('home page', () => {
     const f = fakeFetch();
     const now = Date.parse('2026-12-25T10:00:00Z');
     const h = await (await run('/', f, { now: () => now })).text();
-    expect(f.calls).toHaveLength(2);
+    expect(f.calls).toHaveLength(0);
     for (const p of PICKS) expect(h).toContain(`href="${watchPath(p)}"`);
     expect(h).toContain('Documentary of the day');
     expect(h).toContain(pickOfTheDay(now).thumbnail);
     expect(pickOfTheDay(now + 86400000).id).not.toBe(pickOfTheDay(now).id);
-  });
-  test('the same long film from several PeerTube servers is shown once; short videos are left alone', async () => {
-    const at = (id, duration) => ({ id, duration });
-    expect(dropReposts([at('a', 4674), at('b', 4674), at('c', 60), at('d', 60), at('e', null), at('f', null)]).map((r) => r.id)).toEqual(['a', 'c', 'd', 'e', 'f']);
-    const copies = Array.from({ length: 5 }, (_, i) => ({ uuid: `aaaaaaaa-0000-4000-8000-${String(i).padStart(12, '0')}`, name: `Copy ${i}`, duration: 4674, channel: { displayName: `Chan ${i}`, host: 'tube.example.org' } }));
-    const r = await homeFeeds({ fetch: fakeFetch({ sepia: () => Response.json({ data: copies }) }), cache: null });
-    expect(r.popular.map((x) => x.title)).toEqual(['Copy 0']);
   });
 });
 
@@ -57,13 +50,13 @@ describe('search', () => {
     for (const q of ['', '?!', 'ljubljana']) expect(searchPicks(q)).toEqual([]);
   });
   test('picks lead page 1 of a search over everything, and only that page', async () => {
-    const one = await searchVideos({ q: 'nature' }, { fetch: fakeFetch(), cache: null });
+    const one = await searchVideos({ q: 'nature', src: 'open' }, { fetch: fakeFetch(), cache: null });
     const picks = one.results.filter((r) => r.src === 'vimeo');
     expect(picks.length).toBeGreaterThan(0);
     expect(picks.length).toBeLessThanOrEqual(PICKS_FIRST);
     expect(one.results.slice(0, picks.length)).toEqual(picks);
     expect(one.sources.vimeo).toBe('ok');
-    const two = await searchVideos({ q: 'nature', page: 2 }, { fetch: fakeFetch(), cache: null });
+    const two = await searchVideos({ q: 'nature', src: 'open', page: 2 }, { fetch: fakeFetch(), cache: null });
     expect(two.results.some((r) => r.src === 'vimeo')).toBe(false);
   });
   test('src=vimeo searches only the picks, with paging and length, and makes no request', async () => {
@@ -84,7 +77,7 @@ describe('search', () => {
   test('a film that the Archive also returns is listed once', async () => {
     const id = 'TheInternetsOwnBoyTheStoryOfAaronSwartz';
     const archive = () => Response.json({ response: { docs: [{ identifier: id, title: 'Same film' }] } });
-    const r = await searchVideos({ q: 'aaron swartz' }, { fetch: fakeFetch({ archive }), cache: null });
+    const r = await searchVideos({ q: 'aaron swartz', src: 'open' }, { fetch: fakeFetch({ archive }), cache: null });
     expect(r.results.filter((x) => x.id === id)).toHaveLength(1);
   });
 });

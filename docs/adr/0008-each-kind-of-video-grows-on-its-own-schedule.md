@@ -2,7 +2,7 @@
 
 - Status: proposed (the five groups: chosen by the owner on 2026-12-25)
 - Date: 2026-12-25
-- Builds on: ADR 0005 (the collector)
+- Builds on: ADR 0005 (the collector) and ADR 0006 (which videos are good enough)
 
 ## Context
 
@@ -25,8 +25,10 @@ Each channel in `src/feeds.js` belongs to a group. Each group has a small workfl
 - **Minutes.** 22 runs a day, where the single hourly job had 24. The first run took 35 seconds. A test fails if the schedules add up to more than 24 or two start in the same minute.
 - **One writer at a time.** All groups write the one `catalogue` branch, so they share a concurrency lock, and the push is refused if the branch changed meanwhile.
 - **Fair room.** A group holds 400 videos. When it is full, its own oldest make room, so daily documentaries cannot push out the music. Five full groups are 2,000 videos, the size that ADR 0005 found safe for one file.
-- **Steady growth.** A run adds at most 10 videos, and at most 2 older ones per channel. Only the first run of a group adds more (48), so that its page does not start bare.
-- **Quality comes first from the list.** Each channel was opened by hand, for who runs it, what it published last and how long its videos are. A channel that also publishes clips gets a `skip` rule: from KEXP only full performances come in, from the Royal Institution no question rounds. The rules that judge a single video are ADR 0006, and they hold for every group, because every video passes the same check in the collector.
+- **Steady growth.** A run adds at most 10 videos. Which older ones, and how many per channel, is in ADR 0006. Only the first run of a group adds more (48), so that its page does not start bare.
+- **Quality comes first from the list.** Each channel was opened by hand, for who runs it, what it published last and how long its videos are. A channel that also publishes clips gets a `skip` rule: from KEXP only full performances come in. The rules that judge a single video are ADR 0006, and they hold for every group, because every video passes the same check in the collector.
+- **YouTube's search limit.** Looking up a channel's most watched videos is limited to 100 calls a day for all groups together. 22 runs with 3 each make 66, and the same test guards that.
+- The films we picked by hand are checked in the documentary runs only, one every two hours.
 - `/latest/<group>` shows one kind. It is in the path, so analytics can tell which kinds people open (ADR 0004).
 
 ## Left out

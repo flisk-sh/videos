@@ -4,16 +4,22 @@
 //   YOUTUBE_API_KEY=... bun scripts/collect.js <folder> [group]     reads and writes <folder>/catalogue.json and <folder>/state.json
 // Without the key the YouTube channels are left out of the run. Why it works like this: docs/adr/0005-the-catalogue-grows-by-itself.md
 import { FEEDS, GROUPS } from '../src/feeds.js';
+import { PICKS } from '../src/picks.js';
+import { isBlocked, weakTitle } from '../src/quality.js';
 import { clean, getJson } from '../src/sources.js';
 import { httpsImage, validHost, validId } from '../src/validate.js';
 
 export const LIMITS = {
   perRun: 10, // added in one run, new and older together, so the site grows steadily
   firstRun: 48, // for a group with no videos yet, or its page would start almost bare
-  olderPerFeed: 2, // of those, older videos from one channel (the first run shares its room out evenly instead)
+  olderPerFeed: { peertube: 1, youtube: 3 }, // of those, older videos from one channel (the first run shares its room out evenly instead)
+  olderPages: 4, // only the most watched of a channel's older videos: this many pages of `list`
+  startNew: 3, // a channel that we start to follow begins with this many of its newest videos
+  searches: 3, // YouTube channels asked for their most watched videos in one run: that call has its own limit of 100 a day, for all groups together
   list: 25, // videos in one answer of a channel
   minSeconds: 300,
   checks: { peertube: 10, youtube: 100 }, // known videos asked about again in one run: one request each, and one per 50
+  pickStrikes: 3, // the same for one of our own picks, which is then reported, not removed
   strikes: 2, // a video leaves after this many checks in a row that say it is gone
   staleDays: 25, // YouTube's rules: what its API said may be kept for 30 days, then it is refreshed or deleted
   blockedIn: 10, // a video that may not be played in more countries than this is left out
@@ -32,7 +38,7 @@ export const isoSeconds = (s) => {
 // What we keep of a video, or null when it is not for us.
 function entry(feed, v) {
   const title = clean(v.title, 200);
-  if (!title || !validId(feed.type, v.id) || !validHost(v.host) || !v.published || !(v.duration >= LIMITS.minSeconds) || feed.skip?.test(title)) return null;
+  if (!title || !validId(feed.type, v.id) || !validHost(v.host) || !v.published || !(v.duration >= LIMITS.minSeconds) || weakTitle(title, feed.skip) || isBlocked({ src: feed.type, id: v.id })) return null;
   return {
     feed: feed.key,
     src: feed.type,
@@ -83,12 +89,15 @@ const peertubeEntry = (feed, x) => {
 //   list(feed, page, ctx)     one page of a channel, newest first: { items, next }. items has null for a video that is not
 //                             for us (its place still counts); `page` is '' for the first one, otherwise the `next` of the one
 //                             before; next is null after the last. null when the source did not answer.
+//   popular(feed, page, ctx)  the same, most watched first. The order is the source's own; we compute no score.
 //   check(videos, ctx, feedOf)  Map of id -> the video as it is now, or null when it is gone. No entry: the source did not say.
 export const ADAPTERS = {
   peertube: {
-    async list(feed, page, { fetch }) {
+    list: (feed, page, ctx) => ADAPTERS.peertube.page(feed, page, ctx, '-publishedAt'),
+    popular: (feed, page, ctx) => ADAPTERS.peertube.page(feed, page, ctx, '-views'),
+    async page(feed, page, { fetch }, sort) {
       const start = Number(page) || 0;
-      const { data } = await getJson(fetch, `https://${feed.host}/api/v1/video-channels/${encodeURIComponent(feed.channel)}/videos?sort=-publishedAt&start=${start}&count=${LIMITS.list}&nsfw=false`);
+      const { data } = await getJson(fetch, `https://${feed.host}/api/v1/video-channels/${encodeURIComponent(feed.channel)}/videos?sort=${sort}&start=${start}&count=${LIMITS.list}&nsfw=false`);
       if (!Array.isArray(data?.data)) return null;
       const next = start + data.data.length;
       return { items: data.data.map((x) => peertubeEntry(feed, x)), next: data.data.length && next < data.total ? String(next) : null };
@@ -104,13 +113,22 @@ export const ADAPTERS = {
     },
   },
   // The official YouTube Data API: a page of a channel costs 2 units, a check of 50 videos 1, out of 10,000 free ones a day.
+  // `popular` uses search.list, which is counted apart: 100 calls a day.
   youtube: {
     needsKey: true,
     async list(feed, page, ctx) {
       // A channel's uploads are a playlist whose id is the channel's with UU in front in place of UC.
       const data = await youtube(`playlistItems?part=contentDetails&maxResults=${LIMITS.list}&playlistId=UU${feed.channel.slice(2)}${page ? `&pageToken=${encodeURIComponent(page)}` : ''}`, ctx);
       if (!Array.isArray(data?.items)) return null;
-      const ids = data.items.map((x) => x?.contentDetails?.videoId).filter((id) => validId('youtube', id));
+      return ADAPTERS.youtube.items(feed, data, (x) => x?.contentDetails?.videoId, ctx);
+    },
+    async popular(feed, page, ctx) {
+      // With a length, or a channel's shorts would fill the page.
+      const data = await youtube(`search?part=id&type=video&order=viewCount&videoEmbeddable=true&videoDuration=${feed.length ?? 'long'}&maxResults=${LIMITS.list}&channelId=${feed.channel}${page ? `&pageToken=${encodeURIComponent(page)}` : ''}`, ctx);
+      return Array.isArray(data?.items) ? ADAPTERS.youtube.items(feed, data, (x) => x?.id?.videoId, ctx) : null;
+    },
+    async items(feed, data, idOf, ctx) {
+      const ids = data.items.map(idOf).filter((id) => validId('youtube', id));
       const details = ids.length ? await youtubeVideos(ids, ctx) : new Map();
       return details && { items: ids.map((id) => youtubeEntry(feed, details.get(id))), next: data.nextPageToken || null };
     },
@@ -128,53 +146,77 @@ export const ADAPTERS = {
 
 const newestFirst = (a, b) => b.published.localeCompare(a.published) || a.id.localeCompare(b.id);
 
-// catalogue: { videos }; state: { older: { <feed>: { page, at } | 'done' }, strikes: { <id>: n } }. Returns new ones and a
-// report. `group` limits the run to the channels of one group. A channel that does not answer keeps its videos and its place; the others go on.
-export async function collect({ catalogue, state, feeds: all = FEEDS, group = null, now = Date.now(), fetch = globalThis.fetch, key = '' }) {
+// Is a film of our own still at its source? true, false, or null when the source did not say. Vimeo's oEmbed answers 404 for
+// a film that is gone; a film that is only blocked in some country still looks fine here (docs/adr/0002).
+async function pickIsThere(p, { fetch }) {
+  if (p.src !== 'vimeo') return null;
+  const { status } = await getJson(fetch, `https://vimeo.com/api/oembed.json?url=${encodeURIComponent(p.url)}`);
+  return status === 200 ? true : status === 404 ? false : null;
+}
+
+// The group whose runs also check our own picks; its workflow opens the issue.
+const PICKS_GROUP = 'documentaries';
+
+const rotate = (list, by) => list.map((_, i) => list[(i + by) % list.length]);
+
+// catalogue: { videos }; state: { since: { <feed>: date }, top: { <feed>: { page, at, n } | 'done' }, strikes: { <id>: n },
+// picks: { <id>: n } }. `since`: what came out after it is new. `top`: our place in the channel's most watched videos.
+// Returns new ones and a report. `group` limits the run to the channels of one group. A channel that does not answer keeps its videos and its place; the others go on.
+export async function collect({ catalogue, state, feeds: all = FEEDS, group = null, picks = PICKS, now = Date.now(), fetch = globalThis.fetch, key = '' }) {
   const ctx = { fetch, key };
   const usable = (f) => !ADAPTERS[f.type].needsKey || !!key;
   const mine = all.filter((f) => !group || f.group === group);
   const feeds = mine.filter(usable);
   const byKey = new Map(all.map((f) => [f.key, f]));
   const feedOf = (v) => byKey.get(v.feed);
-  let videos = (catalogue?.videos ?? []).filter(feedOf);
+  const before = catalogue?.videos ?? [];
+  // The rules are asked again for what is already in, so a new rule or a blocked video cleans up at the next run.
+  let videos = before.filter((v) => feedOf(v) && !weakTitle(v.title, feedOf(v).skip) && !isBlocked(v));
   const known = new Set(videos.map((v) => v.id));
-  const older = Object.fromEntries(Object.entries(state?.older ?? {}).filter(([k]) => byKey.has(k)));
+  const followed = (o) => Object.fromEntries(Object.entries(o ?? {}).filter(([k]) => byKey.has(k)));
+  const top = followed(state?.top);
+  const since = followed(state?.since);
   const strikes = { ...state?.strikes };
   const failed = new Set();
-  const size = (g) => videos.filter((v) => feedOf(v).group === g).length + added.filter((v) => feedOf(v).group === g).length;
   const added = [];
+  const size = (g) => [...videos, ...added].filter((v) => feedOf(v).group === g).length;
   const first = !videos.some((v) => mine.includes(feedOf(v)));
   let room = first ? LIMITS.firstRun : LIMITS.perRun;
-  const share = first ? Math.ceil(LIMITS.firstRun / Math.max(1, feeds.length)) : LIMITS.olderPerFeed;
+  const share = (f) => (first ? Math.ceil(LIMITS.firstRun / Math.max(1, feeds.length)) : LIMITS.olderPerFeed[f.type]);
   const checked = new Date(now).toISOString();
   const take = (v) => { known.add(v.id); added.push({ ...v, checked }); room--; };
 
-  // What is new: newer than everything we have from the channel. All channels first, so older videos only get the room that is left.
+  // What is new: out since we started to follow the channel. All channels first, so older videos only get the room that is left.
   const lists = new Map(await Promise.all(feeds.map(async (f) => [f.key, await ADAPTERS[f.type].list(f, '', ctx)])));
   const fresh = [];
   for (const f of feeds) {
     const page = lists.get(f.key);
     if (!page) { failed.add(f.key); continue; }
-    const newest = videos.filter((v) => v.feed === f.key).reduce((m, v) => (v.published > m ? v.published : m), '');
-    if (newest) fresh.push(...page.items.filter((v) => v && !known.has(v.id) && v.published > newest));
+    const good = page.items.filter(Boolean).sort(newestFirst);
+    since[f.key] ??= videos.filter((v) => v.feed === f.key).sort(newestFirst)[0]?.published ?? good[LIMITS.startNew]?.published ?? '';
+    fresh.push(...good.filter((v) => !known.has(v.id) && v.published > since[f.key]));
   }
   // Oldest of the new first: if there is no room for all, the next run still sees the rest as new.
   for (const v of fresh.sort(newestFirst).reverse()) if (room > 0) take(v);
 
-  // What is older, from where the last run stopped, one page per channel at most.
-  for (let i = 0; i < feeds.length && room > 0; i++) {
-    const f = feeds[(i + Math.floor(now / HOUR_MS)) % feeds.length]; // another channel goes first each hour
-    if (failed.has(f.key) || older[f.key] === 'done' || size(f.group) >= LIMITS.perGroup) continue;
-    const place = older[f.key] ?? { page: '', at: 0 };
-    const page = place.page ? await ADAPTERS[f.type].list(f, place.page, ctx) : lists.get(f.key);
+  // What is older: the most watched first, from where the last run stopped, one page per channel at most. Other channels go
+  // first each hour, and a YouTube channel has its turn once in a few hours.
+  const hour = Math.floor(now / HOUR_MS);
+  const turns = [...rotate(feeds.filter((f) => f.type === 'youtube'), hour * LIMITS.searches), ...rotate(feeds.filter((f) => f.type !== 'youtube'), hour)];
+  let searches = 0;
+  for (const f of turns) {
+    if (room <= 0) break;
+    if (failed.has(f.key) || top[f.key] === 'done' || size(f.group) >= LIMITS.perGroup) continue;
+    if (f.type === 'youtube' && ++searches > LIMITS.searches) continue;
+    const place = top[f.key] ?? { page: '', at: 0, n: 1 };
+    const page = await ADAPTERS[f.type].popular(f, place.page, ctx);
     if (!page) { failed.add(f.key); continue; }
     let { at } = place;
-    for (let left = share; at < page.items.length && left > 0 && room > 0; at++) {
+    for (let left = share(f); at < page.items.length && left > 0 && room > 0; at++) {
       const v = page.items[at];
       if (v && !known.has(v.id)) { take(v); left--; }
     }
-    older[f.key] = at < page.items.length ? { page: place.page, at } : page.next ? { page: page.next, at: 0 } : 'done';
+    top[f.key] = at < page.items.length ? { ...place, at } : page.next && place.n < LIMITS.olderPages ? { page: page.next, at: 0, n: place.n + 1 } : 'done';
   }
 
   // Is what we have still there? The ones not asked about for the longest time, and the ones that seemed gone last time.
@@ -192,7 +234,7 @@ export async function collect({ catalogue, state, feeds: all = FEEDS, group = nu
   }
   const stale = new Date(now - LIMITS.staleDays * DAY_MS).toISOString();
   const kept = videos.map((v) => seen.get(v.id) ?? v).filter((v) => !gone.has(v.id) && !(v.src === 'youtube' && v.checked < stale));
-  const removed = videos.length - kept.length;
+  const removed = before.length - kept.length;
   const count = new Map();
   videos = [...kept, ...added].sort(newestFirst).filter((v) => {
     const g = feedOf(v).group;
@@ -201,11 +243,22 @@ export async function collect({ catalogue, state, feeds: all = FEEDS, group = nu
   });
   const here = new Set(videos.map((v) => v.id));
   for (const id of Object.keys(strikes)) if (!here.has(id)) delete strikes[id];
-  return { catalogue: { videos }, state: { older, strikes }, report: { added, removed, failed: [...failed], asked: feeds.length, left: mine.length - feeds.length, total: videos.length } };
+
+  // One of our own picks every two hours, in the runs of one group, and those that seemed gone last time. Only a report: they were chosen by hand.
+  const pickStrikes = Object.fromEntries(Object.entries(state?.picks ?? {}).filter(([id]) => picks.some((p) => p.id === id)));
+  const gonePicks = [];
+  const turn = !group || group === PICKS_GROUP ? Math.floor(hour / 2) % picks.length : null;
+  for (const p of turn === null ? [] : picks.filter((x, i) => pickStrikes[x.id] || i === turn)) {
+    const there = await pickIsThere(p, ctx);
+    if (there) delete pickStrikes[p.id];
+    if (there === false && (pickStrikes[p.id] = (pickStrikes[p.id] ?? 0) + 1) === LIMITS.pickStrikes) gonePicks.push(p);
+  }
+  return { catalogue: { videos }, state: { since, top, strikes, picks: pickStrikes }, report: { added, removed, gonePicks, failed: [...failed], asked: feeds.length, left: mine.length - feeds.length, total: videos.length } };
 }
 
-export const summary = ({ added, removed, failed, left, total }) =>
-  [`${added.length} added, ${removed} removed, ${total} in all`, ...failed.map((k) => `no answer: ${k}`), ...(left ? [`${left} YouTube channels left out: there is no YOUTUBE_API_KEY`] : [])].join('\n');
+// The workflow opens an issue for the "pick is gone" lines.
+export const summary = ({ added, removed, gonePicks, failed, left, total }) =>
+  [`${added.length} added, ${removed} removed, ${total} in all`, ...failed.map((k) => `no answer: ${k}`), ...gonePicks.map((p) => `pick is gone: ${p.title} ${p.url}`), ...(left ? [`${left} YouTube channels left out: there is no YOUTUBE_API_KEY`] : [])].join('\n');
 
 if (import.meta.main) {
   const dir = process.argv[2];

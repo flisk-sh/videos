@@ -67,7 +67,7 @@ describe('OpenSearch descriptor', () => {
     expect(r.status).toBe(200);
     const h = await r.text();
     expect(h).toContain('value="ljubljana film"');
-    expect(h).toContain('Ljubljana film'); // a result from the fake Internet Archive answer
+    expect(h).toContain('action="/search/ljubljana+film/open"');
   });
 });
 

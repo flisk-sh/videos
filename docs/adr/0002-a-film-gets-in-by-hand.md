@@ -30,4 +30,4 @@ Once a month, open the films in the "New" row and add what came out since. Move 
 ## Consequences
 
 - Quality no longer depends on what was uploaded today, and a source that is down cannot empty the page.
-- This list only gets fresher when somebody does the monthly round. What comes in every day by itself is in [ADR 0005](0005-the-catalogue-grows-by-itself.md). Nothing checks for dead films by itself. If that turns out to matter, a scheduled job that asks oEmbed for each film once a week is the next step.
+- This list only gets fresher when somebody does the monthly round. What comes in every day by itself is in [ADR 0005](0005-the-catalogue-grows-by-itself.md). The collector looks for films that are gone ([ADR 0006](0006-only-good-videos-get-in-and-stay-in.md)).

@@ -6,6 +6,7 @@ import { cleanQuery, httpsImage, validHost, validId } from './validate.js';
 import { originalUrl } from './watch.js';
 import { groupOf } from './feeds.js';
 import { matcher } from './picks.js';
+import { goodEnough } from './quality.js';
 
 export const LATEST_PAGE_SIZE = 60; // times MAX_PAGE is more than the collector keeps (LIMITS.total)
 
@@ -15,7 +16,7 @@ export function parseCatalogue(j) {
   const out = [];
   for (const v of j.videos) {
     const title = clean(v?.title, 200);
-    if (!title || !['peertube', 'youtube'].includes(v.src) || !validHost(v.host) || !validId(v.src, v.id) || !Number.isFinite(v.duration) || Number.isNaN(Date.parse(v.published))) continue;
+    if (!title || !['peertube', 'youtube'].includes(v.src) || !validHost(v.host) || !validId(v.src, v.id) || !Number.isFinite(v.duration) || Number.isNaN(Date.parse(v.published)) || !goodEnough({ ...v, title })) continue;
     out.push({
       id: v.id,
       src: v.src,

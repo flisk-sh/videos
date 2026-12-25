@@ -85,6 +85,7 @@ main{padding:18px 24px 60px}
 .pager{display:flex;gap:10px;margin-top:28px}.pager button{padding:8px 18px;border:1px solid #e1e3e6;border-radius:20px;color:#1f2328;font-weight:500}.pager button:hover{border-color:#c4c7cc}
 form.go{display:contents}
 :where(form.go button){font-family:inherit;font-size:inherit;line-height:inherit;background:transparent;cursor:pointer}
+.wider{display:flex;gap:8px 14px;align-items:center;flex-wrap:wrap;margin:28px 0 0;color:#5a5f64;font-size:13px}
 .empty{color:#4d5156}.empty b{color:#202124}
 footer.f{padding:0 24px 40px;color:#5a5f64;font-size:12px;max-width:720px}
 .watch{max-width:1080px;margin:0 auto}
@@ -119,7 +120,7 @@ body{color:#e6e8eb;background:#0f1115}a{color:#fb7185}
 .box{background:#171a20;border-color:#2a2e35;box-shadow:none}.box:focus-within{border-color:#fb7185;box-shadow:none}
 .ib{color:#b4bac0}.ib:hover{background:#23272e}.ib.go{color:#fb7185}
 .logo,.v h3 a,.watch .by b,.pager button,.btn{color:#e6e8eb}.empty b{color:#f1f3f4}
-.home .tag,.v p,.watch .by,.empty,.meta,.filters label,footer.f,section.rowsec h2 small{color:#b4bac0}
+.wider,.home .tag,.v p,.watch .by,.empty,.meta,.filters label,footer.f,section.rowsec h2 small{color:#b4bac0}
 .chip{background:#171a20;border-color:#2a2e35;color:#d2d5d9}.chip:hover{border-color:#4a4f58}
 .pill{border-color:#2a2e35;color:#d2d5d9}.pill:hover{border-color:#4a4f58}.pill.on{background:#3b1220;border-color:#9f1239;color:#fecdd3}
 .note{background:#2a1a0c;border-color:#7c3a12;color:#fdba74}
@@ -154,7 +155,7 @@ const rowSection = (title, note, results, more = '') =>
 
 const howItWorks = () =>
   `<section class="how" aria-labelledby="how"><h2 id="how">How it works</h2><div class="cols">` +
-  `<div><h3>Where results come from</h3><p>The documentaries at the top are chosen by hand from publishers such as The New York Times Op-Docs, The New Yorker and Aeon, and play in their own ${ext('https://vimeo.com', 'Vimeo')} player. Search results also come from ${ext('https://joinpeertube.org', 'PeerTube')}, found through ${ext('https://sepiasearch.org', 'SepiaSearch')}, and from the ${ext('https://archive.org/details/movies', 'Internet Archive')}. The latest videos are collected through the day from YouTube and PeerTube channels we chose.</p></div>` +
+  `<div><h3>Where results come from</h3><p>The documentaries at the top are chosen by hand from publishers such as The New York Times Op-Docs, The New Yorker and Aeon, and play in their own ${ext('https://vimeo.com', 'Vimeo')} player. A search looks through these and the videos of the YouTube and PeerTube channels we chose, collected through the day. If you ask for more, it also looks in ${ext('https://joinpeertube.org', 'PeerTube')}, found through ${ext('https://sepiasearch.org', 'SepiaSearch')}, and in the ${ext('https://archive.org/details/movies', 'Internet Archive')}.</p></div>` +
   `<div><h3>Add it as a search engine</h3><p>In Dia, Chrome or Edge: Settings, Search engine, Manage search engines, Add. Name <code>flisk videos</code>, shortcut <code>v</code>, URL <code>${esc(`${ORIGIN}/?q=%s`)}</code>. Then type <code>v</code>, a space and your search in the address bar.</p></div>` +
   `<div><h3>Use the API</h3><p>Public JSON, no key, CORS open.</p><pre><code>${esc(`curl '${ORIGIN}/api/search?q=ljubljana'`)}</code></pre></div>` +
   `</div></section>`;
@@ -166,17 +167,16 @@ const featuredCard = (r) =>
 const pickSections = (rows) => rows.map((r) => rowSection(r.title, r.note, r.results)).join('');
 
 // `fresh` are the newest videos of the catalogue that grows by itself (src/catalogue.js), empty when it could not be read.
-// `picks` are our own rows (src/picks.js), always there. `popular` and `classics` are lists of results, or null/empty when that source did not answer: a row that is not there
-// is simply left out and the rest of the page is the same. `random` is injected so a test can pin the "Surprise me" link.
-export const homePage = ({ picks = [], fresh = [], featured = null, popular = null, classics = null, random = Math.random } = {}) =>
+// `picks` are our own rows (src/picks.js), always there. `topics` are the chips. `random` is injected so a test can pin the "Surprise me" link.
+export const homePage = ({ picks = [], fresh = [], featured = null, topics = TOPICS, random = Math.random } = {}) =>
   shell(
     'videos.flisk.si: search and watch open videos',
-    `<div class="home">${logo(44)}${searchBox('', {}, true)}<p class="tag">Documentaries worth your time, picked by hand, new ones every day from channels we trust, and one box to search them all with PeerTube and the Internet Archive.</p><nav class="chips" aria-label="Topics">${TOPICS.map((t) => `<a class="chip" href="${esc(topicPath(t))}">${esc(t)}</a>`).join('')}</nav><p class="surprise"><a href="${esc(topicPath(TOPICS[Math.floor(random() * TOPICS.length)]))}">Surprise me</a></p></div>` +
-      `<main>${featuredCard(featured)}${pickSections(picks.slice(0, 1))}${rowSection('Latest from channels we follow', 'updated through the day', fresh, latestPath())}${pickSections(picks.slice(1))}${rowSection('Popular on PeerTube', 'most watched documentaries this month', popular)}${rowSection('Classic films and shorts', 'from the Internet Archive', classics)}${howItWorks()}</main><footer class="f">${YOUTUBE_TERMS}</footer>`,
+    `<div class="home">${logo(44)}${searchBox('', {}, true)}<p class="tag">Documentaries worth your time, picked by hand, new ones every day from channels we trust, and one box to search them all.</p><nav class="chips" aria-label="Topics">${topics.map((t) => `<a class="chip" href="${esc(topicPath(t))}">${esc(t)}</a>`).join('')}</nav><p class="surprise"><a href="${esc(topicPath(topics[Math.floor(random() * topics.length)]))}">Surprise me</a></p></div>` +
+      `<main>${featuredCard(featured)}${pickSections(picks.slice(0, 1))}${rowSection('Latest from channels we follow', 'updated through the day', fresh, latestPath())}${pickSections(picks.slice(1))}${howItWorks()}</main><footer class="f">${YOUTUBE_TERMS}</footer>`,
   );
 
 const DUR_FILTERS = [[null, 'Any length'], ['short', 'Short (under 4 min)'], ['medium', 'Medium (4 to 20 min)'], ['long', 'Long (over 20 min)']];
-const SRC_FILTERS = [['all', 'All sources'], ['peertube', 'PeerTube'], ['archive', 'Internet Archive'], ['vimeo', 'Our picks'], ['youtube', 'YouTube']];
+const SRC_FILTERS = [['all', 'Our videos'], ['vimeo', 'Our picks'], ['youtube', 'YouTube'], ['peertube', 'PeerTube'], ['archive', 'Internet Archive'], ['open', 'Everything']];
 const siteName = (r) => (r.src === 'peertube' ? `PeerTube · ${r.host}` : SOURCE_NAMES[r.src]);
 const badge = (r) => (r?.badge ? `<span class="badge">${esc(r.badge)}</span>` : '');
 
@@ -197,7 +197,8 @@ export function resultsPage({ q, src, dur, page, results, sources, hasMore }) {
       ? ''
       : `<p class="empty"><b>No videos for “${esc(q)}”.</b> Try other words${dur || src !== 'all' ? ', or <a href="' + esc(searchPath({ q })) + '">clear the filters</a>' : ''}.</p>`;
   const pager = page > 1 || hasMore ? `<nav class="pager" aria-label="Pages">${page > 1 ? searchButton('', { ...f, page: page - 1 }, 'Previous') : ''}${hasMore ? searchButton('', { ...f, page: page + 1 }, 'More videos') : ''}</nav>` : '';
-  return shell(`${q} - videos.flisk.si`, `<header class="top">${logo(30)}${searchBox(q, f)}</header>${filters}<main>${note}${body}${pager}</main><footer class="f">Results come from PeerTube (through SepiaSearch), the Internet Archive, our own picks on Vimeo and channels we follow. ${YOUTUBE_TERMS}</footer>`, { noindex: true });
+  const open = src === 'all' ? `<div class="wider">${searchButton('btn', { q, src: 'open', dur }, `${ICON.search(16)}Search PeerTube and the Internet Archive too`, 'search_open')}<span>Anybody can upload there, and we do not check it.</span></div>` : '';
+  return shell(`${q} - videos.flisk.si`, `<header class="top">${logo(30)}${searchBox(q, f)}</header>${filters}<main>${note}${body}${pager}${open}</main><footer class="f">Our videos are our own picks and the channels we follow. Wider searches also ask PeerTube (through SepiaSearch) and the Internet Archive. ${YOUTUBE_TERMS}</footer>`, { noindex: true });
 }
 
 // Everything in the catalogue, newest first, a page at a time. The pager is buttons, for the reason given at searchButton().
