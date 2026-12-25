@@ -31,6 +31,7 @@ export function parseCatalogue(j) {
       snippet: clean(v.text, 200),
       about: aboutOf(clean(v.text, 200)),
       topics: clean(v.topics, 200),
+      feed: v.feed,
       group: groupOf(v.feed),
     });
   }

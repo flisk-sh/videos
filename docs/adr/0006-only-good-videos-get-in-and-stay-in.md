@@ -4,6 +4,7 @@
 - Date: 2026-12-25
 - Changed by: [ADR 0008](0008-each-kind-of-video-grows-on-its-own-schedule.md): one run a group in place of one an hour, 66 searches a day in place of 72
 - Changed on 2026-12-25: decision 6. The collector no longer asks Vimeo about our picks
+- Changed on 2026-12-25: decision 7 added, what is good enough for the home page
 - Changes: the live rows and live search results of ADR 0003, and which older videos ADR 0005 takes
 
 ## Context
@@ -24,8 +25,26 @@ So most of the bad videos came from places where anybody can upload anything. Th
 4. **A block list** (`BLOCKED` in `src/quality.js`) takes one video off for good: one line with a reason. It works everywhere from the moment it is deployed, the watch page included.
 5. **Older videos come most watched first**, not newest first, and only the first 100 of a channel. A channel that we start to follow begins with its three newest.
 6. **Our own picks are checked by hand**, in the monthly round of [ADR 0002](0002-a-film-gets-in-by-hand.md): open each film's page on our site, one at a time, and press play. Until 2026-12-25 the collector asked Vimeo's oEmbed about one film a run. [Vimeo's robots.txt](https://vimeo.com/robots.txt) forbids automated access without written permission, so that check is gone.
+7. **The home page asks for more than the site.** A video can be good and still be of no use to somebody who comes for the first time. So on the home page:
+   - Videos for people who already use a program, and films about the making of a film, stay off: `offHome` in `src/feeds.js`, for a whole channel or by title. They stay in `/latest`, in search and under "Watch next". A second version of a film that we already have stays off too.
+   - "Latest" has nothing older than a year.
+   - "Recommended today" shows one video of every channel before a second of any, and first the ones whose card says what they are about ([ADR 0009](0009-a-card-says-what-the-video-is-about.md)).
+   - Two videos of a channel is the most a row shows, also when that leaves the row short. A channel at two addresses counts as one.
 
-All of this runs in the hourly run of ADR 0005. There is no new schedule.
+   `homeRows()` in `src/recommend.js` does this. It uses no views and no likes, asks nobody anything, and removes nothing from the catalogue.
+
+Decisions 3 and 5 run in the hourly run of ADR 0005. There is no new schedule.
+
+### Decision 7 on the catalogue of 2026-12-25
+
+75 videos, of which 28 stay off the home page: all 11 of The Linux Experiment (software releases and opinions, and none says what it is about), all 4 of Blender Studio (add-ons and features of Blender), 9 of 19 of Veronica Explains (Linux commands and distributions) and 4 of 12 Blender Open Movies (three making-ofs and a second Big Buck Bunny).
+
+| The two rows | Before | After |
+| --- | --- | --- |
+| Cards | 24 | 19 |
+| Cards for people who already use a program, or about a making-of | 11 | 0 |
+| Cards that say what the video is about | 14 | 16 |
+| Oldest video in "Latest" | December 2024 | May 2026 |
 
 ### YouTube
 
@@ -42,7 +61,11 @@ Scored by impact, confidence and ease, 1 to 10 each, and multiplied. The six dec
 | An AI model judges each video | 72 | It would see a title and a description, not the video. It costs money and can be wrong in ways that are hard to see |
 | Remove what few visitors watch | 63 | About 200 visitors are too few to tell a bad video from an unseen one |
 
+| Leave a video off the home page when its card cannot say what it is about | 80 | It would lose good videos of channels that open with a plea for support, such as "Why Spanish Suburbs Look Nothing Like North American Sprawl" |
+
 ## Consequences
+
+- Whoever adds a channel decides whether all of it is for the home page. A new video of a channel without `offHome` gets there by itself.
 
 - A search finds less until the catalogue is larger, above all until the YouTube key exists (ADR 0005). Topics with no match have no chip on the home page.
 - Title rules are blunt. They miss a weak video with a good title, and could skip a good film with an unlucky one. Both are fixed with one line.

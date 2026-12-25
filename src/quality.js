@@ -22,6 +22,14 @@ export const isBlocked = ({ src, id }, list = BLOCKED) => list.some((b) => b.src
 // For an entry of the catalogue, which knows its channel by `feed`.
 export const goodEnough = (v) => !isBlocked(v) && !weakTitle(v.title, skips.get(v.feed));
 
+// Good enough for the site, but is it for somebody who comes to the home page and knows none of these channels? A software
+// release or a making-of is not. Which ones: `offHome` in src/feeds.js.
+const offHome = new Map(FEEDS.map((f) => [f.key, f.offHome]));
+export const forHome = (v) => {
+  const off = offHome.get(v.feed);
+  return off !== true && !off?.test(v.title);
+};
+
 // Channels like to open a description with a sponsor, a link or a plea for support. Those words do not help anybody choose.
 const NOT_ABOUT = [
   /https?:|www\.|\b[\w-]+\.(com|org|net|io|tv|xyz|sh|mom)\b/i,

@@ -2,6 +2,7 @@
 
 - Status: accepted (steps 1 to 3 approved by the owner on 2026-12-25)
 - Date: 2026-12-25
+- Changed by: [ADR 0006](0006-only-good-videos-get-in-and-stay-in.md), decision 7: which videos "Recommended today" takes, and in what order
 
 ## Context
 
@@ -19,7 +20,7 @@ We want recommendations to follow what people watch (ADR 0004). The site is stil
    - Ties are broken by a shuffle that is fixed for each video. All videos of a channel have the same topics, so ties are common, and "newest first" would show the same few everywhere.
    - A video found by searching PeerTube or the Internet Archive has no topics. The words of its title are used instead.
    - When too few are related, a mix of other videos fills the row. It changes daily.
-2. **"Recommended today" on the home page.** Twelve videos of the catalogue that are not in the "Latest" row, another mix each day (UTC), the same for everybody. Our picks are not in it, because the home page already shows all of them.
+2. **"Recommended today" on the home page.** Up to twelve videos of the catalogue that are not in the "Latest" row, another mix each day (UTC), the same for everybody. Our picks are not in it, because the home page already shows all of them.
 3. **Clicks are counted** as the events `watch_next` and `recommended`, with the page they were made on.
 
 "More like this" stays: it lists everything we have on a topic, with a way on to the open sources.

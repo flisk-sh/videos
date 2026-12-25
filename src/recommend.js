@@ -1,6 +1,8 @@
 // What to watch next (docs/adr/0007). Everything here is chosen from our own picks and the catalogue, which are already in
 // memory, so it makes no request. It looks at topics that we wrote ourselves (src/picks.js, src/feeds.js), never at views or likes.
-import { spread } from './sources.js';
+import { HOME_CARDS, spread } from './sources.js';
+import { channelOf } from './feeds.js';
+import { forHome } from './quality.js';
 import { PICKS } from './picks.js';
 
 export const NEXT_CARDS = 8;
@@ -20,8 +22,31 @@ function hash(text) {
 }
 const shuffled = (videos, seed) => videos.map((v) => [hash(`${seed}|${v.id}`), v]).sort((a, b) => a[0] - b[0]).map(([, v]) => v);
 
-// A mix of `videos` that is another one each day (UTC) and the same for everybody, at most two from one channel while others wait.
-export const mixOfTheDay = (videos, now, n) => spread(shuffled(videos, Math.floor(now / DAY_MS)), n);
+const NEW_DAYS = 365;
+const PER_CHANNEL = 2;
+const describedFirst = (a, b) => !a.about - !b.about;
+
+// The two rows of the home page that come from the catalogue (newest first). Neither is filled up with a third video of a
+// channel or with one that is not for the home page: a short row is better than a weak one.
+//   fresh        the newest, and nothing older than a year
+//   recommended  a mix of the rest, another one each day (UTC) and the same for everybody. Every channel shows one video
+//                before any shows a second, and first the ones that can say what they are about
+export function homeRows(catalogue, now, n = HOME_CARDS) {
+  const videos = catalogue.filter(forHome);
+  const taken = new Map();
+  const fresh = [];
+  for (const v of videos) {
+    const channel = channelOf(v);
+    const count = taken.get(channel) ?? 0;
+    if (fresh.length === n || count === PER_CHANNEL || Date.parse(v.published) < now - NEW_DAYS * DAY_MS) continue;
+    taken.set(channel, count + 1);
+    fresh.push(v);
+  }
+  const mix = shuffled(videos.filter((v) => !fresh.includes(v)), Math.floor(now / DAY_MS)).sort(describedFirst);
+  const channels = [...Map.groupBy(mix, channelOf).values()];
+  const rounds = Array.from({ length: PER_CHANNEL }, (_, i) => channels.flatMap((list) => list[i] ?? []).sort(describedFirst));
+  return { fresh, recommended: rounds.flat().slice(0, n) };
+}
 
 // The videos to show under `target` ({ src, id }). The more topics two videos share, and the rarer those are, the closer
 // they are. A video that is not ours has no topics, so the words of its `title` are used. Ties are broken by a fixed

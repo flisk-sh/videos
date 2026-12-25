@@ -5,8 +5,12 @@
 //   group   the kind of video. Each group has its own schedule (.github/workflows/grow-<group>.yml) and its own room
 //   topics  extra search words for every video of the channel
 //   skip    a weak series of this channel, by title (optional). Trailers, Q&As and the like are left out for all: src/quality.js
+//   offHome what is for people who already use the software or know the film: `true` for the whole channel, or by title.
+//           It stays in /latest, in search and under "Watch next", but not on the home page (docs/adr/0006, decision 7)
 //   movedTo the key of the same channel at its new address: a video that both have is shown from there
 //   length  YouTube only: which of its older videos to look for, 'long' (over 20 minutes, the default) or 'medium' (4 to 20)
+
+const LINUX_HELP = /\b(linux|debian|ubuntu|fedora|red hat|pop!_os|distros?|grapheneos|qemu|kvm|(from|in|using) the terminal|commands?)\b/i;
 
 export const GROUPS = { documentaries: 'Documentaries', science: 'Science and ideas', films: 'Short films', music: 'Music', making: 'How things are made' };
 
@@ -30,11 +34,11 @@ export const FEEDS = [
   { key: 'kurzgesagt', group: 'science', type: 'youtube', channel: 'UCsXVk37bltHxD1rDPwtNM8Q', topics: 'science animation space', length: 'medium' },
   { key: 'veritasium', group: 'science', type: 'youtube', channel: 'UCHnyfMqiRRG1u-2MsSQLbXA', topics: 'science education technology', length: 'medium' },
   { key: 'mind-of-the-universe', group: 'science', type: 'peertube', host: 'peertube.beeldengeluid.nl', channel: 'themindoftheuniverse', topics: 'science space physics biology documentary interview' },
-  { key: 'linux-experiment', group: 'science', type: 'peertube', host: 'tilvids.com', channel: 'thelinuxexperiment_channel', topics: 'technology linux software news', skip: /\bnews$/i },
+  { key: 'linux-experiment', group: 'science', type: 'peertube', host: 'tilvids.com', channel: 'thelinuxexperiment_channel', topics: 'technology linux software news', skip: /\bnews$/i, offHome: true },
   { key: 'oh-the-urbanity', group: 'science', type: 'peertube', host: 'video.canadiancivil.com', channel: 'urbanism', topics: 'city travel society' },
   // Veronica moved from the second address to the first; the older videos are still at the second.
-  { key: 'veronica-explains-makertube', group: 'science', type: 'peertube', host: 'makertube.net', channel: 'veronicaexplains', topics: 'technology linux computers history' },
-  { key: 'veronica-explains', movedTo: 'veronica-explains-makertube', group: 'science', type: 'peertube', host: 'tilvids.com', channel: 'veronicaexplains_channel', topics: 'technology linux computers history' },
+  { key: 'veronica-explains-makertube', group: 'science', type: 'peertube', host: 'makertube.net', channel: 'veronicaexplains', topics: 'technology linux computers history', offHome: LINUX_HELP },
+  { key: 'veronica-explains', movedTo: 'veronica-explains-makertube', group: 'science', type: 'peertube', host: 'tilvids.com', channel: 'veronicaexplains_channel', topics: 'technology linux computers history', offHome: LINUX_HELP },
   { key: 'ted-ed', group: 'science', type: 'youtube', channel: 'UCsooa4yRKGN_zEE8iknghZA', topics: 'science education history animation', length: 'medium' },
   { key: 'royal-institution', group: 'science', type: 'youtube', channel: 'UCYeF244yNGuFefuFKqxIAXw', topics: 'science talk lecture physics' },
   { key: 'smarter-every-day', group: 'science', type: 'youtube', channel: 'UC6107grRI4m0o2-emgoDnAA', topics: 'science engineering technology' },
@@ -42,7 +46,7 @@ export const FEEDS = [
   { key: 'numberphile', group: 'science', type: 'youtube', channel: 'UCoxcjq-8xIDTYp3uz647V5A', topics: 'mathematics science education', length: 'medium' },
   { key: 'great-art-explained', group: 'science', type: 'youtube', channel: 'UCePDFpCr78_qmVtpoB1Axaw', topics: 'art history painting education', length: 'medium' },
 
-  { key: 'blender-open-movies', group: 'films', type: 'peertube', host: 'video.blender.org', channel: 'blender_open_movies', topics: 'animation film art making' },
+  { key: 'blender-open-movies', group: 'films', type: 'peertube', host: 'video.blender.org', channel: 'blender_open_movies', topics: 'animation film art making', offHome: /\bmaking[ -]of\b|\b60fps\b/i },
   { key: 'omeleto', group: 'films', type: 'youtube', channel: 'UCTMt7iMWa7jy0fNXIktwyLA', topics: 'short film drama', length: 'medium' },
   { key: 'dust', group: 'films', type: 'youtube', channel: 'UC7sDT8jZ76VLV1u__krUutA', topics: 'short film science fiction', length: 'medium' },
   { key: 'short-of-the-week', group: 'films', type: 'youtube', channel: 'UCyp-EzJrdTOd9uNPvmdst-w', topics: 'short film animation drama', length: 'medium' },
@@ -53,7 +57,7 @@ export const FEEDS = [
   { key: 'cercle', group: 'music', type: 'youtube', channel: 'UCPKT_csvP72boVX0XrMtagQ', topics: 'music live concert electronic travel' },
 
   { key: 'ancient', group: 'making', type: 'peertube', host: 'makertube.net', channel: 'ancient', topics: 'technology craft science making' },
-  { key: 'blender-studio', group: 'making', type: 'peertube', host: 'video.blender.org', channel: 'blender_studio', topics: 'animation film art making', skip: /\b(studio|production) log\b/i },
+  { key: 'blender-studio', group: 'making', type: 'peertube', host: 'video.blender.org', channel: 'blender_studio', topics: 'animation film art making', skip: /\b(studio|production) log\b/i, offHome: true },
   { key: 'practical-engineering', group: 'making', type: 'youtube', channel: 'UCMOqf8ab-42UUQIdVoKwjlQ', topics: 'engineering technology construction', length: 'medium' },
   { key: 'real-engineering', group: 'making', type: 'youtube', channel: 'UCR1IuLEqb6UEA_zQ81kwXfg', topics: 'engineering technology history', length: 'medium' },
   { key: 'primitive-technology', group: 'making', type: 'youtube', channel: 'UCAL3JXZSzSm8AlZyD3nQdBA', topics: 'craft nature building technology', length: 'medium' },
@@ -63,3 +67,5 @@ export const FEEDS = [
 
 const BY_KEY = new Map(FEEDS.map((f) => [f.key, f]));
 export const groupOf = (key) => BY_KEY.get(key)?.group ?? null;
+// One channel at two addresses is one channel.
+export const channelOf = (v) => BY_KEY.get(v.feed)?.movedTo ?? v.feed ?? `${v.host}|${v.channel}`;
