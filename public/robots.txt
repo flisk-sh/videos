@@ -1,7 +1,10 @@
 User-agent: *
 Allow: /$
+Allow: /watch/vimeo/
 Disallow: /?
 Disallow: /search
 Disallow: /watch
 Disallow: /cards
 Disallow: /api/
+
+Sitemap: https://videos.flisk.si/sitemap.xml

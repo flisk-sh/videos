@@ -1,6 +1,10 @@
 import { describe, expect, test } from 'bun:test';
 import { handle } from '../src/index.js';
 import { SEARCH_LINK, OPENSEARCH_TYPE } from '../src/opensearch.js';
+import { sitemap } from '../scripts/sitemap.js';
+import { watchPage } from '../src/page.js';
+import { watchPath } from '../src/paths.js';
+import { PICKS } from '../src/picks.js';
 import { fakeFetch } from './fakes.js';
 
 const deps = () => ({ fetch: fakeFetch(), cache: null });
@@ -16,7 +20,7 @@ const png = async (name) => {
 
 describe('fixed files', () => {
   test('the Worker answers none of them, so Cloudflare does not count them', async () => {
-    for (const name of ['icon.svg', 'icon-512.png', 'icon-16.png', 'favicon.ico', 'opensearch.xml', 'robots.txt', 'watched.js']) {
+    for (const name of ['icon.svg', 'icon-512.png', 'icon-16.png', 'favicon.ico', 'opensearch.xml', 'robots.txt', 'sitemap.xml', 'watched.js']) {
       expect([name, await file(name).exists()]).toEqual([name, true]);
       expect([name, (await get(`/${name}`)).status]).toEqual([name, 404]);
     }
@@ -64,8 +68,38 @@ describe('pages advertise the descriptor', () => {
   });
 });
 
-describe('robots.txt', () => {
-  test('allows the home page only', async () => {
-    expect(await file('robots.txt').text()).toBe('User-agent: *\nAllow: /$\nDisallow: /?\nDisallow: /search\nDisallow: /watch\nDisallow: /cards\nDisallow: /api/\n');
+describe('what robots may read', () => {
+  // The rule of RFC 9309: the longest path that matches decides, and "allow" wins a tie.
+  const allowed = async (path) => {
+    const rules = (await file('robots.txt').text()).split('\n').map((l) => /^(Allow|Disallow): (.+)$/.exec(l)).filter(Boolean);
+    const hits = rules.filter(([, , p]) => (p.endsWith('$') ? path === p.slice(0, -1) : path.startsWith(p))).sort((a, b) => b[2].length - a[2].length || (a[1] === 'Allow' ? -1 : 1));
+    return hits[0]?.[1] !== 'Disallow';
+  };
+  test('the home page, new videos and our own films, and no search or video of others', async () => {
+    for (const path of ['/', '/latest/music', watchPath(PICKS[0])]) expect([path, await allowed(path)]).toEqual([path, true]);
+    for (const path of ['/?q=x', '/search/space', '/watch?src=vimeo&id=1', '/watch/peertube/x/a.example.org/1', '/watch/archive/x/y', '/cards', '/api/search?q=x']) expect([path, await allowed(path)]).toEqual([path, false]);
+  });
+  test('the sitemap is up to date (if not: bun scripts/sitemap.js) and lists only pages that are open', async () => {
+    const xml = await file('sitemap.xml').text();
+    expect(xml).toBe(sitemap());
+    const paths = [...xml.matchAll(/<loc>https:\/\/videos\.flisk\.si([^<]*)<\/loc>/g)].map((m) => m[1]);
+    expect(paths.length).toBeGreaterThan(50);
+    for (const path of paths) expect([path, await allowed(path)]).toEqual([path, true]);
+    for (const path of [paths[1], paths.at(-1)]) {
+      const r = await get(path);
+      expect([path, r.status, (await r.text()).includes('noindex')]).toEqual([path, 200, false]);
+    }
+  });
+  test('a film page describes the film, and text in it cannot end the script', async () => {
+    const h = await (await get(watchPath(PICKS[0]))).text();
+    const data = JSON.parse(/<script type="application\/ld\+json">(.*?)<\/script>/s.exec(h)[1]);
+    expect(data).toMatchObject({ '@type': 'VideoObject', name: PICKS[0].title, description: PICKS[0].snippet, uploadDate: PICKS[0].published, duration: `PT${PICKS[0].duration}S` });
+    const t = watchPage({ src: 'vimeo', host: 'vimeo.com', id: '1', video: { ...PICKS[0], title: '</script><b>', description: '' }, known: PICKS[0] });
+    expect(t).toContain('"name":"\\u003c/script>\\u003cb>"');
+  });
+  test('a video that is not ours stays out of search engines', async () => {
+    const h = await (await get('/watch/peertube/x/tube.example.org/11111111-2222-4333-8444-555555555555')).text();
+    expect(h).toContain('<meta name="robots" content="noindex">');
+    expect(h).not.toContain('ld+json');
   });
 });
