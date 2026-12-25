@@ -132,7 +132,7 @@ async function watch(url, self, deps) {
   const catalogue = await ours;
   const next = watchNext(target, catalogue, { title: video?.title, now: (deps.now ?? Date.now)() });
   const known = titleAndTopics(target, catalogue, video?.title);
-  return html(watchPage({ ...target, video, next, known, similar: similarSearch(target, catalogue, video?.title) }), { imgHosts: thumbHosts([known, ...next]), frameOrigin: embedOrigin(target), script: self + WATCHED_JS });
+  return html(watchPage({ ...target, video, next, known, silent: !video || !!d.silent, similar: similarSearch(target, catalogue, video?.title) }), { imgHosts: thumbHosts([known, ...next]), frameOrigin: embedOrigin(target), script: self + WATCHED_JS });
 }
 
 const SEARCH_PARAMS = ['q', 'src', 'dur', 'page'];

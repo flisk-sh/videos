@@ -8,7 +8,8 @@ import { PICKS } from './picks.js';
 
 export const NEXT_CARDS = 8;
 const DAY_MS = 86400000;
-const same = (a, b) => a.src === b.src && a.id === b.id;
+// A PeerTube id means something only on its own host: another server could claim one of our ids.
+export const same = (a, b) => a.src === b.src && a.id === b.id && (a.src !== 'peertube' || a.host === b.host);
 const wordsOf = (title) => String(title ?? '').toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean).join(' ');
 
 // FNV-1a: the same text always gives the same number, so an order made with it looks random but stays put.

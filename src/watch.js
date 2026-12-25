@@ -58,7 +58,7 @@ export async function videoDetails({ src, host, id }, { fetch = globalThis.fetch
   const pick = findPick(src, id);
   if (pick) return { status: 'ok', video: { title: pick.title, description: pick.snippet, channel: pick.channel, duration: pick.duration, views: null, published: pick.published, badge: pick.badge } };
   const collected = async () => {
-    const v = (await catalogue()).find((x) => x.src === src && x.id === id);
+    const v = (await catalogue()).find((x) => x.src === src && x.id === id && (src !== 'peertube' || x.host === host));
     return v ? { status: 'ok', video: { title: v.title, description: v.snippet, channel: v.channel, duration: v.duration, views: null, published: v.published } } : null;
   };
   if (src === 'youtube') return (await collected()) ?? { status: 'notfound' };
@@ -69,7 +69,10 @@ export async function videoDetails({ src, host, id }, { fetch = globalThis.fetch
       const video = parsePeerTube(data);
       return video ? { video } : null;
     });
-    if (!hit) return (await collected()) ?? { status: 'unavailable' }; // a video we follow has its title also when its server is slow
+    if (!hit) { // a video we follow has its title also when its server is down, and the page still says that it did not answer
+      const known = await collected();
+      return known ? { ...known, silent: true } : { status: 'unavailable' };
+    }
     return hit.notFound ? { status: 'notfound' } : { status: 'ok', video: hit.video };
   }
   if (src === 'archive' && validId('archive', id)) {

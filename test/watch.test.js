@@ -2,7 +2,8 @@ import { describe, expect, test } from 'bun:test';
 import { handle, csp } from '../src/index.js';
 import { validHost, validId, httpsImage, pageNumber } from '../src/validate.js';
 import { embedUrl, embedOrigin, videoDetails } from '../src/watch.js';
-import { similarSearch } from '../src/recommend.js';
+import { watchPath } from '../src/paths.js';
+import { similarSearch, titleAndTopics } from '../src/recommend.js';
 import { PICKS, searchPicks } from '../src/picks.js';
 import { fakeFetch, fakeCache, ARCHIVE, SEPIA, PEERTUBE_VIDEO } from './fakes.js';
 
@@ -158,7 +159,7 @@ describe('/watch for a PeerTube video', () => {
       const r = await run(path, fakeFetch({ peertube: bad }));
       expect(r.status).toBe(200);
       const h = await r.text();
-      expect(h).toContain('could not be loaded from video.igem.org');
+      expect(h).toContain('video.igem.org did not answer');
       expect(h).toContain('<iframe');
       expect(directive(r.headers.get('content-security-policy'), 'frame-src')).toBe('frame-src https://video.igem.org');
     }
@@ -288,6 +289,19 @@ describe('"More like this"', () => {
   test('a video we follow keeps its title when its server does not answer', async () => {
     const v = { ...own, snippet: 'About it.', duration: 600, published: '2026-01-02T00:00:00.000Z' };
     const d = await videoDetails({ src: 'peertube', host: own.host, id }, { fetch: fakeFetch(), cache: null, catalogue: async () => [v] });
-    expect([d.status, d.video.title, d.video.description]).toEqual(['ok', own.title, 'About it.']);
+    expect([d.status, d.silent, d.video.title, d.video.description]).toEqual(['ok', true, own.title, 'About it.']);
+    // another server that claims the id of our video gets neither its title nor its picture and topics
+    const other = { src: 'peertube', host: 'evil.example.org', id };
+    expect((await videoDetails(other, { fetch: fakeFetch(), cache: null, catalogue: async () => [v] })).status).toBe('unavailable');
+    expect(titleAndTopics(other, [v]).title).toBe('');
+    expect(similarSearch(other, [v])).toBe(null);
+  });
+  test('the page of a video we follow says when its server did not answer', async () => {
+    const file = 'https://data.example.org/catalogue.json';
+    const v = { ...own, text: 'About it.', duration: 600, published: '2026-01-02T00:00:00.000Z' };
+    const fetch = fakeFetch({ over: (u) => (u === file ? Response.json({ videos: [v] }) : null) });
+    const h = await (await handle(new Request(`https://videos.flisk.si${watchPath(v)}`), { CATALOGUE_URL: file }, { fetch, cache: null })).text();
+    expect(h).toContain(`<h1>${own.title}</h1>`);
+    expect(h).toContain('tube.example.org did not answer');
   });
 });

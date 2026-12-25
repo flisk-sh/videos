@@ -15,7 +15,7 @@ A look through the whole site on 2026-12-25 found faults that no test and no per
 
 1. **Each page says what it is about** in Open Graph tags: title, one line, address and picture. A video of ours has its own picture, the home page the film of the day, a page of new videos the first one. Anything else has our icon: we do not take a picture from an upload that nobody checked.
 2. **"More like this" asks for a topic**: the first topic of the video that at least four others have. For a video that is not ours it asks for the title, but in the wider search. Without a title there is no button.
-3. **The catalogue answers when a PeerTube server does not**, with the title and the first lines.
+3. **The catalogue answers when a PeerTube server does not**, with the title and the first lines, and the page still says that the server did not answer. Only for the same id on the same server: another server could claim one of our ids.
 
 ## Consequences
 
