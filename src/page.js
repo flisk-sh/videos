@@ -89,7 +89,7 @@ footer.f{padding:0 24px 40px;color:#5a5f64;font-size:12px;max-width:720px}
 .watch{max-width:1080px;margin:0 auto}
 .player{position:relative;aspect-ratio:16/9;background:#000;border-radius:12px;overflow:hidden}.player iframe{position:absolute;inset:0;width:100%;height:100%;border:0;color-scheme:light}
 .watch h1{font-size:22px;line-height:1.3;margin:16px 0 6px;overflow-wrap:anywhere}
-.watch .by{color:#4d5156;font-size:14px;margin:0 0 12px}.watch .by b{color:#1f2328;font-weight:600}
+.watch section.rowsec{margin:28px 0 0}.watch .by{color:#4d5156;font-size:14px;margin:0 0 12px}.watch .by b{color:#1f2328;font-weight:600}
 .acts{display:flex;gap:10px;flex-wrap:wrap;margin:12px 0 18px}
 .btn{display:inline-flex;align-items:center;gap:8px;padding:8px 16px;border-radius:20px;border:1px solid #e1e3e6;color:#1f2328;font-weight:500;font-size:14px}.btn:hover{border-color:#c4c7cc;text-decoration:none}
 .btn.main{background:#e11d48;border-color:#e11d48;color:#fff}.btn.main:hover{background:#be123c}
@@ -148,8 +148,9 @@ const ext = (href, text) => `<a href="${esc(href)}" rel="noopener noreferrer">${
 // YouTube asks every site that uses its API to say so and to link these two.
 const YOUTUBE_TERMS = `This site uses YouTube API Services: ${ext('https://www.youtube.com/t/terms', 'YouTube Terms of Service')}, ${ext('https://policies.google.com/privacy', 'Google Privacy Policy')}.`;
 
-const rowSection = (title, note, results, more = '') =>
-  Array.isArray(results) && results.length ? `<section class="rowsec"><h2>${esc(title)}<small>${esc(note)}</small>${more ? `<a class="all" href="${esc(more)}">See all</a>` : ''}</h2><div class="row">${results.map(card).join('')}</div></section>` : '';
+// `event` names a click on one of the cards in Flisk Analytics.
+const rowSection = (title, note, results, { more = '', event = '' } = {}) =>
+  Array.isArray(results) && results.length ? `<section class="rowsec"><h2>${esc(title)}${note ? `<small>${esc(note)}</small>` : ''}${more ? `<a class="all" href="${esc(more)}">See all</a>` : ''}</h2><div class="row">${results.map((r) => card(r, event)).join('')}</div></section>` : '';
 
 const howItWorks = () =>
   `<section class="how" aria-labelledby="how"><h2 id="how">How it works</h2><div class="cols">` +
@@ -165,13 +166,14 @@ const featuredCard = (r) =>
 const pickSections = (rows) => rows.map((r) => rowSection(r.title, r.note, r.results)).join('');
 
 // `fresh` are the newest videos of the catalogue that grows by itself (src/catalogue.js), empty when it could not be read.
+// `recommended` is a daily mix of the rest of that catalogue (src/recommend.js).
 // `picks` are our own rows (src/picks.js), always there. `popular` and `classics` are lists of results, or null/empty when that source did not answer: a row that is not there
 // is simply left out and the rest of the page is the same. `random` is injected so a test can pin the "Surprise me" link.
-export const homePage = ({ picks = [], fresh = [], featured = null, popular = null, classics = null, random = Math.random } = {}) =>
+export const homePage = ({ picks = [], fresh = [], recommended = [], featured = null, popular = null, classics = null, random = Math.random } = {}) =>
   shell(
     'videos.flisk.si: search and watch open videos',
     `<div class="home">${logo(44)}${searchBox('', {}, true)}<p class="tag">Documentaries worth your time, picked by hand, new ones every day from channels we trust, and one box to search them all with PeerTube and the Internet Archive.</p><nav class="chips" aria-label="Topics">${TOPICS.map((t) => `<a class="chip" href="${esc(topicPath(t))}">${esc(t)}</a>`).join('')}</nav><p class="surprise"><a href="${esc(topicPath(TOPICS[Math.floor(random() * TOPICS.length)]))}">Surprise me</a></p></div>` +
-      `<main>${featuredCard(featured)}${pickSections(picks.slice(0, 1))}${rowSection('Latest from channels we follow', 'updated every hour', fresh, latestPath())}${pickSections(picks.slice(1))}${rowSection('Popular on PeerTube', 'most watched documentaries this month', popular)}${rowSection('Classic films and shorts', 'from the Internet Archive', classics)}${howItWorks()}</main><footer class="f">${YOUTUBE_TERMS}</footer>`,
+      `<main>${featuredCard(featured)}${pickSections(picks.slice(0, 1))}${rowSection('Latest from channels we follow', 'updated every hour', fresh, { more: latestPath() })}${rowSection('Recommended today', 'a new mix every day', recommended, { event: 'recommended' })}${pickSections(picks.slice(1))}${rowSection('Popular on PeerTube', 'most watched documentaries this month', popular)}${rowSection('Classic films and shorts', 'from the Internet Archive', classics)}${howItWorks()}</main><footer class="f">${YOUTUBE_TERMS}</footer>`,
   );
 
 const DUR_FILTERS = [[null, 'Any length'], ['short', 'Short (under 4 min)'], ['medium', 'Medium (4 to 20 min)'], ['long', 'Long (over 20 min)']];
@@ -179,8 +181,10 @@ const SRC_FILTERS = [['all', 'All sources'], ['peertube', 'PeerTube'], ['archive
 const siteName = (r) => (r.src === 'peertube' ? `PeerTube · ${r.host}` : SOURCE_NAMES[r.src]);
 const badge = (r) => (r?.badge ? `<span class="badge">${esc(r.badge)}</span>` : '');
 
-const card = (r) =>
-  `<article class="v"><a class="th" href="${esc(watchPath(r))}" aria-label="Watch ${esc(r.title)}">${r.thumbnail ? `<img src="${esc(r.thumbnail)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ''}${r.duration != null ? `<span class="dur">${esc(fmtDuration(r.duration))}</span>` : ''}${badge(r)}</a><h3><a href="${esc(watchPath(r))}">${esc(r.title)}</a></h3>${r.channel ? `<p>${esc(r.channel)}</p>` : ''}<p>${esc([fmtViews(r.views, r.src === 'archive' ? 'download' : 'view'), fmtDate(r.published)].filter(Boolean).join(' · '))}</p><span class="srcb ${esc(r.src)}">${esc(siteName(r))}</span></article>`;
+const card = (r, event = '') => {
+  const tag = event ? ` data-flisk-event="${esc(event)}"` : '';
+  return `<article class="v"><a class="th" href="${esc(watchPath(r))}"${tag} aria-label="Watch ${esc(r.title)}">${r.thumbnail ? `<img src="${esc(r.thumbnail)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ''}${r.duration != null ? `<span class="dur">${esc(fmtDuration(r.duration))}</span>` : ''}${badge(r)}</a><h3><a href="${esc(watchPath(r))}"${tag}>${esc(r.title)}</a></h3>${r.channel ? `<p>${esc(r.channel)}</p>` : ''}<p>${esc([fmtViews(r.views, r.src === 'archive' ? 'download' : 'view'), fmtDate(r.published)].filter(Boolean).join(' · '))}</p><span class="srcb ${esc(r.src)}">${esc(siteName(r))}</span></article>`;
+};
 
 export function resultsPage({ q, src, dur, page, results, sources, hasMore }) {
   const f = { q, src, dur };
@@ -191,7 +195,7 @@ export function resultsPage({ q, src, dur, page, results, sources, hasMore }) {
   if (failed.length && alive.length) note = `<p class="note">${esc(failed.map((s) => SOURCE_NAMES[s]).join(' and '))} did not answer, so these are ${esc(alive.map((s) => SOURCE_NAMES[s]).join(' and '))} results only. Try again in a minute.</p>`;
   else if (failed.length) note = `<p class="note">${esc(failed.map((s) => SOURCE_NAMES[s]).join(' and '))} did not answer. Try again in a minute.</p>`;
   const body = results.length
-    ? `<p class="meta">${esc(countOf(results.length, 'video'))}${page > 1 ? `, page ${page}` : ''}</p><div class="grid">${results.map(card).join('')}</div>`
+    ? `<p class="meta">${esc(countOf(results.length, 'video'))}${page > 1 ? `, page ${page}` : ''}</p><div class="grid">${results.map((r) => card(r)).join('')}</div>`
     : failed.length && !alive.length
       ? ''
       : `<p class="empty"><b>No videos for “${esc(q)}”.</b> Try other words${dur || src !== 'all' ? ', or <a href="' + esc(searchPath({ q })) + '">clear the filters</a>' : ''}.</p>`;
@@ -203,7 +207,7 @@ export function resultsPage({ q, src, dur, page, results, sources, hasMore }) {
 export function latestVideosPage({ results, hasMore, page }) {
   const to = (n, text) => `<form class="go" action="${esc(latestPath(n))}" method="get"><button type="submit">${text}</button></form>`;
   const pager = page > 1 || hasMore ? `<nav class="pager" aria-label="Pages">${page > 1 ? to(page - 1, 'Newer videos') : ''}${hasMore ? to(page + 1, 'Older videos') : ''}</nav>` : '';
-  const body = results.length ? `<div class="grid">${results.map(card).join('')}</div>` : '<p class="empty"><b>Nothing to show here right now.</b> Try again in a few minutes.</p>';
+  const body = results.length ? `<div class="grid">${results.map((r) => card(r)).join('')}</div>` : '<p class="empty"><b>Nothing to show here right now.</b> Try again in a few minutes.</p>';
   return shell(
     'Latest videos - videos.flisk.si',
     `<header class="top">${logo(30)}${searchBox('')}</header><main><section class="rowsec"><h2>Latest from channels we follow<small>new videos are added every hour</small></h2></section>${body}${pager}</main><footer class="f">These videos come from YouTube and PeerTube channels we chose, and play in their own players. ${YOUTUBE_TERMS}</footer>`,
@@ -211,15 +215,15 @@ export function latestVideosPage({ results, hasMore, page }) {
 }
 
 // The watch page: the player is one sandboxed iframe on the video's own host (the CSP for this page allows exactly that
-// origin), then the text we know about it. `video` is null when the source did not answer.
-export function watchPage({ src, host, id, video, q }) {
+// origin), then the text we know about it and what to watch `next` (src/recommend.js). `video` is null when the source did not answer.
+export function watchPage({ src, host, id, video, next = [], q }) {
   const target = { src, host, id };
   const title = video?.title || (src === 'peertube' ? `Video on ${host}` : id);
   const site = host;
   const meta = video ? [video.views != null ? fmtViews(video.views, src === 'archive' ? 'download' : 'view') : '', fmtDate(video.published), video.duration != null ? fmtDuration(video.duration) : ''].filter(Boolean).join(' · ') : '';
   return shell(
     `${title} - videos.flisk.si`,
-    `<header class="top">${logo(30)}${searchBox('')}</header><main><div class="watch"><div class="player"><iframe src="${esc(embedUrl(target))}" title="${esc(title)}" sandbox="allow-scripts allow-same-origin allow-popups allow-presentation" referrerpolicy="${src === 'youtube' ? 'strict-origin-when-cross-origin' : 'no-referrer'}" allow="fullscreen" loading="lazy"></iframe></div><h1>${esc(title)}</h1><p class="by">${video?.channel ? `<b>${esc(video.channel)}</b> · ` : ''}${esc(meta ? `${meta} · ` : '')}<span class="srcb ${esc(src)}">${esc(siteName(target))}</span>${badge(video)}</p><div class="acts"><a class="btn main" href="${esc(originalUrl(target))}" rel="noopener noreferrer" target="_blank">${ICON.external(16)}Open on ${esc(site)}</a>${searchButton('btn', { q: q || video?.similar || title }, `${ICON.similar(16)}More like this`, 'more_like_this')}</div>${video?.description ? `<div class="desc">${esc(video.description)}</div>` : ''}${video ? '' : `<p class="note">The details of this video could not be loaded from ${esc(site)}, but the player may still work.</p>`}</div></main><footer class="f">The player is embedded from ${esc(site)} and runs in a sandbox.${src === 'youtube' ? ` ${YOUTUBE_TERMS}` : ''}</footer>`,
+    `<header class="top">${logo(30)}${searchBox('')}</header><main><div class="watch"><div class="player"><iframe src="${esc(embedUrl(target))}" title="${esc(title)}" sandbox="allow-scripts allow-same-origin allow-popups allow-presentation" referrerpolicy="${src === 'youtube' ? 'strict-origin-when-cross-origin' : 'no-referrer'}" allow="fullscreen" loading="lazy"></iframe></div><h1>${esc(title)}</h1><p class="by">${video?.channel ? `<b>${esc(video.channel)}</b> · ` : ''}${esc(meta ? `${meta} · ` : '')}<span class="srcb ${esc(src)}">${esc(siteName(target))}</span>${badge(video)}</p><div class="acts"><a class="btn main" href="${esc(originalUrl(target))}" rel="noopener noreferrer" target="_blank">${ICON.external(16)}Open on ${esc(site)}</a>${searchButton('btn', { q: q || video?.similar || title }, `${ICON.similar(16)}More like this`, 'more_like_this')}</div>${video?.description ? `<div class="desc">${esc(video.description)}</div>` : ''}${video ? '' : `<p class="note">The details of this video could not be loaded from ${esc(site)}, but the player may still work.</p>`}${rowSection('Watch next', '', next, { event: 'watch_next' })}</div></main><footer class="f">The player is embedded from ${esc(site)} and runs in a sandbox.${[src, ...next.map((r) => r.src)].includes('youtube') ? ` ${YOUTUBE_TERMS}` : ''}</footer>`,
     { noindex: true },
   );
 }
