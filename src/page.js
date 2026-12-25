@@ -48,6 +48,9 @@ export const searchButton = (cls, search, inner, event = '') =>
 export const FONTS = '<link rel="stylesheet" href="https://flisk.si/assets/fonts/flisk-sans.css?v=1">';
 const BAR = '<script src="https://flisk.si/assets/bar.js" data-product="Videos" data-icon="videos" data-accent="#e11d48" data-text="Search open video sources and watch the result." defer></script><script src="https://flisk.si/assets/footer.js" defer></script>';
 // Flisk analytics: one deferred script from flisk.sh (allowed by script-src and connect-src in csp()).
+export const WATCHED_JS = '/watched.js'; // public/watched.js
+// Before ANALYTICS: both wait for the page and then run in this order, and ours has to see a click first.
+const SCRIPT = `<script type="module" src="${WATCHED_JS}"></script>`;
 const ANALYTICS = '<script defer data-domain="videos.flisk.si" src="https://flisk.sh/a.js"></script>';
 const FAVICON = `data:image/svg+xml,${encodeURIComponent(ICON_SVG)}`;
 
@@ -138,7 +141,7 @@ body{color:#e6e8eb;background:#0f1115}a{color:#fb7185}
 }
 `;
 
-const shell = (title, body, { bar = true, noindex = false } = {}) => `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title><meta name="description" content="videos.flisk.si: hand-picked documentaries, and a search of open video sources (PeerTube and the Internet Archive).">${noindex ? '<meta name="robots" content="noindex">' : ''}<link rel="icon" href="${FAVICON}">${bar ? SEARCH_LINK : ''}${FONTS}<style>${CSS}</style>${ANALYTICS}</head><body>${BAR}${body}</body></html>`;
+const shell = (title, body, { bar = true, noindex = false, script = false } = {}) => `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title><meta name="description" content="videos.flisk.si: hand-picked documentaries, and a search of open video sources (PeerTube and the Internet Archive).">${noindex ? '<meta name="robots" content="noindex">' : ''}<link rel="icon" href="${FAVICON}">${bar ? SEARCH_LINK : ''}${FONTS}<style>${CSS}</style>${script ? SCRIPT : ''}${ANALYTICS}</head><body>${BAR}${body}</body></html>`;
 
 const logo = (size) => `<a class="logo" href="/"><img src="/icon.svg" width="${size}" height="${size}" alt=""><b>videos<span>.</span>flisk</b></a>`;
 
@@ -185,8 +188,6 @@ const pickSections = (rows) => rows.map((r) => rowSection(r.title, r.note, r.res
 export const videoKey = ({ src, id }) => `${src}/${id}`;
 export const cardsPage = (videos) => videos.map((v) => `<div data-key="${esc(videoKey(v))}" data-topics="${esc(v.topics)}" data-channel="${esc(channelOf(v))}">${card(v, 'because_you_watched')}</div>`).join('\n');
 
-export const WATCHED_JS = '/watched.js'; // public/watched.js
-const SCRIPT = `<script type="module" src="${WATCHED_JS}"></script>`;
 const forget = '<button type="button" class="forget" hidden>Clear history</button>';
 // Empty and hidden until the script has something to show, so somebody without history sees nothing of it.
 const becauseSection = `<section class="rowsec" id="because" hidden><h2>Because you watched <span class="last"></span></h2><p class="mine">Only this browser knows what you watched, for 30 days. ${forget}</p><div class="row"></div></section>`;
@@ -195,7 +196,8 @@ export const homePage = ({ picks = [], fresh = [], recommended = [], yours = [],
   shell(
     'videos.flisk.si: search and watch open videos',
     `<div class="home">${logo(44)}${searchBox('', {}, true)}<p class="tag">Documentaries and short films worth your time, picked by hand, new videos from channels we trust, and one box to search them all.</p><nav class="chips" aria-label="Topics">${topics.map((t) => `<a class="chip" href="${esc(topicPath(t))}">${esc(t)}</a>`).join('')}</nav><p class="surprise"><a href="${esc(topicPath(topics[Math.floor(random() * topics.length)]))}">Surprise me</a></p></div>` +
-      `<main>${featuredCard(featured)}${becauseSection}${pickSections(picks.slice(0, 1))}${rowSection('Latest from channels we follow', 'updated through the day', fresh, { more: latestPath() })}${rowSection('Recommended today', 'a new mix every day', recommended, { event: 'recommended', more: fresh.length ? '' : latestPath() })}${adCard(ad)}${pickSections(picks.slice(1))}${howItWorks()}</main>${[...fresh, ...recommended, ...yours].some(isYouTube) ? `<footer class="f">${YOUTUBE_TERMS}</footer>` : ''}${SCRIPT}`,
+      `<main>${featuredCard(featured)}${becauseSection}${pickSections(picks.slice(0, 1))}${rowSection('Latest from channels we follow', 'updated through the day', fresh, { more: latestPath() })}${rowSection('Recommended today', 'a new mix every day', recommended, { event: 'recommended', more: fresh.length ? '' : latestPath() })}${adCard(ad)}${pickSections(picks.slice(1))}${howItWorks()}</main>${[...fresh, ...recommended, ...yours].some(isYouTube) ? `<footer class="f">${YOUTUBE_TERMS}</footer>` : ''}`,
+    { script: true },
   );
 
 const DUR_FILTERS = [[null, 'Any length'], ['short', 'Short (under 4 min)'], ['medium', 'Medium (4 to 20 min)'], ['long', 'Long (over 20 min)']];
@@ -242,15 +244,15 @@ export function latestVideosPage({ results, hasMore, group, page }) {
 
 // The watch page: the player is one sandboxed iframe on the video's own host (the CSP for this page allows exactly that
 // origin), then the text we know about it and what to watch `next` (src/recommend.js). `video` is null when the source did not answer.
-export function watchPage({ src, host, id, video, next = [], topics = '', q }) {
+export function watchPage({ src, host, id, video, next = [], known = { title: '', topics: '' }, q }) {
   const target = { src, host, id };
   const title = video?.title || (src === 'peertube' ? `Video on ${host}` : id);
   const site = host;
   const meta = video ? [video.views != null ? fmtViews(video.views, src === 'archive' ? 'download' : 'view') : '', fmtDate(video.published), video.duration != null ? fmtDuration(video.duration) : ''].filter(Boolean).join(' · ') : '';
   return shell(
     `${title} - videos.flisk.si`,
-    `<header class="top">${logo(30)}${searchBox('')}</header><main><div class="watch"><div class="player" data-key="${esc(videoKey(target))}" data-title="${esc(title)}" data-topics="${esc(topics)}"><iframe src="${esc(embedUrl(target))}" title="${esc(title)}" sandbox="allow-scripts allow-same-origin allow-popups allow-presentation" referrerpolicy="${src === 'youtube' ? 'strict-origin-when-cross-origin' : 'no-referrer'}" allow="fullscreen" loading="lazy"></iframe></div><h1>${esc(title)}</h1><p class="by">${video?.channel ? `<b>${esc(video.channel)}</b> · ` : ''}${esc(meta ? `${meta} · ` : '')}<span class="srcb ${esc(src)}">${esc(siteName(target))}</span>${badge(video)}</p><div class="acts"><a class="btn main" href="${esc(originalUrl(target))}" rel="noopener noreferrer" target="_blank">${ICON.external(16)}Open on ${esc(site)}</a>${searchButton('btn', { q: q || video?.similar || title }, `${ICON.similar(16)}More like this`, 'more_like_this')}</div>${video?.description ? `<div class="desc">${esc(video.description)}</div>` : ''}${video ? '' : `<p class="note">The details of this video could not be loaded from ${esc(site)}, but the player may still work.</p>`}${rowSection('Watch next', '', next, { event: 'watch_next' })}</div></main><footer class="f">The player is embedded from ${esc(site)} and runs in a sandbox.${[src, ...next.map((r) => r.src)].includes('youtube') ? ` ${YOUTUBE_TERMS}` : ''}</footer>${SCRIPT}`,
-    { noindex: true },
+    `<header class="top">${logo(30)}${searchBox('')}</header><main><div class="watch"><div class="player" data-key="${esc(videoKey(target))}" data-title="${esc(known.title)}" data-topics="${esc(known.topics)}"><iframe src="${esc(embedUrl(target))}" title="${esc(title)}" sandbox="allow-scripts allow-same-origin allow-popups allow-presentation" referrerpolicy="${src === 'youtube' ? 'strict-origin-when-cross-origin' : 'no-referrer'}" allow="fullscreen" loading="lazy"></iframe></div><h1>${esc(title)}</h1><p class="by">${video?.channel ? `<b>${esc(video.channel)}</b> · ` : ''}${esc(meta ? `${meta} · ` : '')}<span class="srcb ${esc(src)}">${esc(siteName(target))}</span>${badge(video)}</p><div class="acts"><a class="btn main" href="${esc(originalUrl(target))}" rel="noopener noreferrer" target="_blank">${ICON.external(16)}Open on ${esc(site)}</a>${searchButton('btn', { q: q || video?.similar || title }, `${ICON.similar(16)}More like this`, 'more_like_this')}</div>${video?.description ? `<div class="desc">${esc(video.description)}</div>` : ''}${video ? '' : `<p class="note">The details of this video could not be loaded from ${esc(site)}, but the player may still work.</p>`}${rowSection('Watch next', '', next, { event: 'watch_next' })}</div></main><footer class="f">The player is embedded from ${esc(site)} and runs in a sandbox.${[src, ...next.map((r) => r.src)].includes('youtube') ? ` ${YOUTUBE_TERMS}` : ''}</footer>`,
+    { noindex: true, script: true },
   );
 }
 

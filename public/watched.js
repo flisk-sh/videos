@@ -34,7 +34,11 @@ export function readHistory(text, now) {
   if (!Array.isArray(list)) return [];
   return list.filter((h) => h && [h.key, h.title, h.topics].every((s) => typeof s === 'string') && h.at > now - DAYS * 86400000);
 }
-export const remember = (history, { key, title, topics }, now) => [{ key, title, topics, at: now }, ...history.filter((h) => h.key !== key)].slice(0, KEEP);
+// A page without a title could not load the details of its video: then what we knew of it stays, and an unknown one is left out.
+export function remember(history, { key, title, topics }, now) {
+  const seen = title ? { title, topics } : history.find((h) => h.key === key);
+  return seen ? [{ key, title: seen.title, topics: seen.topics, at: now }, ...history.filter((h) => h.key !== key)].slice(0, KEEP) : history;
+}
 
 // The row for this history out of `cards` ({ key, topics, channel }): what is close to the video watched last, without
 // anything watched already. When too little is close to that one, the one watched before it is tried. null: no row.
@@ -78,13 +82,20 @@ function watchPage(player) {
   const frame = player.querySelector('iframe');
   let done = false;
   const look = () => {
-    if (done || document.activeElement !== frame) return;
+    if (document.activeElement !== frame) return;
     done = true;
     save(remember(load(), player.dataset, Date.now()));
   };
+  const last = () => done || look(); // for a browser that does not tell when the player gets the focus
   addEventListener('blur', () => setTimeout(look));
-  addEventListener('pagehide', look);
-  document.addEventListener('visibilitychange', look);
+  addEventListener('pagehide', last);
+  document.addEventListener('visibilitychange', last);
+  // Back on a page that the browser kept: only a new press counts.
+  addEventListener('pageshow', (e) => {
+    if (!e.persisted) return;
+    frame.blur();
+    done = false;
+  });
 }
 
 async function homePage(section) {
@@ -109,7 +120,13 @@ async function homePage(section) {
     // The title is drawn by the style sheet, so it is not in the text of the page: Flisk Analytics notes the text that somebody clicks on.
     section.querySelector('.last').dataset.title = row.title;
     section.querySelector('.row').replaceChildren(...row.cards.map((c) => c.card));
+    // The page allows the pictures it knew of when it was made, and the cards can be newer. A card without a picture is fine.
+    for (const img of section.querySelectorAll('img')) img.addEventListener('error', () => img.remove());
   };
+  // Flisk Analytics notes the text of what is clicked on, also beside a link. Which cards are here says something about the
+  // visitor, so it does not get to see a click in the row that opens nothing.
+  addEventListener('click', (e) => section.contains(e.target) && !e.target.closest('a,button') && e.stopImmediatePropagation(), true);
+  addEventListener('storage', (e) => (e.key === KEY || e.key === null) && show()); // watched or cleared in another tab
   for (const b of buttons) b.addEventListener('click', () => { save([]); show(); });
   addEventListener('pageshow', (e) => e.persisted && show()); // back from a video, to a page the browser kept
   show();

@@ -16,7 +16,7 @@ import { latestPage, loadCatalogue, searchCatalogue } from './catalogue.js';
 import { loadAd } from './ad.js';
 import { videoDetails, embedOrigin } from './watch.js';
 import { PICKS, pickRows, pickOfTheDay, searchPicks } from './picks.js';
-import { homeRows, topicsFor, watchNext, yours } from './recommend.js';
+import { homeRows, titleAndTopics, watchNext, yours } from './recommend.js';
 import { isBlocked } from './quality.js';
 import { TOPICS, WATCHED_JS, cardsPage, homePage, latestVideosPage, resultsPage, watchPage, messagePage } from './page.js';
 import { parseLatestPath, searchPath, watchPath, parseSearchPath, parseWatchPath } from './paths.js';
@@ -130,9 +130,8 @@ async function watch(url, self, deps) {
   const path = watchPath({ ...target, title: video?.title });
   if (old || (video && path !== url.pathname)) return redirect(path, url, old ? ['src', 'host', 'id'] : []);
   const catalogue = await ours;
-  const topics = topicsFor(target, catalogue, video?.title);
   const next = watchNext(target, catalogue, { title: video?.title, now: (deps.now ?? Date.now)() });
-  return html(watchPage({ ...target, video, next, topics }), { imgHosts: thumbHosts(next), frameOrigin: embedOrigin(target), script: self + WATCHED_JS });
+  return html(watchPage({ ...target, video, next, known: titleAndTopics(target, catalogue, video?.title) }), { imgHosts: thumbHosts(next), frameOrigin: embedOrigin(target), script: self + WATCHED_JS });
 }
 
 const SEARCH_PARAMS = ['q', 'src', 'dur', 'page'];

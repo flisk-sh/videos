@@ -47,7 +47,7 @@ Only our picks and the catalogue are recommended, never a live search result. So
 - Watch pages now link to each other. That is a closed set (picks and catalogue), not the endless walk of searches that made us use buttons there, and robots.txt closes `/watch`.
 - The thumbnail hosts of the eight cards are in the `img-src` of the watch page. The home page allows those of every video that "Because you watched" can show.
 - The Content-Security-Policy allows one script of our own, by its full address, on the home page and the watch pages only.
-- What can still be noticed: a request for `/cards` says that this browser has some history, not what is in it. Opening a video from the row is counted like any other click and page view. The title in the heading is drawn by the style sheet, because Flisk Analytics notes the text that somebody clicks on.
+- What can still be noticed: a request for `/cards` says that this browser has some history, not what is in it. Opening a video from the row is counted like any other click and page view. The title in the heading is drawn by the style sheet, because Flisk Analytics notes the text that somebody clicks on, and a click in the row that opens nothing is kept from it.
 - Somebody who shares a browser with others shows them the title of the last video. That is why the button to clear it is in the row.
 
 ## Next

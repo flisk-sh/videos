@@ -21,6 +21,11 @@ describe('the history', () => {
     expect(h[0]).toEqual({ key: 'v/30', title: 'Title of v/30', topics: 'space', at: NOW + 99 });
     expect(h.filter((x) => x.key === 'v/30')).toHaveLength(1);
   });
+  test('a page that could not load its video keeps what we knew of it, and adds nothing unknown', () => {
+    const h = remember([seen('v/2', 'sea'), seen('v/1', 'space')], { key: 'v/1', title: '', topics: '' }, NOW + 1);
+    expect(h[0]).toEqual({ ...seen('v/1', 'space'), at: NOW + 1 });
+    expect(remember(h, { key: 'v/9', title: '', topics: '' }, NOW)).toEqual(h);
+  });
   test('forgets after 30 days, and leaves out what is not ours', () => {
     const good = seen('v/1', 'space', NOW - 29 * DAY);
     expect(readHistory(JSON.stringify([good, seen('v/2', 'space', NOW - 31 * DAY), null, 5, { key: 'v/3' }]), NOW)).toEqual([good]);
@@ -92,6 +97,12 @@ describe('the pages', () => {
     expect(body).toContain(`data-key="vimeo/${pick.id}"`);
     expect(body).toContain(`data-topics="${pick.topics}"`);
     expect(res.headers.get('content-security-policy')).toContain('https://videos.flisk.si/watched.js;');
+  });
+  test('a video whose source does not answer has no title to remember, not the stand-in on the page', async () => {
+    const id = '11111111-2222-4333-8444-555555555555';
+    const body = await htmlOf(await get(`/watch/peertube/video/tube.example.org/${id}`), expect);
+    expect(body).toContain('<h1>Video on tube.example.org</h1>');
+    expect(body).toContain(`data-key="peertube/${id}" data-title="" data-topics=""`);
   });
   test('other pages get no script, and a bad address cannot widen the policy', async () => {
     expect((await get('/latest')).headers.get('content-security-policy')).toContain('script-src https://flisk.si https://flisk.sh;');

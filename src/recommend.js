@@ -45,8 +45,9 @@ export function homeRows(catalogue, now, n = HOME_CARDS) {
   return { fresh, recommended: rounds.flat().slice(0, n) };
 }
 
-// The topics of any video: ours are written down, and for another one the words of its title have to do.
-export const topicsFor = (target, catalogue, title) => [...PICKS, ...catalogue].find((v) => same(v, target))?.topics ?? wordsOf(title);
+// The title and topics of any video: ours are written down, and for another one the words of its title have to do. The title
+// is empty when nobody could tell it.
+export const titleAndTopics = (target, catalogue, title = '') => [...PICKS, ...catalogue].find((v) => same(v, target)) ?? { title, topics: wordsOf(title) };
 
 const YOURS_MAX = 300;
 // What "Because you watched" can choose from (public/watched.js): our picks and the newest of the catalogue that is for the
@@ -59,7 +60,7 @@ export const yours = (catalogue, now) => shuffled([...PICKS, ...catalogue.filter
 // shuffle that differs per video, so older videos get their turn too. When too few are related, the mix of the day fills up.
 export function watchNext(target, catalogue, { title = '', now = Date.now(), n = NEXT_CARDS } = {}) {
   const pool = [...PICKS, ...catalogue];
-  const near = closeness(topicsOf(topicsFor(target, catalogue, title)), pool.map((v) => v.topics));
+  const near = closeness(topicsOf(titleAndTopics(target, catalogue, title).topics), pool.map((v) => v.topics));
   const others = pool.filter((v) => !same(v, target));
   const related = shuffled(others.filter((v) => near.get(v.topics) > 0), target.id).sort((a, b) => near.get(b.topics) - near.get(a.topics));
   const rest = shuffled(others.filter((v) => !near.get(v.topics)), Math.floor(now / DAY_MS));
