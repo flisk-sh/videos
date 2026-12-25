@@ -98,7 +98,7 @@ function watchPage(player) {
   });
 }
 
-async function homePage(section) {
+function homePage(section) {
   const buttons = document.querySelectorAll('.forget');
   const show = async () => {
     save(load()); // what is too old goes now, also when there is no row
