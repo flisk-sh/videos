@@ -16,7 +16,7 @@ The home page (`/`) has something to watch right away: a documentary of the day,
 
 What is not good enough is skipped, and leaves if it is already in: [ADR 0006](docs/adr/0006-only-good-videos-get-in-and-stay-in.md). To take one video off for good, add a line to `BLOCKED` in `src/quality.js`.
 
-The watch page (`/watch/peertube/<title>/<host>/<id>` `/watch/archive/<title>/<identifier>`, or `/watch/vimeo/<title>/<number>` for a film in our picks) embeds the source's own player in a sandboxed iframe, with the title, description, channel, a link to the original page and a "More like this" search. See AGENTS.md for how the host and id are validated and how the Content-Security-Policy is built.
+The watch page (`/watch/peertube/<title>/<host>/<id>` `/watch/archive/<title>/<identifier>`, or `/watch/vimeo/<title>/<number>` for a film in our picks) embeds the source's own player in a sandboxed iframe, with the title, description, channel, a link to the original page and a "More like this" search. Under it, "Watch next" shows eight related videos from our picks and the catalogue, and the home page has a "Recommended today" row ([ADR 0007](docs/adr/0007-what-to-watch-next.md)). See AGENTS.md for how the host and id are validated and how the Content-Security-Policy is built.
 
 ## Addresses
 
