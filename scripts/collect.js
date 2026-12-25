@@ -161,7 +161,7 @@ const PICKS_GROUP = 'documentaries';
 const rotate = (list, by) => list.map((_, i) => list[(i + by) % list.length]);
 
 // catalogue: { videos }; state: { since: { <feed>: date }, top: { <feed>: { page, at, n } | 'done' }, strikes: { <id>: n },
-// picks: { <id>: n } }. `since`: what came out after it is new. `top`: our place in the channel's most watched videos.
+// picks: { <id>: n }, blocked: [{ src, id, feed, title }] }. `since`: what came out after it is new. `top`: our place in the channel's most watched videos.
 // Returns new ones and a report. `group` limits the run to the channels of one group. A channel that does not answer keeps its videos and its place; the others go on.
 export async function collect({ catalogue, state, feeds: all = FEEDS, group = null, picks = PICKS, check = true, checkPicks = true, now = Date.now(), fetch = globalThis.fetch, key = '' }) {
   const ctx = { fetch, key };
@@ -185,6 +185,24 @@ export async function collect({ catalogue, state, feeds: all = FEEDS, group = nu
   let room = first ? LIMITS.firstRun : LIMITS.perRun;
   const share = (f) => (first ? Math.ceil(LIMITS.firstRun / Math.max(1, feeds.length)) : LIMITS.olderPerFeed[f.type]);
   const checked = new Date(now).toISOString();
+  const sameTitle = (a, b) => a.toLowerCase() === b.toLowerCase();
+  // Two addresses of one channel.
+  const moved = (a, b) => byKey.get(a)?.movedTo === b || byKey.get(b)?.movedTo === a;
+  // A blocked video may be at the channel's other address too, with an id of its own. So its title is remembered while it is blocked.
+  const blocked = [...(state?.blocked ?? []), ...before.map(({ src, id, feed, title }) => ({ src, id, feed, title }))]
+    .filter((v, i, list) => isBlocked(v) && list.findIndex((x) => x.id === v.id) === i);
+  // A channel that moved to another server (`movedTo`) has the same videos twice, and the new address wins. True: nothing is
+  // left to do for this video.
+  const settled = (v) => {
+    if (blocked.some((b) => moved(b.feed, v.feed) && sameTitle(b.title, v.title))) return true;
+    const held = [...videos, ...added].filter((x) => x.feed !== v.feed && sameTitle(x.title, v.title));
+    if (held.some((x) => x.feed === byKey.get(v.feed).movedTo)) return true;
+    const old = held.find((x) => feedOf(x).movedTo === v.feed);
+    if (!old) return false;
+    videos = videos.map((x) => (x === old ? { ...v, checked } : x));
+    known.add(v.id);
+    return true;
+  };
   const take = (v) => { known.add(v.id); added.push({ ...v, checked }); room--; };
 
   // What is new: out since we started to follow the channel. All channels first, so older videos only get the room that is left.
@@ -198,7 +216,7 @@ export async function collect({ catalogue, state, feeds: all = FEEDS, group = nu
     fresh.push(...good.filter((v) => !known.has(v.id) && v.published > since[f.key]));
   }
   // Oldest of the new first: if there is no room for all, the next run still sees the rest as new.
-  for (const v of fresh.sort(newestFirst).reverse()) if (room > 0) take(v);
+  for (const v of fresh.sort(newestFirst).reverse()) if (room > 0 && !settled(v)) take(v);
 
   // What is older: the most watched first, from where the last run stopped, one page per channel at most. Other channels go
   // first each hour, and a YouTube channel has its turn once in a few hours.
@@ -215,7 +233,7 @@ export async function collect({ catalogue, state, feeds: all = FEEDS, group = nu
     let { at } = place;
     for (let left = share(f); at < page.items.length && left > 0 && room > 0; at++) {
       const v = page.items[at];
-      if (v && !known.has(v.id)) { take(v); left--; }
+      if (v && !known.has(v.id) && !settled(v)) { take(v); left--; }
     }
     top[f.key] = at < page.items.length ? { ...place, at } : page.next && place.n < LIMITS.olderPages ? { page: page.next, at: 0, n: place.n + 1 } : 'done';
   }
@@ -254,7 +272,7 @@ export async function collect({ catalogue, state, feeds: all = FEEDS, group = nu
     if (there) delete pickStrikes[p.id];
     if (there === false && (pickStrikes[p.id] = (pickStrikes[p.id] ?? 0) + 1) === LIMITS.pickStrikes) gonePicks.push(p);
   }
-  return { catalogue: { videos }, state: { since, top, strikes, picks: pickStrikes, nextPick: checkPicks ? turn + 1 : turn }, report: { added, removed, gonePicks, failed: [...failed], asked: feeds.length, left: mine.length - feeds.length, total: videos.length } };
+  return { catalogue: { videos }, state: { since, top, strikes, picks: pickStrikes, blocked, nextPick: checkPicks ? turn + 1 : turn }, report: { added, removed, gonePicks, failed: [...failed], asked: feeds.length, left: mine.length - feeds.length, total: videos.length } };
 }
 
 // The workflow opens an issue for the "pick is gone" lines.

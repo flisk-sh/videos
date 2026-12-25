@@ -1,6 +1,6 @@
 # 0008. Each kind of video grows on its own schedule
 
-- Status: proposed (the five groups: chosen by the owner on 2026-12-25)
+- Status: proposed (the five groups: chosen by the owner on 2026-12-25). YouTube is on hold: [ADR 0010](0010-short-films-and-music-by-hand-too.md)
 - Date: 2026-12-25
 - Builds on: ADR 0005 (the collector) and ADR 0006 (which videos are good enough)
 
@@ -19,7 +19,7 @@ Each channel in `src/feeds.js` belongs to a group. Each group has a small workfl
 | Documentaries | `grow-documentaries.yml` | 12 | DW, ARTE, FRONTLINE, NOVA, BBC Earth, Timeline and others |
 | Science and ideas | `grow-science.yml` | 4 | Veritasium, Kurzgesagt, TED-Ed, Royal Institution, 3Blue1Brown and others |
 | Short films | `grow-films.yml` | 2 | Omeleto, DUST, Short of the Week, Blender |
-| Live music | `grow-music.yml` | 2 | NPR Music (Tiny Desk), KEXP full sessions, Cercle |
+| Music | `grow-music.yml` | 2 | NPR Music (Tiny Desk), KEXP full sessions, Cercle |
 | How things are made | `grow-making.yml` | 2 | Practical Engineering, Primitive Technology, The B1M and others |
 
 - **Minutes.** 22 runs a day, where the single hourly job had 24. The first run took 35 seconds. A test fails if the schedules add up to more than 24 or two start in the same minute.
@@ -45,5 +45,5 @@ Add it to `GROUPS` in `src/feeds.js`, give it channels, and copy a `grow-*.yml` 
 
 ## Consequences
 
-- Something new in documentaries takes two hours to appear at best, and about six when GitHub skips runs. An exact clock would need a trigger from outside GitHub, such as a Cloudflare cron with a GitHub token. We have no secrets in the Worker and keep it that way for now.
-- Music has no channel outside YouTube, so it stays empty until the repository secret `YOUTUBE_API_KEY` exists. The runs without the key are green and say what they left out.
+- Something new in documentaries takes two hours to appear at best, and about six when GitHub skips runs. So a timer outside GitHub, the hourly Worker in flisk-sh/flisk-cli, starts `grow-documentaries.yml` every two hours.
+- Music has no channel outside YouTube. Its page shows our picks (ADR 0010). The runs without the key are green and say what they left out.

@@ -14,7 +14,7 @@ import { searchVideos, spread, HOME_CARDS } from './sources.js';
 import { latestPage, loadCatalogue, searchCatalogue } from './catalogue.js';
 import { loadAd } from './ad.js';
 import { videoDetails, embedOrigin } from './watch.js';
-import { pickRows, pickOfTheDay, searchPicks } from './picks.js';
+import { PICKS, pickRows, pickOfTheDay, searchPicks } from './picks.js';
 import { mixOfTheDay, watchNext } from './recommend.js';
 import { isBlocked } from './quality.js';
 import { TOPICS, homePage, latestVideosPage, resultsPage, watchPage, messagePage } from './page.js';
@@ -141,15 +141,18 @@ const searchInQuery = (p) => {
 };
 
 async function results(asked, deps) {
-  const r = await searchVideos(asked, { ...deps, followed: followedBy(deps) });
-  return html(resultsPage({ ...asked, ...r }), { imgHosts: thumbHosts(r.results) });
+  const ours = loadCatalogue(deps); // never rejects
+  const [r, catalogue] = await Promise.all([searchVideos(asked, { ...deps, followed: async (q) => searchCatalogue(q, await ours) }), ours]);
+  return html(resultsPage({ ...asked, ...r, youtube: catalogue.some((v) => v.src === 'youtube') }), { imgHosts: thumbHosts(r.results) });
 }
 
 async function latest(url, deps) {
   const asked = parseLatestPath(url.pathname);
   if (!asked) return html(messagePage('Page not found.', 'There is no such page of new videos.'), { status: 404 });
-  const r = latestPage(await loadCatalogue(deps), asked);
-  return html(latestVideosPage(r), { imgHosts: thumbHosts(r.results), cacheSeconds: r.results.length ? 300 : 0 });
+  // With our picks, so that a kind that no channel feeds is not an empty page.
+  const catalogue = await loadCatalogue(deps);
+  const r = latestPage([...catalogue, ...PICKS].sort((a, b) => b.published.localeCompare(a.published)), asked);
+  return html(latestVideosPage(r), { imgHosts: thumbHosts(r.results), cacheSeconds: catalogue.length ? 300 : 0 });
 }
 
 async function route(request, env, deps) {

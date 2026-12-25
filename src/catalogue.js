@@ -53,7 +53,7 @@ export function searchCatalogue(q, videos) {
 }
 
 export function latestPage(all, { group = null, page }) {
-  const videos = group ? all.filter((v) => v.group === group) : all;
+  const videos = group ? all.filter((v) => (v.groups ?? [v.group]).includes(group)) : all;
   const from = (page - 1) * LATEST_PAGE_SIZE;
   return { results: videos.slice(from, from + LATEST_PAGE_SIZE), hasMore: videos.length > from + LATEST_PAGE_SIZE, group, page };
 }

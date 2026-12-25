@@ -5,9 +5,10 @@
 //   group   the kind of video. Each group has its own schedule (.github/workflows/grow-<group>.yml) and its own room
 //   topics  extra search words for every video of the channel
 //   skip    a weak series of this channel, by title (optional). Trailers, Q&As and the like are left out for all: src/quality.js
+//   movedTo the key of the same channel at its new address: a video that both have is shown from there
 //   length  YouTube only: which of its older videos to look for, 'long' (over 20 minutes, the default) or 'medium' (4 to 20)
 
-export const GROUPS = { documentaries: 'Documentaries', science: 'Science and ideas', films: 'Short films', music: 'Live music', making: 'How things are made' };
+export const GROUPS = { documentaries: 'Documentaries', science: 'Science and ideas', films: 'Short films', music: 'Music', making: 'How things are made' };
 
 // YouTube channels are named by their id, which stays the same when a channel renames itself. Each was looked up by hand.
 export const FEEDS = [
@@ -30,7 +31,10 @@ export const FEEDS = [
   { key: 'veritasium', group: 'science', type: 'youtube', channel: 'UCHnyfMqiRRG1u-2MsSQLbXA', topics: 'science education technology', length: 'medium' },
   { key: 'mind-of-the-universe', group: 'science', type: 'peertube', host: 'peertube.beeldengeluid.nl', channel: 'themindoftheuniverse', topics: 'science space physics biology documentary interview' },
   { key: 'linux-experiment', group: 'science', type: 'peertube', host: 'tilvids.com', channel: 'thelinuxexperiment_channel', topics: 'technology linux software news', skip: /\bnews$/i },
-  { key: 'veronica-explains', group: 'science', type: 'peertube', host: 'tilvids.com', channel: 'veronicaexplains_channel', topics: 'technology linux computers history' },
+  { key: 'oh-the-urbanity', group: 'science', type: 'peertube', host: 'video.canadiancivil.com', channel: 'urbanism', topics: 'city travel society' },
+  // Veronica moved from the second address to the first; the older videos are still at the second.
+  { key: 'veronica-explains-makertube', group: 'science', type: 'peertube', host: 'makertube.net', channel: 'veronicaexplains', topics: 'technology linux computers history' },
+  { key: 'veronica-explains', movedTo: 'veronica-explains-makertube', group: 'science', type: 'peertube', host: 'tilvids.com', channel: 'veronicaexplains_channel', topics: 'technology linux computers history' },
   { key: 'ted-ed', group: 'science', type: 'youtube', channel: 'UCsooa4yRKGN_zEE8iknghZA', topics: 'science education history animation', length: 'medium' },
   { key: 'royal-institution', group: 'science', type: 'youtube', channel: 'UCYeF244yNGuFefuFKqxIAXw', topics: 'science talk lecture physics' },
   { key: 'smarter-every-day', group: 'science', type: 'youtube', channel: 'UC6107grRI4m0o2-emgoDnAA', topics: 'science engineering technology' },
@@ -48,6 +52,7 @@ export const FEEDS = [
   { key: 'kexp', group: 'music', type: 'youtube', channel: 'UC3I2GFN_F8WudD_2jUZbojA', topics: 'music live concert', skip: /^(?!.*full performance)/i },
   { key: 'cercle', group: 'music', type: 'youtube', channel: 'UCPKT_csvP72boVX0XrMtagQ', topics: 'music live concert electronic travel' },
 
+  { key: 'ancient', group: 'making', type: 'peertube', host: 'makertube.net', channel: 'ancient', topics: 'technology craft science making' },
   { key: 'blender-studio', group: 'making', type: 'peertube', host: 'video.blender.org', channel: 'blender_studio', topics: 'animation film art making', skip: /\b(studio|production) log\b/i },
   { key: 'practical-engineering', group: 'making', type: 'youtube', channel: 'UCMOqf8ab-42UUQIdVoKwjlQ', topics: 'engineering technology construction', length: 'medium' },
   { key: 'real-engineering', group: 'making', type: 'youtube', channel: 'UCR1IuLEqb6UEA_zQ81kwXfg', topics: 'engineering technology history', length: 'medium' },

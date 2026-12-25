@@ -22,9 +22,11 @@ describe('the catalogue', () => {
       for (const k of ['title', 'channel', 'snippet', 'topics']) expect([p.id, k, p[k].trim() !== '']).toEqual([p.id, k, true]);
     }
   });
-  test('the new row is newest first', () => {
-    const dates = pickRows.find((r) => r.key === 'new').results.map((r) => r.published);
-    expect(dates).toEqual([...dates].sort().reverse());
+  test('the rows that say so are newest first', () => {
+    for (const key of ['new', 'films']) {
+      const dates = pickRows.find((r) => r.key === key).results.map((r) => r.published);
+      expect(dates).toEqual([...dates].sort().reverse());
+    }
   });
 });
 
@@ -46,7 +48,10 @@ describe('search', () => {
     expect(searchPicks('ramon').map((p) => p.title)).toEqual(['Ramón Who Speaks to Ghosts']);
     expect(searchPicks('polar bears').map((p) => p.title)).toEqual(['Nuisance Bear']);
     expect(searchPicks('nature documentary').length).toBe(searchPicks('nature').length);
-    expect(searchPicks('documentary')).toHaveLength(PICKS.length);
+    expect(searchPicks('film')).toHaveLength(PICKS.length);
+    const docs = searchPicks('documentary');
+    expect(docs.length).toBeGreaterThan(40);
+    expect(docs.some((p) => p.topics.includes('fiction'))).toBe(false); // a made-up story is no documentary
     for (const q of ['', '?!', 'ljubljana']) expect(searchPicks(q)).toEqual([]);
   });
   test('picks lead page 1 of a search over everything, and only that page', async () => {
@@ -61,11 +66,11 @@ describe('search', () => {
   });
   test('src=vimeo searches only the picks, with paging and length, and makes no request', async () => {
     const f = fakeFetch();
-    const j = await (await run('/api/search?q=documentary&src=vimeo', f)).json();
+    const j = await (await run('/api/search?q=film&src=vimeo', f)).json();
     expect(f.calls).toHaveLength(0);
     expect([j.results.length, j.hasMore]).toEqual([20, true]);
-    const rest = await searchVideos({ q: 'documentary', src: 'vimeo', page: 2 }, { fetch: f });
-    expect([rest.results.length, rest.hasMore]).toEqual([PICKS.length - 20, false]);
+    const rest = await searchVideos({ q: 'film', src: 'vimeo', page: 3 }, { fetch: f });
+    expect([rest.results.length, rest.hasMore]).toEqual([PICKS.length - 40, false]);
     const long = await searchVideos({ q: 'documentary', src: 'vimeo', dur: 'long' }, { fetch: f });
     expect(long.results.every((r) => r.duration > 1200)).toBe(true);
   });

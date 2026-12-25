@@ -24,7 +24,7 @@ describe('home page', () => {
     const r = await run('/');
     const h = await htmlOf(r, expect);
     expect(h).toContain('name="q"');
-    expect(h).toContain('YouTube API Services');
+    expect(h).not.toContain('YouTube'); // only pages that show something of YouTube name it
     expect(h).toContain('https://flisk.si/assets/bar.js');
     expect(h).toContain('https://flisk.si/assets/footer.js');
     expect(r.headers.get('content-security-policy')).toContain("frame-src 'none'");

@@ -152,16 +152,17 @@ const topicPath = (t) => searchPath({ q: t.toLowerCase() });
 const ORIGIN = 'https://videos.flisk.si';
 const ext = (href, text) => `<a href="${esc(href)}" rel="noopener noreferrer">${esc(text)}</a>`;
 
-// YouTube asks every site that uses its API to say so and to link these two.
+// YouTube asks every site that uses its API to say so and to link these two. Only pages that show something of YouTube say it.
 const YOUTUBE_TERMS = `This site uses YouTube API Services: ${ext('https://www.youtube.com/t/terms', 'YouTube Terms of Service')}, ${ext('https://policies.google.com/privacy', 'Google Privacy Policy')}.`;
 
 // `event` names a click on one of the cards in Flisk Analytics.
+const isYouTube = (r) => r.src === 'youtube';
 const rowSection = (title, note, results, { more = '', event = '' } = {}) =>
   Array.isArray(results) && results.length ? `<section class="rowsec"><h2>${esc(title)}${note ? `<small>${esc(note)}</small>` : ''}${more ? `<a class="all" href="${esc(more)}">See all</a>` : ''}</h2><div class="row">${results.map((r) => card(r, event)).join('')}</div></section>` : '';
 
 const howItWorks = () =>
   `<section class="how" aria-labelledby="how"><h2 id="how">How it works</h2><div class="cols">` +
-  `<div><h3>Where results come from</h3><p>The documentaries at the top are chosen by hand from publishers such as The New York Times Op-Docs, The New Yorker and Aeon, and play in their own ${ext('https://vimeo.com', 'Vimeo')} player. A search looks through these and the videos of the YouTube and PeerTube channels we chose, collected through the day. If you ask for more, it also looks in ${ext('https://joinpeertube.org', 'PeerTube')}, found through ${ext('https://sepiasearch.org', 'SepiaSearch')}, and in the ${ext('https://archive.org/details/movies', 'Internet Archive')}.</p></div>` +
+  `<div><h3>Where results come from</h3><p>The documentaries, short films and music are chosen by hand from publishers such as The New York Times Op-Docs, The New Yorker and Aeon, and play in their own ${ext('https://vimeo.com', 'Vimeo')} player. A search looks through these and the videos of the channels we chose, collected through the day. If you ask for more, it also looks in ${ext('https://joinpeertube.org', 'PeerTube')}, found through ${ext('https://sepiasearch.org', 'SepiaSearch')}, and in the ${ext('https://archive.org/details/movies', 'Internet Archive')}.</p></div>` +
   `<div><h3>Add it as a search engine</h3><p>In Dia, Chrome or Edge: Settings, Search engine, Manage search engines, Add. Name <code>flisk videos</code>, shortcut <code>v</code>, URL <code>${esc(`${ORIGIN}/?q=%s`)}</code>. Then type <code>v</code>, a space and your search in the address bar.</p></div>` +
   `<div><h3>Use the API</h3><p>Public JSON, no key, CORS open.</p><pre><code>${esc(`curl '${ORIGIN}/api/search?q=ljubljana'`)}</code></pre></div>` +
   `</div></section>`;
@@ -182,8 +183,8 @@ const pickSections = (rows) => rows.map((r) => rowSection(r.title, r.note, r.res
 export const homePage = ({ picks = [], fresh = [], recommended = [], featured = null, topics = TOPICS, ad = null, random = Math.random } = {}) =>
   shell(
     'videos.flisk.si: search and watch open videos',
-    `<div class="home">${logo(44)}${searchBox('', {}, true)}<p class="tag">Documentaries worth your time, picked by hand, new ones every day from channels we trust, and one box to search them all.</p><nav class="chips" aria-label="Topics">${topics.map((t) => `<a class="chip" href="${esc(topicPath(t))}">${esc(t)}</a>`).join('')}</nav><p class="surprise"><a href="${esc(topicPath(topics[Math.floor(random() * topics.length)]))}">Surprise me</a></p></div>` +
-      `<main>${featuredCard(featured)}${pickSections(picks.slice(0, 1))}${rowSection('Latest from channels we follow', 'updated through the day', fresh, { more: latestPath() })}${rowSection('Recommended today', 'a new mix every day', recommended, { event: 'recommended' })}${adCard(ad)}${pickSections(picks.slice(1))}${howItWorks()}</main><footer class="f">${YOUTUBE_TERMS}</footer>`,
+    `<div class="home">${logo(44)}${searchBox('', {}, true)}<p class="tag">Documentaries and short films worth your time, picked by hand, new videos from channels we trust, and one box to search them all.</p><nav class="chips" aria-label="Topics">${topics.map((t) => `<a class="chip" href="${esc(topicPath(t))}">${esc(t)}</a>`).join('')}</nav><p class="surprise"><a href="${esc(topicPath(topics[Math.floor(random() * topics.length)]))}">Surprise me</a></p></div>` +
+      `<main>${featuredCard(featured)}${pickSections(picks.slice(0, 1))}${rowSection('Latest from channels we follow', 'updated through the day', fresh, { more: latestPath() })}${rowSection('Recommended today', 'a new mix every day', recommended, { event: 'recommended' })}${adCard(ad)}${pickSections(picks.slice(1))}${howItWorks()}</main>${[...fresh, ...recommended].some(isYouTube) ? `<footer class="f">${YOUTUBE_TERMS}</footer>` : ''}`,
   );
 
 const DUR_FILTERS = [[null, 'Any length'], ['short', 'Short (under 4 min)'], ['medium', 'Medium (4 to 20 min)'], ['long', 'Long (over 20 min)']];
@@ -197,9 +198,9 @@ const card = (r, event = '') => {
   return `<article class="v"><a class="th" href="${esc(watchPath(r))}"${tag} aria-label="Watch ${esc(r.title)}">${r.thumbnail ? `<img src="${esc(r.thumbnail)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ''}${r.duration != null ? `<span class="dur">${esc(fmtDuration(r.duration))}</span>` : ''}${badge(r)}</a><h3><a href="${esc(watchPath(r))}"${tag}>${esc(r.title)}</a></h3>${r.about ? `<p class="about">${esc(r.about)}</p>` : ''}${r.channel ? `<p>${esc(r.channel)}</p>` : ''}<p>${esc([fmtViews(r.views, r.src === 'archive' ? 'download' : 'view'), fmtDate(r.published)].filter(Boolean).join(' · '))}</p><span class="srcb ${esc(r.src)}">${esc(siteName(r))}</span></article>`;
 };
 
-export function resultsPage({ q, src, dur, page, results, sources, hasMore }) {
+export function resultsPage({ q, src, dur, page, results, sources, hasMore, youtube = false }) {
   const f = { q, src, dur };
-  const filters = `<div class="filters"><div><label>Length</label>${DUR_FILTERS.map(([k, label]) => searchButton(`pill${(dur || null) === k ? ' on' : ''}`, { q, src, dur: k }, esc(label))).join('')}</div><div><label>Source</label>${SRC_FILTERS.map(([k, label]) => searchButton(`pill${src === k ? ' on' : ''}`, { q, src: k, dur }, esc(label))).join('')}</div></div>`;
+  const filters = `<div class="filters"><div><label>Length</label>${DUR_FILTERS.map(([k, label]) => searchButton(`pill${(dur || null) === k ? ' on' : ''}`, { q, src, dur: k }, esc(label))).join('')}</div><div><label>Source</label>${SRC_FILTERS.filter(([k]) => k !== 'youtube' || youtube || src === k).map(([k, label]) => searchButton(`pill${src === k ? ' on' : ''}`, { q, src: k, dur }, esc(label))).join('')}</div></div>`;
   const failed = Object.keys(sources).filter((s) => sources[s] === 'failed');
   const alive = Object.keys(sources).filter((s) => sources[s] === 'ok');
   let note = '';
@@ -212,19 +213,19 @@ export function resultsPage({ q, src, dur, page, results, sources, hasMore }) {
       : `<p class="empty"><b>No videos for “${esc(q)}”.</b> Try other words${dur || src !== 'all' ? ', or <a href="' + esc(searchPath({ q })) + '">clear the filters</a>' : ''}.</p>`;
   const pager = page > 1 || hasMore ? `<nav class="pager" aria-label="Pages">${page > 1 ? searchButton('', { ...f, page: page - 1 }, 'Previous') : ''}${hasMore ? searchButton('', { ...f, page: page + 1 }, 'More videos') : ''}</nav>` : '';
   const open = src === 'all' ? `<div class="wider">${searchButton('btn', { q, src: 'open', dur }, `${ICON.search(16)}Search PeerTube and the Internet Archive too`, 'search_open')}<span>Anybody can upload there, and we do not check it.</span></div>` : '';
-  return shell(`${q} - videos.flisk.si`, `<header class="top">${logo(30)}${searchBox(q, f)}</header>${filters}<main>${note}${body}${pager}${open}</main><footer class="f">Our videos are our own picks and the channels we follow. Wider searches also ask PeerTube (through SepiaSearch) and the Internet Archive. ${YOUTUBE_TERMS}</footer>`, { noindex: true });
+  return shell(`${q} - videos.flisk.si`, `<header class="top">${logo(30)}${searchBox(q, f)}</header>${filters}<main>${note}${body}${pager}${open}</main><footer class="f">Our videos are our own picks and the channels we follow. Wider searches also ask PeerTube (through SepiaSearch) and the Internet Archive.${results.some(isYouTube) ? ` ${YOUTUBE_TERMS}` : ''}</footer>`, { noindex: true });
 }
 
 // Everything in the catalogue, newest first, a page at a time. The pager is buttons, for the reason given at searchButton().
 export function latestVideosPage({ results, hasMore, group, page }) {
   const kinds = `<nav class="filters" aria-label="Kinds of videos"><div>${[[null, 'Everything'], ...Object.entries(GROUPS)].map(([k, name]) => `<a class="pill${group === k ? ' on' : ''}"${group === k ? ' aria-current="page"' : ''} href="${esc(latestPath({ group: k }))}">${esc(name)}</a>`).join('')}</div></nav>`;
-  const title = group ? GROUPS[group] : 'Latest from channels we follow';
+  const title = group ? GROUPS[group] : 'Latest videos';
   const to = (n, text) => `<form class="go" action="${esc(latestPath({ group, page: n }))}" method="get"><button type="submit">${text}</button></form>`;
   const pager = page > 1 || hasMore ? `<nav class="pager" aria-label="Pages">${page > 1 ? to(page - 1, 'Newer videos') : ''}${hasMore ? to(page + 1, 'Older videos') : ''}</nav>` : '';
   const body = results.length ? `<div class="grid">${results.map((r) => card(r)).join('')}</div>` : '<p class="empty"><b>Nothing to show here right now.</b> Try again in a few minutes.</p>';
   return shell(
     `${group ? `${GROUPS[group]}: latest videos` : 'Latest videos'} - videos.flisk.si`,
-    `<header class="top">${logo(30)}${searchBox('')}</header>${kinds}<main><section class="rowsec"><h2>${esc(title)}<small>new videos are added every day</small></h2></section>${body}${pager}</main><footer class="f">These videos come from YouTube and PeerTube channels we chose, and play in their own players. ${YOUTUBE_TERMS}</footer>`,
+    `<header class="top">${logo(30)}${searchBox('')}</header>${kinds}<main><section class="rowsec"><h2>${esc(title)}<small>newest first</small></h2></section>${body}${pager}</main><footer class="f">These videos are our own picks and the channels we chose, and play in their own players.${results.some(isYouTube) ? ` ${YOUTUBE_TERMS}` : ''}</footer>`,
   );
 }
 

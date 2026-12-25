@@ -13,7 +13,7 @@ The hand-picked part of the catalogue is one static file, `src/picks.js`, in the
 
 A film gets in when all of these are true:
 
-1. It is a documentary, complete, and longer than five minutes. No trailers.
+1. It is a documentary, a short film or a music film ([ADR 0010](0010-short-films-and-music-by-hand-too.md)), complete, and longer than five minutes. No trailers.
 2. Its maker or publisher uploaded it. No re-uploads.
 3. Something vouches for it: an Oscar nomination, a "best of the year" list, a festival or short-film award, or an editor we trust (Op-Docs, The New Yorker, Field of Vision, Aeon).
 4. It plays in our own player settings (sandboxed, no referrer), checked in a real browser and not in a US data centre.
@@ -23,7 +23,7 @@ How to add one:
 
 1. Open `https://vimeo.com/api/oembed.json?url=https://vimeo.com/<id>&width=640` once, by hand. Take the title, channel, length, upload date and image name from it.
 2. Open the film in an iframe with the attributes that `watchPage` uses, and press play. The oEmbed answer is not enough: "We Were the Scenery" has a perfect one, and its player says "This video has been removed in your country".
-3. Add the entry to its row in `src/picks.js`. The "New documentaries" row stays newest first. `bun test` checks the shape, the order and that nothing is listed twice.
+3. Add the entry to its row in `src/picks.js`. The "New documentaries" and "Short films" rows stay newest first. `bun test` checks the shape, the order and that nothing is listed twice.
 
 Once a month, open the films in the "New" row and add what came out since. Move films older than about a year to another row or drop them. When a film stops playing, delete its entry.
 
