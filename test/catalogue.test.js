@@ -4,6 +4,7 @@ import { collect, collectDue, dueGroups, EVERY, isoSeconds, LIMITS, summary } fr
 import { handle } from '../src/index.js';
 import { parseLatestPath } from '../src/paths.js';
 import { FEEDS, GROUPS } from '../src/feeds.js';
+import { PICKS } from '../src/picks.js';
 import { BLOCKED, goodEnough, weakTitle } from '../src/quality.js';
 import { validHost, validId } from '../src/validate.js';
 import { fakeFetch } from './fakes.js';
@@ -151,6 +152,17 @@ describe('the collector', () => {
         expect([h, r.report.removed, titles(r)]).toEqual([h, h === 1 ? 2 : 0, ['Film 4', 'Film 2', 'Film 0']]);
       }
     } finally { BLOCKED.pop(); }
+  });
+
+  test('a channel that moved to another server brings no video twice', async () => {
+    const moved = { ...PT, key: 'moved', host: 'new.example.org' };
+    const w = world({ pt: range(0, 8) });
+    const before = await run(w, {}, { feeds: [PT] });
+    const other = w.fetch; // the new server gives the same videos ids of its own
+    w.fetch = async (u, o) => (String(u).includes(moved.host) ? new Response((await (await other(String(u).replace(moved.host, PT.host), o)).text()).replace(/"uuid":"./g, '"uuid":"f')) : other(u, o));
+    const r = await run(w, before, { feeds: [PT, moved], now: NOW + HOUR });
+    expect(r.report.failed).toEqual([]);
+    expect(new Set(titles(r)).size).toBe(titles(r).length);
   });
 
   test('a pick of ours that is gone is reported once, after three times, and a refusal does not count', async () => {
@@ -328,13 +340,14 @@ describe('the pages', () => {
     expect(h).toContain('Latest from channels we follow');
   });
 
-  test('no file: the home page is as before, and the page of new videos says so', async () => {
+  test('no file: the home page is as before, and the page of new videos has our picks', async () => {
     const s = await site(null);
     expect(await (await s.get('/')).text()).not.toContain('Latest from channels');
     const res = await s.get('/latest');
     expect(res.status).toBe(200);
     expect(res.headers.get('cache-control')).toBe('no-store');
-    expect(await res.text()).toContain('Nothing to show here right now');
+    expect(await res.text()).toContain('Listen');
+    for (const g of Object.keys(GROUPS)) expect([g, (await (await s.get(`/latest/${g}`)).text()).match(/<article/g)?.length > 1]).toEqual([g, true]); // no kind is an empty page
   });
 
   test('/latest goes back in time a page at a time', async () => {
@@ -355,9 +368,11 @@ describe('the pages', () => {
     const v = (feed, n) => ({ feed, src: 'youtube', id: ytId(n), host: 'www.youtube.com', title: `Doc ${n}`, channel: 'c', thumbnail: '', duration: 900, published: day(n), topics: 't', text: '' });
     const s = await site({ videos: [v('cercle', 1), v('nova', 2)] });
     const h = await (await s.get('/latest/music')).text();
-    expect(h).toContain('<h2>Live music');
+    expect(h).toContain('<h2>Music');
     expect(h).toContain('Doc 1');
     expect(h).not.toContain('Doc 2');
+    expect(h).toContain('Broken Orchestra');
+    expect(h).not.toContain('Nuisance Bear');
     expect(h).toContain('class="pill on" aria-current="page" href="/latest/music"');
     expect((await s.get('/latest/nope')).status).toBe(404);
   });
@@ -409,7 +424,7 @@ describe('the pages', () => {
     const good = { src: 'youtube', id: ytId(1), host: 'www.youtube.com', title: '<script>x</script>', channel: 'c', thumbnail: 'javascript:1', duration: 900, published: day(1), topics: 't', text: '' };
     const s = await site({ videos: [good, { ...good, id: '../../x' }, { ...good, src: 'evil' }, { ...good, src: 'peertube', id: uuid(1), host: '127.0.0.1' }, null] });
     const h = await (await s.get('/latest')).text();
-    expect(h.match(/<article/g)).toHaveLength(1);
+    expect(h.match(/<article/g)).toHaveLength(PICKS.length + 1);
     expect(h).toContain('&lt;script&gt;x');
     expect(h).not.toContain('javascript:1');
   });

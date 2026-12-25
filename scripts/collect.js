@@ -185,7 +185,10 @@ export async function collect({ catalogue, state, feeds: all = FEEDS, group = nu
   let room = first ? LIMITS.firstRun : LIMITS.perRun;
   const share = (f) => (first ? Math.ceil(LIMITS.firstRun / Math.max(1, feeds.length)) : LIMITS.olderPerFeed[f.type]);
   const checked = new Date(now).toISOString();
-  const take = (v) => { known.add(v.id); added.push({ ...v, checked }); room--; };
+  // A channel that moved to another server has the same videos twice.
+  const feedOfTitle = new Map(videos.map((v) => [v.title.toLowerCase(), v.feed]));
+  const twice = (v) => (feedOfTitle.get(v.title.toLowerCase()) ?? v.feed) !== v.feed;
+  const take = (v) => { known.add(v.id); feedOfTitle.set(v.title.toLowerCase(), v.feed); added.push({ ...v, checked }); room--; };
 
   // What is new: out since we started to follow the channel. All channels first, so older videos only get the room that is left.
   const lists = new Map(await Promise.all(feeds.map(async (f) => [f.key, await ADAPTERS[f.type].list(f, '', ctx)])));
@@ -198,7 +201,7 @@ export async function collect({ catalogue, state, feeds: all = FEEDS, group = nu
     fresh.push(...good.filter((v) => !known.has(v.id) && v.published > since[f.key]));
   }
   // Oldest of the new first: if there is no room for all, the next run still sees the rest as new.
-  for (const v of fresh.sort(newestFirst).reverse()) if (room > 0) take(v);
+  for (const v of fresh.sort(newestFirst).reverse()) if (room > 0 && !twice(v)) take(v);
 
   // What is older: the most watched first, from where the last run stopped, one page per channel at most. Other channels go
   // first each hour, and a YouTube channel has its turn once in a few hours.
@@ -215,7 +218,7 @@ export async function collect({ catalogue, state, feeds: all = FEEDS, group = nu
     let { at } = place;
     for (let left = share(f); at < page.items.length && left > 0 && room > 0; at++) {
       const v = page.items[at];
-      if (v && !known.has(v.id)) { take(v); left--; }
+      if (v && !known.has(v.id) && !twice(v)) { take(v); left--; }
     }
     top[f.key] = at < page.items.length ? { ...place, at } : page.next && place.n < LIMITS.olderPages ? { page: page.next, at: 0, n: place.n + 1 } : 'done';
   }

@@ -1,4 +1,4 @@
-// The documentaries we picked by hand: every one was looked up at its source, is complete (not a trailer) and is embedded with the
+// The films we picked by hand, documentaries first: every one was looked up at its source, is complete (not a trailer) and is embedded with the
 // owner's own player. Why these sources and rules: docs/adr/0001 and 0002. How to add or retire one: docs/adr/0002.
 // `thumb` is the image name that Vimeo's oEmbed answer gave; `topics` are extra search words; `published` is the upload date.
 // No request is made for any of this: the home rows, the search and the watch page read this file.
@@ -13,6 +13,7 @@ export const PICK_ROWS = [
       { id: "1249436870", title: "Ramón Who Speaks to Ghosts", channel: "Shervin Kermani", duration: 454, published: "2026-11-23", thumb: "2230203672-55ae7cae93faf407f4014ba0bcd31160534b1beff96b7f8417d25218c3c61266", topics: "nature volcano travel sound", badge: "Vimeo Best of 2026", text: "After a volcanic eruption, Ramón walks the island of La Palma with his microphone, looking for ghosts." },
       { id: "1247032682", title: "Gold Man", channel: "Aeon Video", duration: 828, published: "2026-11-15", thumb: "2230233155-b8da8948dcbf3a8cfd73b2eceeb243549b83bb377f9c126bfdb191e193a80b70", topics: "society india", text: "Staying gold is a blessing and a burden for a local celebrity in India. Directed by Rishi Chandna." },
       { id: "1242476309", title: "Stalin Boys", channel: "The New York Times Op-Docs", duration: 1283, published: "2026-11-02", thumb: "2220842278-a14ceea2fde6503383a9b7090be52d6372f5fa13e012038a90658e87c40cbc6a", topics: "history education school", badge: "Vimeo Best of 2026", text: "Four middle school boys in a Texas border town write a play about Joseph Stalin for the state history fair, and meet their own ideas about power." },
+      { id: "1231817291", title: "Beeps", channel: "The New Yorker", duration: 908, published: "2026-09-30", thumb: "2207069220-eb00dadecaf15e0240c7b4dd54f3f6d25afb9e21b43028c37633bad09676c186", topics: "city society", badge: "Vimeo Staff Pick", text: "A smoke alarm is dying somewhere nearby. Two young men set out to find it and make it stop. Directed by Kirk Johnson." },
       { id: "1222710784", title: "The Spectacle", channel: "The New Yorker", duration: 1200, published: "2026-08-31", thumb: "2195737884-366682f015b0a1a6a48c2f6b7920d11606cd77e8ee3fa76ccabbf8b0493b2647", topics: "travel technology society", text: "Yasmin van Dorp films beautiful destinations, and the crowds with phones who come to photograph them." },
       { id: "1221193332", title: "How the West Was Fun", channel: "Aeon Video", duration: 870, published: "2026-08-25", thumb: "2204256324-43ca16dfd1217a0454d9907925a5a395e98540714be3347b10a7a032edfe589f", topics: "history travel society", text: "Why people still love to step into the American West, real or not. Directed by Sue Ding and Sarah Garrahan." },
       { id: "1219984647", title: "Passersby", channel: "Aeon Video", duration: 1579, published: "2026-08-20", thumb: "2215707135-76f71e059f0c434e961b132f45a6d4fa374e4e20549f59a33df387784e8b1aba", topics: "city society travel", text: "A wide portrait of Los Angeles through the people on its streets. Directed by Sue Ding and Sarah Garrahan." },
@@ -65,11 +66,53 @@ export const PICK_ROWS = [
       { id: "892743434", title: "Nina & Irena", channel: "The New Yorker", duration: 1347, published: "2023-12-08", thumb: "1768383365-69d9e8e0fdd93edf544021df8b5dee179b9a47a297f0008e094e01ab318fbc76", topics: "history family", text: "A grandmother speaks about the sister who disappeared in the Second World War. Directed by Daniel Lombroso." },
       { id: "777015125", title: "Long Line of Ladies", channel: "The New York Times Op-Docs", duration: 1343, published: "2022-12-01", thumb: "1559241256-a59fc13d07a4df19c676765eb2cbbfbc2eeea251d5f00b629e29a8aad3918a06", topics: "society family tradition", text: "A girl and her Karuk community prepare for her coming-of-age ceremony. Directed by Rayka Zehtabchi and Shaandiin Tome." },
       { id: "1083561110", title: "The Fire This Time", channel: "Field of Vision", duration: 1568, published: "2025-05-12", thumb: "2014961664-c50ec3fc326d05d088c27480ba7233b203c045f315b2a2167f7084b788dc2ee4", topics: "history health politics", text: "Centuries of pandemics, riots and colonial violence, put side by side to explain the present." },
+      { id: "1104564189", title: "The Passing", channel: "The New Yorker", duration: 1067, published: "2025-07-25", thumb: "2043313497-360460224b8346a8b2688e1340a6daf397372a82df817e7f47373d6d169a5a35", topics: "animals health family", badge: "Vimeo Staff Pick", text: "A vet in Austin drives from home to home to be with pets and their owners. Directed by Patrick Bresnan and Ivete Lucas." },
+      { id: "1075981556", title: "The Black Panther Cubs: When the Revolution Doesn't Come", channel: "The Guardian", duration: 1554, published: "2025-04-16", thumb: "2005689216-8eb36d00d808e42e76e293df31faf62a854432a73da7cc2af60e6be9ab1dd2c2", topics: "history politics family", badge: "Vimeo Staff Pick", text: "The children of the Black Panther party grew up with a promise that was never kept. Now they look back." },
+      { id: "1058060438", title: "Mzia Leaves the Room", channel: "Madeline Leary", duration: 657, published: "2025-02-18", thumb: "1984455806-f38d9fb43c4abe8c0545aa666d6200391d94c8715ff5e213ec85c8b619b4fc92", topics: "travel society city", text: "A 77-year-old lift operator in Tbilisi leaves her building for the first time in 19 years." },
+      { id: "1053959997", title: "Christmas, Every Day", channel: "Faye Tsakas", duration: 815, published: "2025-02-05", thumb: "1979236485-353e960eb621276ca4402d2ba7bb04828750e27bf0f4c61b78876aef1ccf48ff", topics: "internet technology family", badge: "Vimeo Best of 2025", text: "Two girls in rural Alabama sell fashion and beauty to thousands of followers from their bedroom." },
+    ],
+  },
+  {
+    key: 'films',
+    title: 'Short films',
+    note: 'award-winning stories and animation, newest first',
+    films: [
+      { id: "1250129678", title: "Dream Creep", channel: "Carlos A.F. Lopez", duration: 760, published: "2026-11-25", thumb: "2232414063-c9a305724f47f335f1f3e6fd0fe4da40d01e35801e8b6e5ad2cf9ce562e6d6f7", topics: "horror fiction", badge: "Vimeo Best of 2026", text: "A couple wakes at night to sounds from a place where no sound should come from. Horror, not for children." },
+      { id: "1246752032", title: "Jazz Infernal", channel: "Will Niava", duration: 1008, published: "2026-11-13", thumb: "2227779944-57e0a3fb0e4e336edceeee09253717aec6a8b346072c81e11e77f865ce640b8d", topics: "music jazz fiction", badge: "Sundance jury award", text: "A story told to the sound of jazz. It won the jury award for international fiction at Sundance in 2026." },
+      { id: "1245566075", title: "We Were Here", channel: "The New Yorker", duration: 669, published: "2026-11-10", thumb: "2224726418-2a38e5327f00fcf1bcc7988b555b41c57c34602da08181b00224985e2c7527d2", topics: "comedy ai technology india fiction", badge: "Vimeo Best of 2026", text: "A.I. is taking their place, so a group of Indian uncles plans to sabotage it. A mockumentary by Pranav Bhasin." },
+      { id: "1234190827", title: "Paper Trail", channel: "Don Hertzfeldt", duration: 852, published: "2026-10-08", thumb: "2210099538-c8d668916f0e1b7a9a1f5d7035e69d29c6c709c0a224f6dcfc8c3d0316455aa1", topics: "animation art fiction", badge: "Vimeo Best of 2026", text: "A whole life, told through the paper it leaves behind." },
+      { id: "1149031838", title: "Playing God", channel: "Onira", duration: 540, published: "2025-12-23", thumb: "2099475355-b2ff43c646ef5a502b2726386c9bdf2d6e6d88dd7ff9ab3b7914fd67583f88ee", topics: "animation craft fiction", badge: "Oscar shortlist", text: "Nine minutes of stop motion that took seven years to make. Directed by Matteo Burani." },
+      { id: "1144890021", title: "Bunnyhood", channel: "Mansi Maheshwari", duration: 552, published: "2025-12-09", thumb: "2093645427-0ecdd3eeee9846d03cf7ead0cc1e7d14c34447bf32ae8bf894a22dc95090aabc", topics: "animation family fiction", badge: "Vimeo Staff Pick", text: "Mum would never lie, would she? A sudden trip to the hospital gives Bobby the answer." },
+      { id: "1138248349", title: "A Bear Remembers", channel: "Zhang + Knight", duration: 1203, published: "2025-11-18", thumb: "2084551378-2d500d442b25ca58722aab3e62d9ca47a8c9ac2e57afe061995a01c8fd71ac92", topics: "folklore sound fiction", badge: "Vimeo Best of 2025", text: "A boy hunts for the strange sound that haunts his village. An old woman remembers a bear spirit." },
+      { id: "1134364807", title: "Rizoo", channel: "The New Yorker", duration: 952, published: "2025-11-06", thumb: "2079313834-6d6fa51b7a7974c3e5a994bf2bfb1421b5c7e905e3656c8a9d18d290e3ea8653", topics: "iran school family fiction", text: "A rebellious girl wants to know when, and why, she has to wear a hijab. Directed by Azadeh Navai." },
+      { id: "1133479903", title: "The Truck", channel: "Liz Rao", duration: 817, published: "2025-11-04", thumb: "2097060978-d2fc6916b7d64b24eb752d72d3dae1c8968dcd53278f4e79b3c8487ed81c4e71", topics: "society health fiction", badge: "Vimeo Staff Pick", text: "Two teenagers in a small American town try to buy a morning-after pill, and everybody is watching." },
+      { id: "1117117497", title: "Ma Mère et Moi", channel: "Emma Branderhorst", duration: 1136, published: "2025-09-09", thumb: "2056957649-c981ee76afcabbc534e0e5e559db9e9d48adb444ff2e235d2a23cd186b325e93", topics: "family travel fiction", badge: "Vimeo Staff Pick", text: "A mother and her 17-year-old go on what may be their last trip together, and neither says so." },
+      { id: "1099020986", title: "Tea", channel: "Blake Winston Rice", duration: 749, published: "2025-07-05", thumb: "2034303024-8858a2a623e0e918dbf3369e9b0a60ef71fa38741ede80fcc83f4a450550baa9", topics: "comedy fiction", badge: "Vimeo Staff Pick", text: "He is practising how to ask her out when a hornet stings him in the throat, and he is very allergic." },
+      { id: "1093837607", title: "Margarethe 89", channel: "Eddy", duration: 1152, published: "2025-06-16", thumb: "2027550395-04b0d5d101c0d3c48dc9ba8455dc86ff5d90eb19515568932f234b80cbbfb0bd", topics: "animation history germany music fiction", badge: "Vimeo Staff Pick", text: "Leipzig, 1989: a young punk is locked away in a psychiatric hospital as the East German state falls apart. Directed by Lucas Malbrun." },
+      { id: "1082377130", title: "Dissolution", channel: "Anthony Saxe", duration: 938, published: "2025-05-07", thumb: "2013355647-2d6f938d70139fd518ded8b01b005eb6fbaf61ebcedf2b574ed44dfa06316f4d", topics: "family health fiction", badge: "Vimeo Best of 2025", text: "A couple meets to sign the divorce papers, and she sees how frail he has become." },
+      { id: "939135094", title: "The Flying Sailor", channel: "The New Yorker", duration: 475, published: "2024-04-25", thumb: "1840840501-afff67e88eb7b1d3a84c442a9e782bd7ec788e30891f2a13be409524b5b0fd2b", topics: "animation history sea fiction", badge: "Oscar nominee", text: "Two ships collide in a harbour and a sailor is blown into the sky, where his life passes by. Directed by Amanda Forbis and Wendy Tilby." },
+    ],
+  },
+  {
+    key: 'music',
+    title: 'Music',
+    note: 'musicians, instruments and music films',
+    films: [
+      { id: "1186905520", title: "GENER8ION: Storm", channel: "Romain Gavras", duration: 455, published: "2026-04-27", thumb: "2150704111-d8fd93676ce8ab1ea6d0da7b63639cd611b80739de0c10609aed31b52f824326", topics: "music dance", badge: "Vimeo Best of 2026", text: "A music film with Yung Lean and the choreography of Damien Jalet." },
+      { id: "340087842", title: "Broken Orchestra", channel: "Topic", duration: 707, published: "2019-06-03", thumb: "788317851-0613007c27fd9914ac22c092c9857749c8ab554944e629450ff933706c749500", topics: "music education craft", badge: "Vimeo Staff Pick", text: "Thousands of school instruments in Philadelphia lay broken. Then the city found a way to play them." },
+      { id: "64618444", title: "Battle of the Jazz Guitarist", channel: "Mark Columbus", duration: 438, published: "2013-04-23", thumb: "2097818508-95aea840cc0f3a522704d9bd77870d6cc0a5754f25cb47bfd297099b19f08d84", topics: "music jazz family history", badge: "Student Oscar finalist", text: "He was a famous jazz guitarist in Fiji, and gave it up to give his family a life in America." },
     ],
   },
 ];
 
-const toResult = ({ id, src = 'vimeo', title, channel, duration, published, thumb, topics, badge = null, text }) => ({
+// The kinds of videos (GROUPS in src/feeds.js) that a film is shown under: the one of its row, and those its topics name.
+const groupsOf = (row, topics) => {
+  const has = new Set(topics.split(' '));
+  return [row === 'films' || row === 'music' ? row : 'documentaries', has.has('science') && 'science', has.has('music') && 'music', has.has('craft') && 'making'].filter((g, i, all) => g && all.indexOf(g) === i);
+};
+
+const toResult = (row, { id, src = 'vimeo', title, channel, duration, published, thumb, topics, badge = null, text }) => ({
+  groups: groupsOf(row, topics),
   id,
   src,
   host: src === 'vimeo' ? 'vimeo.com' : 'archive.org',
@@ -85,7 +128,7 @@ const toResult = ({ id, src = 'vimeo', title, channel, duration, published, thum
   topics,
 });
 
-export const pickRows = PICK_ROWS.map(({ key, title, note, films }) => ({ key, title, note, results: films.map(toResult) }));
+export const pickRows = PICK_ROWS.map(({ key, title, note, films }) => ({ key, title, note, results: films.map((f) => toResult(key, f)) }));
 export const PICKS = pickRows.flatMap((r) => r.results);
 export const findPick = (src, id) => PICKS.find((p) => p.src === src && p.id === id) ?? null;
 
@@ -113,5 +156,6 @@ export function matcher(q) {
 }
 export function searchPicks(q) {
   const matches = matcher(q);
-  return PICKS.filter((p) => matches(`${p.title} ${p.channel} ${p.topics} ${p.snippet}`));
+  const onlyDocumentaries = words(q).some((w) => w === 'documentary' || w === 'documentaries');
+  return PICKS.filter((p) => !(onlyDocumentaries && p.groups[0] === 'films') && matches(`${p.title} ${p.channel} ${p.topics} ${p.snippet}`));
 }

@@ -177,7 +177,7 @@ describe('a search shows our own videos unless you ask for more', () => {
   test('it has pages', async () => {
     const one = await searchVideos({ q: 'documentary' });
     const two = await searchVideos({ q: 'documentary', page: 2 });
-    expect([one.results.length, one.hasMore, two.hasMore]).toEqual([20, true, false]);
+    expect([one.results.length, one.hasMore, two.hasMore]).toEqual([20, true, true]);
     expect(one.results.some((r) => two.results.includes(r))).toBe(false);
   });
 });

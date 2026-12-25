@@ -1,18 +1,18 @@
 # videos.flisk.si
 
-Hand-picked documentaries, and a search of open video sources, from the browser's address bar. A Cloudflare Worker with no database, no keys and no dependencies.
+Hand-picked documentaries, short films and music, and a search of open video sources, from the browser's address bar. A Cloudflare Worker with no database, no keys and no dependencies.
 
 Nothing is scraped. YouTube is used only through its official API, for a list of channels we chose.
 
-- **Our picks**: documentaries chosen by hand from publishers such as The New York Times Op-Docs, The New Yorker, Field of Vision and Aeon, in `src/picks.js`. They play in the publisher's own Vimeo player. Why these, and how a film gets in: [docs/adr](docs/adr).
-- **Channels we follow**: five small GitHub Actions (documentaries, science, short films, music, making) look at the YouTube and PeerTube channels in `src/feeds.js` through the day, and add what is new and a little of what is older to `catalogue.json` on the `catalogue` branch, which the site reads. They fill the "Latest" row and `/latest`, and are in search results. [ADR 0005](docs/adr/0005-the-catalogue-grows-by-itself.md) says why and how to add a channel, [ADR 0008](docs/adr/0008-each-kind-of-video-grows-on-its-own-schedule.md) how the groups and schedules work.
+- **Our picks**: documentaries, short films and music films chosen by hand from publishers such as The New York Times Op-Docs, The New Yorker, Field of Vision and Aeon, in `src/picks.js`. They play in the publisher's own Vimeo player. Why these, and how a film gets in: [docs/adr](docs/adr).
+- **Channels we follow**: five small GitHub Actions (documentaries, science, short films, music, making) look at the PeerTube channels in `src/feeds.js` through the day, and add what is new and a little of what is older to `catalogue.json` on the `catalogue` branch, which the site reads. They fill the "Latest" row and `/latest`, and are in search results. [ADR 0005](docs/adr/0005-the-catalogue-grows-by-itself.md) says why and how to add a channel, [ADR 0008](docs/adr/0008-each-kind-of-video-grows-on-its-own-schedule.md) how the groups and schedules work.
 - **One card from the ad exchange** ([flisk-sh/ads](https://github.com/flisk-sh/ads)) between two rows of the home page: a partner's, or ours. It is labelled and is never on a watch page. `src/ad.js`.
 - **PeerTube**, through [SepiaSearch](https://sepiasearch.org), the search engine of the federated PeerTube network.
 - **Internet Archive**, the `movies` collection, through its [advanced search](https://archive.org/advancedsearch.php).
 
 A search shows our own videos: the picks, then the channels we follow. It asks nobody else. "Everything" (`/search/<words>/open`) also asks PeerTube and the Internet Archive, in parallel, one request each per page view, with answers cached 10 minutes. Anybody can upload there, so those results are not checked. If one does not answer, the other one's results are shown with a small note. Results are interleaved and de-duplicated. Filters are part of the address: length (short under 4 minutes, medium, long over 20 minutes) and source. The Internet Archive cannot filter by length, so for it the filter is applied to the runtime it reports, and items with no runtime are left out of a length-filtered search.
 
-The home page (`/`) has something to watch right away: a documentary of the day, four rows of our picks (new, award winners, nature and science, people), the newest videos of the channels we follow, topic chips (links to `/search/<topic>`, only topics we have something for, plus "Surprise me") and a "How it works" card. It makes no request to PeerTube or the Internet Archive.
+The home page (`/`) has something to watch right away: a documentary of the day, six rows of our picks (new, award winners, nature and science, people, short films, music), the newest videos of the channels we follow, topic chips (links to `/search/<topic>`, only topics we have something for, plus "Surprise me") and a "How it works" card. It makes no request to PeerTube or the Internet Archive.
 
 What is not good enough is skipped, and leaves if it is already in: [ADR 0006](docs/adr/0006-only-good-videos-get-in-and-stay-in.md). To take one video off for good, add a line to `BLOCKED` in `src/quality.js`.
 
@@ -58,4 +58,4 @@ bun run check      # wrangler dry-run bundle
 bun scripts/collect.js <folder> music   # one run of the collector, asks the channels of every group that is due
 ```
 
-The YouTube channels need a free YouTube Data API key in the repository secret `YOUTUBE_API_KEY` ([ADR 0005](docs/adr/0005-the-catalogue-grows-by-itself.md)). Without it the collector leaves them out.
+The YouTube channels in `src/feeds.js` are on hold: the owner decided on 2026-12-25 to go on without a YouTube key ([ADR 0009](docs/adr/0009-short-films-and-music-by-hand-too.md)). The collector leaves them out, and the pages do not name YouTube.

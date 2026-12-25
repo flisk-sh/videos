@@ -25,7 +25,8 @@ const cards = (html) => html.split('<article').length - 1;
 describe('watchNext', () => {
   test('shared topics come first, and a rare one counts for more than a common one', () => {
     const next = watchNext(pick('The Last Repair Shop'), [], { now: NOW }); // music education craft
-    expect(next[0].title).toBe('Instruments of a Beating Heart'); // shares music and education
+    expect(next[0].title).toBe('Broken Orchestra'); // shares music, education and craft
+    expect(next[1].title).toBe('Instruments of a Beating Heart'); // shares music and education
     expect(next).toHaveLength(NEXT_CARDS);
     const common = entries(20, 1, 'science').map((v) => ({ ...v, host: 'a.example.org' }));
     const rare = { ...entries(1, 1, 'volcano')[0], id: 'rare0000000', channel: 'Rare' };
