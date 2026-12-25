@@ -28,8 +28,6 @@ export const FEEDS = [
   { key: 'vpro-documentary', type: 'peertube', host: 'peertube.beeldengeluid.nl', channel: 'vpro_documentary', topics: 'documentary society city travel' },
   { key: 'blender-open-movies', type: 'peertube', host: 'video.blender.org', channel: 'blender_open_movies', topics: 'animation film art making', skip: /teaser|trailer/i },
   { key: 'blender-studio', type: 'peertube', host: 'video.blender.org', channel: 'blender_studio', topics: 'animation film art making' },
-  { key: 'transport-evolved', type: 'peertube', host: 'peertube.tv', channel: 'transport_evolved_main', topics: 'technology cars electric transport', skip: /unboxing/i },
   { key: 'linux-experiment', type: 'peertube', host: 'tilvids.com', channel: 'thelinuxexperiment_channel', topics: 'technology linux software news' },
   { key: 'veronica-explains', type: 'peertube', host: 'tilvids.com', channel: 'veronicaexplains_channel', topics: 'technology linux computers history' },
-  { key: 'free-software-foundation', type: 'peertube', host: 'framatube.org', channel: 'fsf_channel', topics: 'technology software freedom talk' },
 ];

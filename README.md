@@ -2,9 +2,10 @@
 
 Hand-picked documentaries, and a search of open video sources, from the browser's address bar. A Cloudflare Worker with no database, no keys and no dependencies.
 
-These are open-video sources, not YouTube. There is no YouTube scraping and no use of YouTube's private APIs.
+Nothing is scraped. YouTube is used only through its official API, for a list of channels we chose.
 
 - **Our picks**: documentaries chosen by hand from publishers such as The New York Times Op-Docs, The New Yorker, Field of Vision and Aeon, in `src/picks.js`. They play in the publisher's own Vimeo player. Why these, and how a film gets in: [docs/adr](docs/adr).
+- **Channels we follow**: a GitHub Action looks at the YouTube and PeerTube channels in `src/feeds.js` every hour, and adds what is new and a little of what is older to `catalogue.json` on the `catalogue` branch, which the site reads. They fill the "Latest" row and `/latest`, and lead search results. [ADR 0005](docs/adr/0005-the-catalogue-grows-by-itself.md) says why, and how to add a channel.
 - **PeerTube**, through [SepiaSearch](https://sepiasearch.org), the search engine of the federated PeerTube network.
 - **Internet Archive**, the `movies` collection, through its [advanced search](https://archive.org/advancedsearch.php).
 
@@ -19,6 +20,8 @@ The watch page (`/watch/peertube/<title>/<host>/<id>` `/watch/archive/<title>/<i
 What is on a page is in the path of its address, because Flisk Analytics counts paths and drops the query ([ADR 0004](docs/adr/0004-page-addresses-say-what-is-on-the-page.md)).
 
 - `/watch/archive/<title>/<identifier>`, `/watch/vimeo/<title>/<number>`, `/watch/peertube/<title>/<host>/<id>`
+- `/watch/youtube/<title>/<id>`, only for videos in the catalogue
+- `/latest`, `/latest/page-2`
 - `/search/<words>`, then optionally the source, the length and the page: `/search/world+war/archive/long/page-2`
 
 The older `/?q=`, `/watch?src=&id=` and a title that is missing or out of date redirect to these. `src/paths.js` is the only place that builds and reads them.
@@ -34,7 +37,7 @@ The older `/?q=`, `/watch?src=&id=` and a title that is missing or out of date r
                 "url": "https://video.example.org/videos/watch/...", "watch": "https://videos.flisk.si/watch/peertube/<title>/video.example.org/..." }] }
 ```
 
-`duration` is in seconds. For the Internet Archive `views` is its download count and `host` is `archive.org`. `src=vimeo` searches only our picks; their `views` is null. Public JSON, CORS open, no cookies. Errors are JSON: 400 for a bad parameter, 405 for anything but GET and HEAD, 502 when no source answers.
+`duration` is in seconds. For the Internet Archive `views` is its download count and `host` is `archive.org`. `src=vimeo` searches only our picks; their `views` is null. Videos from YouTube are not in the API. Public JSON, CORS open, no cookies. Errors are JSON: 400 for a bad parameter, 405 for anything but GET and HEAD, 502 when no source answers.
 
 ## Make it a search engine in Dia/Chrome/Edge/Firefox
 
@@ -49,4 +52,7 @@ The site publishes an OpenSearch descriptor at `https://videos.flisk.si/opensear
 bun test
 bun run dev        # http://localhost:8803, live sources, no cache
 bun run check      # wrangler dry-run bundle
+bun scripts/collect.js <folder>   # one run of the collector, asks every channel once
 ```
+
+The YouTube channels need a free YouTube Data API key in the repository secret `YOUTUBE_API_KEY` ([ADR 0005](docs/adr/0005-the-catalogue-grows-by-itself.md)). Without it the collector leaves them out.

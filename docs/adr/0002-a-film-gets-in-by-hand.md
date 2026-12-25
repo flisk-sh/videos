@@ -9,7 +9,7 @@ Sorting by views or date is what made the home page poor. Vimeo's search and its
 
 ## Decision
 
-The catalogue is one static file, `src/picks.js`, in the repository. A person or an agent adds a film in a pull request. The site makes no request for it.
+The hand-picked part of the catalogue is one static file, `src/picks.js`, in the repository. A person or an agent adds a film in a pull request. The site makes no request for it.
 
 A film gets in when all of these are true:
 
@@ -30,4 +30,4 @@ Once a month, open the films in the "New" row and add what came out since. Move 
 ## Consequences
 
 - Quality no longer depends on what was uploaded today, and a source that is down cannot empty the page.
-- The catalogue only gets fresher when somebody does the monthly round. Nothing checks for dead films by itself. If that turns out to matter, a scheduled job that asks oEmbed for each film once a week is the next step.
+- This list only gets fresher when somebody does the monthly round. What comes in every day by itself is in [ADR 0005](0005-the-catalogue-grows-by-itself.md). Nothing checks for dead films by itself. If that turns out to matter, a scheduled job that asks oEmbed for each film once a week is the next step.

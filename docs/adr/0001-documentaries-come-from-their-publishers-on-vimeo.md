@@ -19,7 +19,7 @@ We need films that are excellent, recent, free to watch in full, put online by t
 | PeerTube | Mostly re-uploads, few views | Yes | Stays as a live row and in search, not a source of picks |
 | NASA | Excellent, for example "Cosmic Dawn" (2025) | Not checked | Left for later: NASA's science page offered only the trailer as a file, and we have no player of our own |
 | ARTE | Excellent | Not confirmed | Left for later: we found no clear embedding terms |
-| YouTube (DW Documentary, FRONTLINE, ARTE and others) | The largest supply of full-length films | Yes, with its player | Rejected by the house rule. Changing that rule is the owner's decision and needs its own ADR |
+| YouTube (DW Documentary, FRONTLINE, ARTE and others) | The largest supply of full-length films | Yes, with its player | Rejected here by the house rule. The owner changed that rule: see [ADR 0005](0005-the-catalogue-grows-by-itself.md) |
 
 ## Decision
 
