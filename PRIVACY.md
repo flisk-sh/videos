@@ -1,16 +1,16 @@
 # Privacy
 
-<!-- gel:privacy facts=86734fcc -->
-
-This page says what this app stores and who it talks to. GEL wrote it from what the code does, so it only lists what the code shows. Where GEL could not read a fact, the page says so.
+This page says what this site stores and who it talks to. It started as a page that GEL wrote from the code. It is now kept by hand, because GEL cannot tell what the stored list is for or which sites the videos come from.
 
 ## What is stored
 
-In the browser, `localStorage` (stays on the device until cleared): `videos:watched`.
+We have no database. Your browser keeps one list for this site, under the name `videos:watched` in `localStorage`: the last 50 videos you pressed play on, for 30 days, to suggest others like them on the home page. It stays in your browser and is never sent to us or to Flisk Analytics. "Clear history" on the home page deletes it.
+
+Flisk Analytics keeps a random number in `sessionStorage` (`_fa`), to know that two page views belong to one visit. It is gone when you close the tab.
 
 ## Cookies
 
-GEL found no cookie names in the code it can read. This does not mean no cookie is set: a name built at run time is unread.
+The code of this site sets none. The bar at the top, which all Flisk sites share, keeps small cookies for a year, readable by every flisk.si site, and only after you use it: the look you chose, whether you turned its map off, and the tools you pinned or opened last. The players of other sites, listed below, may set their own.
 
 ## Other services
 
@@ -29,18 +29,18 @@ The pictures and players of videos come from the sites that host them, and each 
 - The Internet Archive (archive.org): pictures and players.
 - ads.flisk.si: the picture of the partner's card on the home page.
 
-What you search for is sent to SepiaSearch and the Internet Archive only when you choose "Everything", "PeerTube" or "Internet Archive". Our server asks them, so they do not see your IP address in that request. The words are also part of the page's address, which Flisk Analytics counts.
+What you search for is sent to SepiaSearch and the Internet Archive only when you choose "Everything", "PeerTube" or "Internet Archive", or press "More like this" under a video that is not ours. Our server asks them, so they do not see your IP address in that request. The words are also part of the page's address, which Flisk Analytics counts.
 
 ## Signing in
 
-GEL found nothing here in the code it can read.
+There are no accounts.
 
 ## What is public
 
-GEL found nothing here in the code it can read.
+Nothing about you. The videos and the search are public, also through `/api/search`.
 
 ## Contact
 
 Questions or a request to remove your data: open an issue at https://github.com/flisk-sh/videos/issues.
 
-Last generated: 2026-12-25
+Last changed: 2026-12-25
