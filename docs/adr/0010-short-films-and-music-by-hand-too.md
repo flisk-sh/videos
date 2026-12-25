@@ -1,4 +1,4 @@
-# 0009. Short films and music are picked by hand too, and YouTube is on hold
+# 0010. Short films and music are picked by hand too, and YouTube is on hold
 
 - Status: proposed (YouTube on hold: decided by the owner on 2026-12-25)
 - Date: 2026-12-25

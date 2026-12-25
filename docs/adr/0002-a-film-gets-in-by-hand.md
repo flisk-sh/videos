@@ -13,7 +13,7 @@ The hand-picked part of the catalogue is one static file, `src/picks.js`, in the
 
 A film gets in when all of these are true:
 
-1. It is a documentary, a short film or a music film ([ADR 0009](0009-short-films-and-music-by-hand-too.md)), complete, and longer than five minutes. No trailers.
+1. It is a documentary, a short film or a music film ([ADR 0010](0010-short-films-and-music-by-hand-too.md)), complete, and longer than five minutes. No trailers.
 2. Its maker or publisher uploaded it. No re-uploads.
 3. Something vouches for it: an Oscar nomination, a "best of the year" list, a festival or short-film award, or an editor we trust (Op-Docs, The New Yorker, Field of Vision, Aeon).
 4. It plays in our own player settings (sandboxed, no referrer), checked in a real browser and not in a US data centre.

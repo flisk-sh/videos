@@ -58,4 +58,4 @@ bun run check      # wrangler dry-run bundle
 bun scripts/collect.js <folder> music   # one run of the collector, asks the channels of every group that is due
 ```
 
-The YouTube channels in `src/feeds.js` are on hold: the owner decided on 2026-12-25 to go on without a YouTube key ([ADR 0009](docs/adr/0009-short-films-and-music-by-hand-too.md)). The collector leaves them out, and the pages do not name YouTube.
+The YouTube channels in `src/feeds.js` are on hold: the owner decided on 2026-12-25 to go on without a YouTube key ([ADR 0010](docs/adr/0010-short-films-and-music-by-hand-too.md)). The collector leaves them out, and the pages do not name YouTube.
