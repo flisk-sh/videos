@@ -1,6 +1,8 @@
 // videos.flisk.si: search open video sources and watch the result.
-//   GET /                 home (topic chips, two rows, how it works), or results with ?q= (&src=peertube|archive &dur=short|medium|long &page=N)
-//   GET /watch            our own watch page: ?src=peertube&host=<host>&id=<uuid|shortid>  or  ?src=archive&id=<identifier>
+//   GET /                 home (topic chips, two rows, how it works)
+//   GET /search/...       results: /search/<words>[/peertube|archive][/short|medium|long][/page-N]
+//   GET /watch/...        our own watch page: /watch/archive/<title>/<identifier> or /watch/peertube/<title>/<host>/<uuid|shortid>
+//   Old and typed addresses (/?q=, /search?q=, /watch?src=&host=&id=) redirect to these. Why: docs/adr/0004
 //   GET /api/search       { q, results: [...] } for ?q= (&src= &dur= &page=)
 //   GET /icon-512.png     the product icon (also /icon.svg and /favicon.ico); /icon-16.png is the search engine icon
 //   GET /opensearch.xml   the OpenSearch descriptor: a browser can add the site as a search engine
@@ -8,8 +10,9 @@
 // sources, answers kept 10 minutes in the Cache API.
 import { searchVideos, homeFeeds } from './sources.js';
 import { videoDetails, embedOrigin } from './watch.js';
-import { homePage, resultsPage, watchPage, messagePage, watchPath } from './page.js';
-import { cleanQuery, validHost, validId, pageNumber, DURATIONS } from './validate.js';
+import { homePage, resultsPage, watchPage, messagePage } from './page.js';
+import { searchPath, watchPath, parseSearchPath, parseWatchPath } from './paths.js';
+import { cleanQuery, validHost, validId, pageNumber, DURATIONS, SOURCES } from './validate.js';
 import { ICON_SVG, FAVICON_ICO_BASE64 } from './icon.js';
 import { ICON_512_PNG_BASE64 } from './icon-512.js';
 import { openSearchXml, OPENSEARCH_TYPE } from './opensearch.js';
@@ -62,7 +65,7 @@ const thumbHosts = (results) => results.map((r) => { try { return new URL(r.thum
 // The one shape of a result that the API returns.
 const apiResult = (r, self) => ({ id: r.id, src: r.src, host: r.host, title: r.title, channel: r.channel || null, thumbnail: r.thumbnail, duration: r.duration, views: r.views, published: r.published, url: r.url, watch: `${self}${watchPath(r)}` });
 
-const SRC_VALUES = ['all', 'peertube', 'archive'];
+const SRC_VALUES = ['all', ...SOURCES];
 
 async function search(url, self, deps) {
   const q = cleanQuery(url.searchParams.get('q'));
@@ -81,41 +84,72 @@ async function search(url, self, deps) {
   return json(body, 200, !failed); // a partial answer is not worth keeping in other caches
 }
 
+// To the address in the path. What is not ours in the query (utm_source and the like) goes along, so the visit keeps its
+// source. 302, not 301: a browser keeps a 301 for good, and the title in an address can change.
+const redirect = (path, url, ours = []) => {
+  const rest = new URLSearchParams(url.search);
+  for (const k of ours) rest.delete(k);
+  const query = rest.toString();
+  return new Response(null, { status: 302, headers: { ...BASE_HEADERS, location: query ? `${path}${path.includes('?') ? '&' : '?'}${query}` : path, 'cache-control': 'no-store' } });
+};
+
 async function watch(url, deps) {
   const p = url.searchParams;
-  const src = p.get('src');
-  const id = p.get('id');
-  const host = p.get('host');
+  const old = url.pathname === '/watch';
+  const asked = old ? { src: p.get('src'), host: p.get('host'), id: p.get('id') } : parseWatchPath(url.pathname);
   const bad = (text) => html(messagePage('Cannot open this video.', text), { status: 400 });
-  if (src !== 'peertube' && src !== 'archive') return bad('The source must be peertube or archive.');
+  if (!asked) return bad('That address is not complete.');
+  const { src, host, id } = asked;
+  if (!SOURCES.includes(src)) return bad('The source must be peertube or archive.');
   if (!validId(src, id)) return bad('That video id is not valid.');
   if (src === 'peertube' && !validHost(host)) return bad('That PeerTube host is not valid.');
   const target = src === 'peertube' ? { src, host, id } : { src, host: 'archive.org', id };
   const d = await videoDetails(target, deps);
   if (d.status === 'notfound') return html(messagePage('Video not found.', 'The source does not know it, or it is private or gone.'), { status: 404 });
-  return html(watchPage({ ...target, video: d.status === 'ok' ? d.video : null }), { frameOrigin: embedOrigin(target) });
+  const video = d.status === 'ok' ? d.video : null;
+  // One address per video, or its views would be spread over several. With no title known, the address stays as it is.
+  const path = watchPath({ ...target, title: video?.title });
+  if (old || (video && path !== url.pathname)) return redirect(path, url, old ? ['src', 'host', 'id'] : []);
+  return html(watchPage({ ...target, video }), { frameOrigin: embedOrigin(target) });
+}
+
+const SEARCH_PARAMS = ['q', 'src', 'dur', 'page'];
+// The search asked for in the query (the search box, a browser's search engine entry, old links); a filter that does not exist is ignored.
+const searchInQuery = (p) => {
+  const q = cleanQuery(p.get('q'));
+  const src = p.get('src');
+  const dur = p.get('dur');
+  return q ? { q, src: SRC_VALUES.includes(src) ? src : 'all', dur: Object.hasOwn(DURATIONS, dur ?? '') ? dur : null, page: pageNumber(p.get('page')) ?? 1 } : null;
+};
+
+async function results(asked, deps) {
+  const r = await searchVideos(asked, deps);
+  return html(resultsPage({ ...asked, ...r }), { imgHosts: thumbHosts(r.results) });
 }
 
 async function route(request, env, deps) {
   const url = new URL(request.url);
   const self = selfOrigin(env);
   if (request.method !== 'GET' && request.method !== 'HEAD') return new Response('Method not allowed', { status: 405, headers: { ...BASE_HEADERS, allow: 'GET, HEAD' } });
+  if (url.pathname.startsWith('/watch/')) return watch(url, deps);
+  if (url.pathname.startsWith('/search/')) {
+    const asked = parseSearchPath(url.pathname);
+    const path = searchPath(asked ?? {});
+    return path === url.pathname ? results(asked, deps) : redirect(path, url);
+  }
   switch (url.pathname) {
-    case '/': {
-      const q = cleanQuery(url.searchParams.get('q'));
-      if (!q) {
-        // At most two source requests, answers kept 15 minutes. A row that did not load is left out; the page still renders.
-        const feeds = await homeFeeds(deps);
-        const complete = Array.isArray(feeds.popular) && Array.isArray(feeds.classics);
-        return html(homePage(feeds), { imgHosts: thumbHosts([...(feeds.popular ?? []), ...(feeds.classics ?? [])]), cacheSeconds: complete ? 300 : 0 });
+    case '/':
+    case '/search': {
+      const asked = searchInQuery(url.searchParams);
+      if (asked) {
+        const path = searchPath(asked);
+        return path.startsWith('/search/') ? redirect(path, url, SEARCH_PARAMS) : results(asked, deps);
       }
-      const srcParam = url.searchParams.get('src');
-      const src = SRC_VALUES.includes(srcParam) ? srcParam : 'all';
-      const durParam = url.searchParams.get('dur');
-      const dur = DURATIONS[durParam] ? durParam : null;
-      const page = pageNumber(url.searchParams.get('page')) ?? 1;
-      const r = await searchVideos({ q, src, dur, page }, deps);
-      return html(resultsPage({ q, src, dur, page, ...r }), { imgHosts: thumbHosts(r.results) });
+      if (url.pathname === '/search') return redirect('/', url, SEARCH_PARAMS);
+      // At most two source requests, answers kept 15 minutes. A row that did not load is left out; the page still renders.
+      const feeds = await homeFeeds(deps);
+      const complete = Array.isArray(feeds.popular) && Array.isArray(feeds.classics);
+      return html(homePage(feeds), { imgHosts: thumbHosts([...(feeds.popular ?? []), ...(feeds.classics ?? [])]), cacheSeconds: complete ? 300 : 0 });
     }
     case '/watch':
       return watch(url, deps);
@@ -131,7 +165,7 @@ async function route(request, env, deps) {
     case '/opensearch.xml':
       return new Response(openSearchXml(self), { headers: { ...BASE_HEADERS, 'content-type': OPENSEARCH_TYPE, 'cache-control': 'public, max-age=86400' } });
     case '/robots.txt':
-      return new Response('User-agent: *\nAllow: /$\nDisallow: /?\nDisallow: /watch\nDisallow: /api/\n', { headers: { 'content-type': 'text/plain' } });
+      return new Response('User-agent: *\nAllow: /$\nDisallow: /?\nDisallow: /search\nDisallow: /watch\nDisallow: /api/\n', { headers: { 'content-type': 'text/plain' } });
     default:
       return new Response('Not found', { status: 404, headers: { ...BASE_HEADERS, 'content-type': 'text/plain' } });
   }
