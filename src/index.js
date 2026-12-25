@@ -6,8 +6,7 @@
 //   GET /latest[/<group>][/page-N]  the newest videos of the channels we follow (src/feeds.js)
 //   GET /cards            the cards that "Because you watched" chooses from (public/watched.js)
 //   GET /api/search       { q, results: [...] } for ?q= (&src= &dur= &page=)
-//   GET /icon-512.png     the product icon (also /icon.svg and /favicon.ico); /icon-16.png is the search engine icon
-//   GET /opensearch.xml   the OpenSearch descriptor: a browser can add the site as a search engine
+//   The icons, robots.txt, opensearch.xml and watched.js are files in public/: Cloudflare answers those itself (docs/adr/0016)
 // Sources: SepiaSearch (the PeerTube network), the Internet Archive, and the documentaries in src/picks.js and the
 // catalogue that a scheduled job fills (scripts/collect.js). No database, no keys: free public
 // sources, answers kept 10 minutes in the Cache API.
@@ -22,9 +21,6 @@ import { isBlocked } from './quality.js';
 import { TOPICS, WATCHED_JS, cardsPage, homePage, latestVideosPage, resultsPage, watchPage, messagePage } from './page.js';
 import { parseLatestPath, searchPath, watchPath, parseSearchPath, parseWatchPath } from './paths.js';
 import { cleanQuery, validHost, validId, pageNumber, DURATIONS, SEARCH_FILTERS, SOURCES } from './validate.js';
-import { ICON_SVG, FAVICON_ICO_BASE64 } from './icon.js';
-import { ICON_512_PNG_BASE64 } from './icon-512.js';
-import { openSearchXml, OPENSEARCH_TYPE } from './opensearch.js';
 
 const selfOrigin = (env) => String(env.PUBLIC_ORIGIN || 'https://videos.flisk.si').replace(/\/$/, '');
 
@@ -63,13 +59,6 @@ export const html = (body, { status = 200, imgHosts, frameOrigin, script, cacheS
 export const json = (data, status = 200, cache = status === 200) =>
   new Response(JSON.stringify(data), { status, headers: { ...BASE_HEADERS, 'content-type': 'application/json; charset=utf-8', 'access-control-allow-origin': '*', 'cache-control': cache ? 'public, max-age=300' : 'no-store' } });
 
-const bytes = (b64) => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
-// The 16x16 PNG for the search engine entry is the first image inside the delivered favicon.ico (no second copy of the icon).
-const icon16 = () => {
-  const ico = bytes(FAVICON_ICO_BASE64);
-  const v = new DataView(ico.buffer);
-  return ico.slice(v.getUint32(18, true), v.getUint32(18, true) + v.getUint32(14, true));
-};
 const thumbHosts = (results) => results.map((r) => { try { return new URL(r.thumbnail).hostname; } catch { return ''; } }).filter(Boolean);
 
 // The one shape of a result that the API returns.
@@ -200,17 +189,6 @@ async function route(request, env, deps) {
       return watch(url, self, deps);
     case '/api/search':
       return search(url, self, deps);
-    case '/icon-512.png':
-    case '/favicon.ico': // the PNG: browsers read PNG data at this path
-      return new Response(bytes(ICON_512_PNG_BASE64), { headers: { ...BASE_HEADERS, 'content-type': 'image/png', 'cache-control': 'public, max-age=86400' } });
-    case '/icon-16.png': // the search engine's icon in Dia, Chrome and Edge (they take only 16x16)
-      return new Response(icon16(), { headers: { ...BASE_HEADERS, 'content-type': 'image/png', 'cache-control': 'public, max-age=86400' } });
-    case '/icon.svg':
-      return new Response(ICON_SVG, { headers: { ...BASE_HEADERS, 'content-type': 'image/svg+xml', 'cache-control': 'public, max-age=86400' } });
-    case '/opensearch.xml':
-      return new Response(openSearchXml(self), { headers: { ...BASE_HEADERS, 'content-type': OPENSEARCH_TYPE, 'cache-control': 'public, max-age=86400' } });
-    case '/robots.txt':
-      return new Response('User-agent: *\nAllow: /$\nDisallow: /?\nDisallow: /search\nDisallow: /watch\nDisallow: /cards\nDisallow: /api/\n', { headers: { 'content-type': 'text/plain' } });
     default:
       if (url.pathname.startsWith('/api/')) return json({ error: 'not found, the API is /api/search?q=' }, 404);
       return html(messagePage('Page not found.', 'There is nothing at this address.'), { status: 404 });

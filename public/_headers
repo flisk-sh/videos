@@ -1,0 +1,18 @@
+# Files that change only with a deploy: a browser keeps them for a day. Why they are files: docs/adr/0016
+/icon.svg
+  Cache-Control: public, max-age=86400
+  X-Content-Type-Options: nosniff
+/icon-512.png
+  Cache-Control: public, max-age=86400
+  X-Content-Type-Options: nosniff
+/icon-16.png
+  Cache-Control: public, max-age=86400
+  X-Content-Type-Options: nosniff
+/favicon.ico
+  Cache-Control: public, max-age=86400
+  Content-Type: image/png
+  X-Content-Type-Options: nosniff
+/opensearch.xml
+  Cache-Control: public, max-age=86400
+  Content-Type: application/opensearchdescription+xml
+  X-Content-Type-Options: nosniff
