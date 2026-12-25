@@ -184,7 +184,7 @@ export const homePage = ({ picks = [], fresh = [], recommended = [], featured = 
   shell(
     'videos.flisk.si: search and watch open videos',
     `<div class="home">${logo(44)}${searchBox('', {}, true)}<p class="tag">Documentaries and short films worth your time, picked by hand, new videos from channels we trust, and one box to search them all.</p><nav class="chips" aria-label="Topics">${topics.map((t) => `<a class="chip" href="${esc(topicPath(t))}">${esc(t)}</a>`).join('')}</nav><p class="surprise"><a href="${esc(topicPath(topics[Math.floor(random() * topics.length)]))}">Surprise me</a></p></div>` +
-      `<main>${featuredCard(featured)}${pickSections(picks.slice(0, 1))}${rowSection('Latest from channels we follow', 'updated through the day', fresh, { more: latestPath() })}${rowSection('Recommended today', 'a new mix every day', recommended, { event: 'recommended' })}${adCard(ad)}${pickSections(picks.slice(1))}${howItWorks()}</main>${[...fresh, ...recommended].some(isYouTube) ? `<footer class="f">${YOUTUBE_TERMS}</footer>` : ''}`,
+      `<main>${featuredCard(featured)}${pickSections(picks.slice(0, 1))}${rowSection('Latest from channels we follow', 'updated through the day', fresh, { more: latestPath() })}${rowSection('Recommended today', 'a new mix every day', recommended, { event: 'recommended', more: fresh.length ? '' : latestPath() })}${adCard(ad)}${pickSections(picks.slice(1))}${howItWorks()}</main>${[...fresh, ...recommended].some(isYouTube) ? `<footer class="f">${YOUTUBE_TERMS}</footer>` : ''}`,
   );
 
 const DUR_FILTERS = [[null, 'Any length'], ['short', 'Short (under 4 min)'], ['medium', 'Medium (4 to 20 min)'], ['long', 'Long (over 20 min)']];

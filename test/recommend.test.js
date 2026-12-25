@@ -88,6 +88,10 @@ describe('homeRows', () => {
       expect(row).toHaveLength(5);
     }
   });
+  test('a second video that says nothing does not take the place of one that does', () => {
+    const videos = Array.from({ length: 11 }, (_, c) => [1, 2].map((n) => video(`${c}-${n}`, `Channel ${c}`, 500, { about: c === 0 && n === 2 ? '' : 'Yes.' }))).flat();
+    for (let day = 0; day < 30; day++) expect(homeRows(videos, NOW + day * DAY).recommended.every((v) => v.about)).toBe(true);
+  });
   test('a channel that moved is one channel', () => {
     const videos = ['veronica-explains-makertube', 'veronica-explains'].flatMap((feed, i) => [1, 2].map((n) => video(`${feed}${n}`, `Name ${i}`, i * 2 + n, { feed })));
     expect(homeRows(videos, NOW).fresh).toHaveLength(2);
@@ -95,11 +99,11 @@ describe('homeRows', () => {
   test('what is for people who already use the software stays off, and is still in the catalogue', () => {
     const of = (feed, title) => forHome({ feed, title });
     for (const [feed, title] of [
-      ['linux-experiment', 'Is Firefox getting GOOD again?'], ['blender-studio', 'cowboi_featurette'], ['veronica-explains', 'Learn the "ls" command!'],
+      ['linux-experiment', 'Is Firefox getting GOOD again?'], ['blender-studio', 'cowboi_featurette'], ['veronica-explains', 'Learn the "ls" command!'], ['veronica-explains', '5 commands I use every day'], ['veronica-explains', 'Newsboat RSS reader: fight the algorithm from the terminal!'],
       ['veronica-explains-makertube', "Linux on a Mac (it's not going back)"], ['blender-open-movies', 'Making of CHARGE - Blender Open Movie'], ['blender-open-movies', 'Big Buck Bunny 60fps 4K'],
     ]) expect([title, of(feed, title)]).toEqual([title, false]);
     for (const [feed, title] of [
-      ['veronica-explains', 'Someone trashed this Bondi Blue iMac G3... can I fix it?'], ['blender-open-movies', 'Big Buck Bunny'], ['vpro-documentary', 'California Dreaming'], [undefined, 'Making of a city'],
+      ['veronica-explains', 'Someone trashed this Bondi Blue iMac G3... can I fix it?'], ['veronica-explains', 'Restoring a 1983 VT220 terminal'], ['blender-open-movies', 'Big Buck Bunny'], ['vpro-documentary', 'California Dreaming'], [undefined, 'Making of a city'],
     ]) expect([title, of(feed, title)]).toEqual([title, true]);
     const parsed = parseCatalogue({ videos: [{ ...entries(1, 1)[0], feed: 'linux-experiment', title: 'Is Firefox getting GOOD again?' }] });
     expect(parsed).toHaveLength(1);
@@ -139,5 +143,11 @@ describe('the pages', () => {
     expect(section(home, 'Recommended today')).toContain('data-flisk-event="recommended"');
     expect(section(home, 'Latest from channels we follow')).not.toContain('data-flisk-event');
     expect(await (await run('/', entries(10, 1))).text()).not.toContain('Recommended today');
+  });
+  test('the way to /latest stays when nothing is newer than a year', async () => {
+    const old = entries(3, 2).map((v) => ({ ...v, published: '2020-01-01T00:00:00Z' }));
+    const home = await (await run('/', old)).text();
+    expect(home).not.toContain('Latest from channels we follow');
+    expect(section(home, 'Recommended today')).toContain('href="/latest"');
   });
 });

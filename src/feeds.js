@@ -10,7 +10,7 @@
 //   movedTo the key of the same channel at its new address: a video that both have is shown from there
 //   length  YouTube only: which of its older videos to look for, 'long' (over 20 minutes, the default) or 'medium' (4 to 20)
 
-const LINUX_HELP = /\b(linux|debian|ubuntu|fedora|red hat|pop!_os|distros?|grapheneos|qemu|kvm|terminal|command)\b/i;
+const LINUX_HELP = /\b(linux|debian|ubuntu|fedora|red hat|pop!_os|distros?|grapheneos|qemu|kvm|(from|in|using) the terminal|commands?)\b/i;
 
 export const GROUPS = { documentaries: 'Documentaries', science: 'Science and ideas', films: 'Short films', music: 'Music', making: 'How things are made' };
 

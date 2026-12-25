@@ -24,6 +24,7 @@ const shuffled = (videos, seed) => videos.map((v) => [hash(`${seed}|${v.id}`), v
 
 const NEW_DAYS = 365;
 const PER_CHANNEL = 2;
+const describedFirst = (a, b) => !a.about - !b.about;
 
 // The two rows of the home page that come from the catalogue (newest first). Neither is filled up with a third video of a
 // channel or with one that is not for the home page: a short row is better than a weak one.
@@ -41,9 +42,9 @@ export function homeRows(catalogue, now, n = HOME_CARDS) {
     taken.set(channel, count + 1);
     fresh.push(v);
   }
-  const mix = shuffled(videos.filter((v) => !fresh.includes(v)), Math.floor(now / DAY_MS)).sort((a, b) => !a.about - !b.about);
+  const mix = shuffled(videos.filter((v) => !fresh.includes(v)), Math.floor(now / DAY_MS)).sort(describedFirst);
   const channels = [...Map.groupBy(mix, channelOf).values()];
-  const rounds = Array.from({ length: PER_CHANNEL }, (_, i) => channels.flatMap((list) => list[i] ?? []));
+  const rounds = Array.from({ length: PER_CHANNEL }, (_, i) => channels.flatMap((list) => list[i] ?? []).sort(describedFirst));
   return { fresh, recommended: rounds.flat().slice(0, n) };
 }
 
