@@ -3,7 +3,7 @@
 //   GET /search/...       results: /search/<words>[/open|peertube|archive|vimeo|youtube][/short|medium|long][/page-N]
 //   GET /watch/...        our own watch page: /watch/archive/<title>/<identifier>, /watch/vimeo/<title>/<number> (only films in src/picks.js), /watch/youtube/<title>/<id> (only videos in the catalogue) or /watch/peertube/<title>/<host>/<uuid|shortid>
 //   Old and typed addresses (/?q=, /search?q=, /watch?src=&host=&id=) redirect to these. Why: docs/adr/0004
-//   GET /latest[/page-N]  the newest videos of the channels we follow (src/feeds.js)
+//   GET /latest[/<group>][/page-N]  the newest videos of the channels we follow (src/feeds.js)
 //   GET /api/search       { q, results: [...] } for ?q= (&src= &dur= &page=)
 //   GET /icon-512.png     the product icon (also /icon.svg and /favicon.ico); /icon-16.png is the search engine icon
 //   GET /opensearch.xml   the OpenSearch descriptor: a browser can add the site as a search engine
@@ -142,9 +142,9 @@ async function results(asked, deps) {
 }
 
 async function latest(url, deps) {
-  const page = parseLatestPath(url.pathname);
-  if (!page) return html(messagePage('Page not found.', 'There is no such page of new videos.'), { status: 404 });
-  const r = latestPage(await loadCatalogue(deps), page);
+  const asked = parseLatestPath(url.pathname);
+  if (!asked) return html(messagePage('Page not found.', 'There is no such page of new videos.'), { status: 404 });
+  const r = latestPage(await loadCatalogue(deps), asked);
   return html(latestVideosPage(r), { imgHosts: thumbHosts(r.results), cacheSeconds: r.results.length ? 300 : 0 });
 }
 
