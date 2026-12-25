@@ -96,7 +96,7 @@ describe('home page', () => {
   test('each row shows at most 12 cards', async () => {
     const h = await (await run('/', fakeFetch({ sepia: manySepia, archive: manyArchive }))).text();
     expect((h.match(/href="\/watch\?src=peertube/g) || []).length).toBe(24); // two links per card
-    expect((h.match(/href="\/watch\?src=archive/g) || []).length).toBe(24);
+    expect((h.match(/href="\/watch\?src=archive&amp;id=classic-/g) || []).length).toBe(24);
     expect(h).toContain('Popular 11');
     expect(h).not.toContain('Popular 12');
     expect(h).toContain('Classic 11');
@@ -130,7 +130,7 @@ describe('home page when a source is down', () => {
     expect(h).toContain('Ljubljana film');
     expect(h).toContain('name="q"');
     expect(h).toContain('href="/?q=science"');
-    expect(imgSrc(r)).toBe("'self' data: https://flisk.si https://archive.org");
+    expect(imgSrc(r)).toBe("'self' data: https://flisk.si https://archive.org https://i.vimeocdn.com");
     expect(r.headers.get('cache-control')).toBe('no-store'); // an incomplete home is not kept by browsers either
   });
   test('the Archive down: the PeerTube row and the chips still render', async () => {
@@ -142,18 +142,20 @@ describe('home page when a source is down', () => {
       expect(h).not.toContain('Classic films and shorts');
       expect(h).toContain('Short clip');
       expect(h).toContain('href="/?q=nature"');
-      expect(imgSrc(r)).toBe("'self' data: https://flisk.si https://sepiasearch.org");
+      expect(imgSrc(r)).toBe("'self' data: https://flisk.si https://archive.org https://i.vimeocdn.com https://sepiasearch.org");
     }
   });
-  test('both down: 200, the search box, the chips and how it works, no rows, no thumbnail hosts', async () => {
+  test('both down: 200, the search box, the chips, how it works and our own picks, but no live rows', async () => {
     const r = await run('/', fakeFetch({ sepia: down, archive: down }));
     expect(r.status).toBe(200);
     const h = await r.text();
     expect(h).toContain('name="q"');
     for (const t of TOPICS) expect(h).toContain(`href="/?q=${t.toLowerCase()}"`);
     expect(h).toContain('How it works');
-    expect(h).not.toContain('class="rowsec"');
-    expect(imgSrc(r)).toBe("'self' data: https://flisk.si");
+    expect(h).toContain('New documentaries');
+    expect(h).not.toContain('Popular on PeerTube');
+    expect(h).not.toContain('Classic films and shorts');
+    expect(imgSrc(r)).toBe("'self' data: https://flisk.si https://archive.org https://i.vimeocdn.com");
     const thrown = fakeFetch({ over: () => { throw new Error('network'); } });
     expect((await run('/', thrown)).status).toBe(200);
   });
@@ -196,7 +198,9 @@ describe('home cache and CSP', () => {
     const odd = { match: async () => Response.json({ popular: 'x', classics: { a: 1 } }), put: async () => {} };
     const r = await run('/', fakeFetch(), undefined, odd);
     expect(r.status).toBe(200);
-    expect(await r.text()).not.toContain('class="rowsec"');
+    const h = await r.text();
+    expect(h).not.toContain('Popular on PeerTube');
+    expect(h).not.toContain('Classic films and shorts');
   });
   test('every page kind loads Flisk Sans from flisk.si and the CSP allows exactly that: no old font host, no font files here', async () => {
     const LINK = '<link rel="stylesheet" href="https://flisk.si/assets/fonts/flisk-sans.css?v=1">';
@@ -219,16 +223,16 @@ describe('home cache and CSP', () => {
   });
   test('img-src lists exactly the thumbnail hosts on the page, never https: in general, and the rest of the policy is unchanged', async () => {
     const r = await run('/');
-    expect(imgSrc(r)).toBe("'self' data: https://flisk.si https://archive.org https://sepiasearch.org");
+    expect(imgSrc(r)).toBe("'self' data: https://flisk.si https://archive.org https://i.vimeocdn.com https://sepiasearch.org");
     expect(imgSrc(r)).not.toMatch(/\shttps:(\s|$)/);
     const hosts = [...(await r.clone().text()).matchAll(/<img src="https:\/\/([^/"]+)\//g)].map((m) => m[1]);
-    expect([...new Set(hosts)].sort()).toEqual(['archive.org', 'sepiasearch.org']);
+    expect([...new Set(hosts)].sort()).toEqual(['archive.org', 'i.vimeocdn.com', 'sepiasearch.org']);
     const policy = r.headers.get('content-security-policy');
     for (const part of ["default-src 'none'", "style-src 'self' 'unsafe-inline' https://flisk.si", 'font-src https://raw.githubusercontent.com', 'script-src https://flisk.si https://flisk.sh', "connect-src 'self' https://analytics.flisk.si https://flisk.sh", "frame-src 'none'", "form-action 'self'", "frame-ancestors 'self' https://analytics.flisk.si", "base-uri 'none'"]) expect(policy).toContain(part);
     expect(policy).not.toContain("frame-ancestors 'none'");
     // a thumbnail on another host makes that host appear, and only that host
     const other = fakeFetch({ sepia: () => Response.json({ data: [{ uuid: '11111111-2222-4333-8444-555555555555', name: 'x', thumbnailUrl: 'https://thumbs.example.org/a.jpg', channel: { host: 'tube.example.org' } }] }), archive: () => Response.json({ response: { docs: [] } }) });
-    expect(imgSrc(await run('/', other))).toBe("'self' data: https://flisk.si https://thumbs.example.org");
+    expect(imgSrc(await run('/', other))).toBe("'self' data: https://flisk.si https://archive.org https://i.vimeocdn.com https://thumbs.example.org");
   });
   test('the home is not cached by browsers longer than five minutes, and the search page behaves as before', async () => {
     expect((await run('/')).headers.get('cache-control')).toBe('public, max-age=300');

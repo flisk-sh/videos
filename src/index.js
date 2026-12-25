@@ -1,15 +1,16 @@
 // videos.flisk.si: search open video sources and watch the result.
-//   GET /                 home (topic chips, two rows, how it works), or results with ?q= (&src=peertube|archive &dur=short|medium|long &page=N)
-//   GET /watch            our own watch page: ?src=peertube&host=<host>&id=<uuid|shortid>  or  ?src=archive&id=<identifier>
+//   GET /                 home (topic chips, two rows, how it works), or results with ?q= (&src=peertube|archive|vimeo &dur=short|medium|long &page=N)
+//   GET /watch            our own watch page: ?src=peertube&host=<host>&id=<uuid|shortid>  or  ?src=archive&id=<identifier>  or  ?src=vimeo&id=<number> (only the films in src/picks.js)
 //   GET /api/search       { q, results: [...] } for ?q= (&src= &dur= &page=)
 //   GET /icon-512.png     the product icon (also /icon.svg and /favicon.ico); /icon-16.png is the search engine icon
 //   GET /opensearch.xml   the OpenSearch descriptor: a browser can add the site as a search engine
-// Sources: SepiaSearch (the PeerTube network) and the Internet Archive. No YouTube. No database, no keys: free public
+// Sources: SepiaSearch (the PeerTube network), the Internet Archive, and the documentaries in src/picks.js. No YouTube. No database, no keys: free public
 // sources, answers kept 10 minutes in the Cache API.
 import { searchVideos, homeFeeds } from './sources.js';
 import { videoDetails, embedOrigin } from './watch.js';
 import { homePage, resultsPage, watchPage, messagePage, watchPath } from './page.js';
-import { cleanQuery, validHost, validId, pageNumber, DURATIONS } from './validate.js';
+import { pickRows, pickOfTheDay } from './picks.js';
+import { cleanQuery, validHost, validId, pageNumber, DURATIONS, SOURCES } from './validate.js';
 import { ICON_SVG, FAVICON_ICO_BASE64 } from './icon.js';
 import { ICON_512_PNG_BASE64 } from './icon-512.js';
 import { openSearchXml, OPENSEARCH_TYPE } from './opensearch.js';
@@ -62,7 +63,8 @@ const thumbHosts = (results) => results.map((r) => { try { return new URL(r.thum
 // The one shape of a result that the API returns.
 const apiResult = (r, self) => ({ id: r.id, src: r.src, host: r.host, title: r.title, channel: r.channel || null, thumbnail: r.thumbnail, duration: r.duration, views: r.views, published: r.published, url: r.url, watch: `${self}${watchPath(r)}` });
 
-const SRC_VALUES = ['all', 'peertube', 'archive'];
+const SRC_VALUES = ['all', ...SOURCES];
+const HOSTS = { archive: 'archive.org', vimeo: 'vimeo.com' };
 
 async function search(url, self, deps) {
   const q = cleanQuery(url.searchParams.get('q'));
@@ -70,7 +72,7 @@ async function search(url, self, deps) {
   const src = url.searchParams.get('src') ?? 'all';
   const dur = url.searchParams.get('dur') || null;
   const page = pageNumber(url.searchParams.get('page'));
-  if (!SRC_VALUES.includes(src)) return json({ error: 'src must be all, peertube or archive' }, 400);
+  if (!SRC_VALUES.includes(src)) return json({ error: 'src must be all, peertube, archive or vimeo' }, 400);
   if (dur && !DURATIONS[dur]) return json({ error: 'dur must be short, medium or long' }, 400);
   if (page == null) return json({ error: 'page must be a number from 1 to 50' }, 400);
   const r = await searchVideos({ q, src, dur, page }, deps);
@@ -87,10 +89,10 @@ async function watch(url, deps) {
   const id = p.get('id');
   const host = p.get('host');
   const bad = (text) => html(messagePage('Cannot open this video.', text), { status: 400 });
-  if (src !== 'peertube' && src !== 'archive') return bad('The source must be peertube or archive.');
+  if (!SOURCES.includes(src)) return bad('The source must be peertube, archive or vimeo.');
   if (!validId(src, id)) return bad('That video id is not valid.');
   if (src === 'peertube' && !validHost(host)) return bad('That PeerTube host is not valid.');
-  const target = src === 'peertube' ? { src, host, id } : { src, host: 'archive.org', id };
+  const target = src === 'peertube' ? { src, host, id } : { src, host: HOSTS[src], id };
   const d = await videoDetails(target, deps);
   if (d.status === 'notfound') return html(messagePage('Video not found.', 'The source does not know it, or it is private or gone.'), { status: 404 });
   return html(watchPage({ ...target, video: d.status === 'ok' ? d.video : null }), { frameOrigin: embedOrigin(target) });
@@ -107,7 +109,8 @@ async function route(request, env, deps) {
         // At most two source requests, answers kept 15 minutes. A row that did not load is left out; the page still renders.
         const feeds = await homeFeeds(deps);
         const complete = Array.isArray(feeds.popular) && Array.isArray(feeds.classics);
-        return html(homePage(feeds), { imgHosts: thumbHosts([...(feeds.popular ?? []), ...(feeds.classics ?? [])]), cacheSeconds: complete ? 300 : 0 });
+        const featured = pickOfTheDay((deps.now ?? Date.now)());
+        return html(homePage({ ...feeds, picks: pickRows, featured }), { imgHosts: thumbHosts([...pickRows.flatMap((r) => r.results), ...(feeds.popular ?? []), ...(feeds.classics ?? [])]), cacheSeconds: complete ? 300 : 0 });
       }
       const srcParam = url.searchParams.get('src');
       const src = SRC_VALUES.includes(srcParam) ? srcParam : 'all';

@@ -2,13 +2,22 @@
 // 10 minutes in the Cache API.
 //   peertube: GET https://<host>/api/v1/videos/<id>   (the host was validated as a plain public hostname, the path is fixed,
 //             redirects are not followed, so the request cannot be steered anywhere else)
+//   picks:    a film from src/picks.js needs no request, and a Vimeo id that is not there is not found: this site does not
+//             play any Vimeo video that somebody puts in the address
 //   archive:  the Archive's advanced search for that one identifier (the metadata endpoint can be megabytes for big items)
 import { getJson, cached, clean, plain, lines, parseArchive, seconds, archiveUrl } from './sources.js';
 import { validId } from './validate.js';
+import { findPick } from './picks.js';
 
-export const embedUrl = ({ src, host, id }) => (src === 'peertube' ? `https://${host}/videos/embed/${id}` : `https://archive.org/embed/${id}`);
-export const originalUrl = ({ src, host, id }) => (src === 'peertube' ? `https://${host}/videos/watch/${id}` : `https://archive.org/details/${id}`);
-export const embedOrigin = ({ src, host }) => (src === 'peertube' ? `https://${host}` : 'https://archive.org');
+// dnt=1 asks Vimeo's player not to track the viewer.
+const PLACES = {
+  peertube: { embed: ({ host, id }) => `https://${host}/videos/embed/${id}`, page: ({ host, id }) => `https://${host}/videos/watch/${id}`, origin: ({ host }) => `https://${host}` },
+  archive: { embed: ({ id }) => `https://archive.org/embed/${id}`, page: ({ id }) => `https://archive.org/details/${id}`, origin: () => 'https://archive.org' },
+  vimeo: { embed: ({ id }) => `https://player.vimeo.com/video/${id}?dnt=1`, page: ({ id }) => `https://vimeo.com/${id}`, origin: () => 'https://player.vimeo.com' },
+};
+export const embedUrl = (t) => PLACES[t.src].embed(t);
+export const originalUrl = (t) => PLACES[t.src].page(t);
+export const embedOrigin = (t) => PLACES[t.src].origin(t);
 
 const count = (v) => (v != null && v !== '' && Number.isFinite(+v) && +v >= 0 ? Math.round(+v) : null);
 const isoDate = (s) => {
@@ -40,6 +49,8 @@ export function parseArchiveDetails(j) {
 
 // { status: 'ok', video } | { status: 'notfound' } | { status: 'unavailable' } (the source did not answer: the player may still work)
 export async function videoDetails({ src, host, id }, { fetch = globalThis.fetch, cache = globalThis.caches?.default } = {}) {
+  const pick = findPick(src, id);
+  if (pick) return { status: 'ok', video: { title: pick.title, description: pick.snippet, channel: pick.channel, duration: pick.duration, views: null, published: pick.published, badge: pick.badge, similar: pick.topics.split(' ')[0] } };
   if (src === 'peertube') {
     const hit = await cached(cache, 'watch', { src, host, id }, async () => {
       const { status, data } = await getJson(fetch, `https://${host}/api/v1/videos/${id}`, { redirect: 'manual' });

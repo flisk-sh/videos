@@ -1,21 +1,22 @@
 # videos.flisk.si
 
-Search open video sources and watch the result, from the browser's address bar. A Cloudflare Worker with no database, no keys and no dependencies.
+Hand-picked documentaries, and a search of open video sources, from the browser's address bar. A Cloudflare Worker with no database, no keys and no dependencies.
 
 These are open-video sources, not YouTube. There is no YouTube scraping and no use of YouTube's private APIs.
 
+- **Our picks**: documentaries chosen by hand from publishers such as The New York Times Op-Docs, The New Yorker, Field of Vision and Aeon, in `src/picks.js`. They play in the publisher's own Vimeo player. Why these, and how a film gets in: [docs/adr](docs/adr).
 - **PeerTube**, through [SepiaSearch](https://sepiasearch.org), the search engine of the federated PeerTube network.
 - **Internet Archive**, the `movies` collection, through its [advanced search](https://archive.org/advancedsearch.php).
 
-Both are queried in parallel (one request each per page view, answers cached 10 minutes). If one does not answer, the other one's results are shown with a small note. Results are interleaved and de-duplicated. Filters are plain links: length (short under 4 minutes, medium, long over 20 minutes) and source. The Internet Archive cannot filter by length, so for it the filter is applied to the runtime it reports, and items with no runtime are left out of a length-filtered search.
+PeerTube and the Internet Archive are queried in parallel (one request each per page view, answers cached 10 minutes). If one does not answer, the other one's results are shown with a small note. Results are interleaved and de-duplicated. Matching picks lead the first page. Filters: length (short under 4 minutes, medium, long over 20 minutes) and source. The Internet Archive cannot filter by length, so for it the filter is applied to the runtime it reports, and items with no runtime are left out of a length-filtered search.
 
-The home page (`/`, no `q`) has something to watch right away: topic chips (links to `/?q=<topic>`, plus "Surprise me"), a "Popular on PeerTube" row (SepiaSearch, `sort=-views`, published in the last 30 days, at least a minute long, a broad `documentary` search because SepiaSearch refuses an empty one), a "Classic films and shorts" row (the Archive's `feature_films` and `prelinger` collections, most downloaded first) and a "How it works" card. 12 cards per row, at most one channel twice while others are waiting. That is at most 2 upstream requests per home view, run in parallel, and the finished home data is kept 15 minutes in the Cache API. Every block is optional: a source that does not answer only leaves its row out, the page is still a 200 with the search box and the chips.
+The home page (`/`, no `q`) has something to watch right away: a documentary of the day, four rows of our picks (new, award winners, nature and science, people), topic chips (links to `/?q=<topic>`, plus "Surprise me"), a "Popular on PeerTube" row (SepiaSearch, `sort=-views`, published in the last 30 days, at least a minute long, a broad `documentary` search because SepiaSearch refuses an empty one), a "Classic films and shorts" row (the Archive's `feature_films` and `prelinger` collections, most downloaded first) and a "How it works" card. 12 cards per row, at most one channel twice while others are waiting, and a long film that was uploaded to several servers only once. That is at most 2 upstream requests per home view, run in parallel, and the finished home data is kept 15 minutes in the Cache API. Every block is optional: a source that does not answer only leaves its row out, the page is still a 200 with the search box and the chips.
 
-The watch page (`/watch?src=peertube&host=<host>&id=<id>` or `/watch?src=archive&id=<identifier>`) embeds the source's own player in a sandboxed iframe, with the title, description, channel, a link to the original page and a "More like this" search. See AGENTS.md for how the host and id are validated and how the Content-Security-Policy is built.
+The watch page (`/watch?src=peertube&host=<host>&id=<id>` or `/watch?src=archive&id=<identifier>`, or `/watch?src=vimeo&id=<number>` for a film in our picks) embeds the source's own player in a sandboxed iframe, with the title, description, channel, a link to the original page and a "More like this" search. See AGENTS.md for how the host and id are validated and how the Content-Security-Policy is built.
 
 ## API
 
-`GET /api/search?q=&src=all|peertube|archive&dur=short|medium|long&page=` returns
+`GET /api/search?q=&src=all|peertube|archive|vimeo&dur=short|medium|long&page=` returns
 
 ```json
 { "q": "ljubljana", "page": 1, "hasMore": true, "sources": { "peertube": "ok", "archive": "ok" },
@@ -24,7 +25,7 @@ The watch page (`/watch?src=peertube&host=<host>&id=<id>` or `/watch?src=archive
                 "url": "https://video.example.org/videos/watch/...", "watch": "https://videos.flisk.si/watch?src=peertube&host=...&id=..." }] }
 ```
 
-`duration` is in seconds. For the Internet Archive `views` is its download count and `host` is `archive.org`. Public JSON, CORS open, no cookies. Errors are JSON: 400 for a bad parameter, 405 for anything but GET and HEAD, 502 when no source answers.
+`duration` is in seconds. For the Internet Archive `views` is its download count and `host` is `archive.org`. `src=vimeo` searches only our picks; their `views` is null. Public JSON, CORS open, no cookies. Errors are JSON: 400 for a bad parameter, 405 for anything but GET and HEAD, 502 when no source answers.
 
 ## Make it a search engine in Dia/Chrome/Edge/Firefox
 

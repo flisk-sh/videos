@@ -1,0 +1,33 @@
+# 0002. A film gets in by hand, and is checked first
+
+- Status: proposed
+- Date: 2026-12-25
+
+## Context
+
+Sorting by views or date is what made the home page poor. Vimeo's search and its Staff Picks feed need a key or are closed to robots, and we do not scrape.
+
+## Decision
+
+The catalogue is one static file, `src/picks.js`, in the repository. A person or an agent adds a film in a pull request. The site makes no request for it.
+
+A film gets in when all of these are true:
+
+1. It is a documentary, complete, and longer than five minutes. No trailers.
+2. Its maker or publisher uploaded it. No re-uploads.
+3. Something vouches for it: an Oscar nomination, a "best of the year" list, a festival or short-film award, or an editor we trust (Op-Docs, The New Yorker, Field of Vision, Aeon).
+4. It plays in our own player settings (sandboxed, no referrer), checked in a real browser and not in a US data centre.
+5. We wrote its one-line description ourselves. A film with real violence says so.
+
+How to add one:
+
+1. Open `https://vimeo.com/api/oembed.json?url=https://vimeo.com/<id>&width=640` once, by hand. Take the title, channel, length, upload date and image name from it.
+2. Open the film in an iframe with the attributes that `watchPage` uses, and press play. The oEmbed answer is not enough: "We Were the Scenery" has a perfect one, and its player says "This video has been removed in your country".
+3. Add the entry to its row in `src/picks.js`. The "New documentaries" row stays newest first. `bun test` checks the shape, the order and that nothing is listed twice.
+
+Once a month, open the films in the "New" row and add what came out since. Move films older than about a year to another row or drop them. When a film stops playing, delete its entry.
+
+## Consequences
+
+- Quality no longer depends on what was uploaded today, and a source that is down cannot empty the page.
+- The catalogue only gets fresher when somebody does the monthly round. Nothing checks for dead films by itself. If that turns out to matter, a scheduled job that asks oEmbed for each film once a week is the next step.
