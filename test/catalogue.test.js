@@ -4,18 +4,19 @@ import { collect, isoSeconds, LIMITS, summary } from '../scripts/collect.js';
 import { handle } from '../src/index.js';
 import { parseLatestPath } from '../src/paths.js';
 import { FEEDS } from '../src/feeds.js';
-import { validHost } from '../src/validate.js';
+import { BLOCKED, goodEnough, weakTitle } from '../src/quality.js';
+import { validHost, validId } from '../src/validate.js';
 import { fakeFetch } from './fakes.js';
 
 const NOW = Date.parse('2026-12-25T10:00:00Z');
 const HOUR = 3600000;
-const PT = { key: 'pt', type: 'peertube', host: 'tube.example.org', channel: 'films', topics: 'science', skip: /teaser/i };
+const PT = { key: 'pt', type: 'peertube', host: 'tube.example.org', channel: 'films', topics: 'science', skip: /studio log/i };
 const YT = { key: 'yt', type: 'youtube', channel: 'UCaaaaaaaaaaaaaaaaaaaaaa', topics: 'documentary history' };
 const uuid = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const ytId = (n) => `yt_-${String(n).padStart(7, '0')}`;
 const day = (n) => new Date(Date.parse('2026-01-01T00:00:00Z') + n * 86400000).toISOString();
 
-// Two channels whose video `n` came out on day n. `pt` and `yt` list the numbers that exist, `edit` changes a video.
+// Two channels whose video `n` came out on day n, and the older it is the more it was watched. `pt` and `yt` list the numbers that exist, `edit` changes a video.
 function world({ pt = [], yt = [], edit = {}, down = () => false } = {}) {
   const w = { pt, yt, edit, down, calls: [] };
   w.fetch = async (url, init) => {
@@ -23,11 +24,18 @@ function world({ pt = [], yt = [], edit = {}, down = () => false } = {}) {
     w.calls.push({ url: String(url), init });
     if (w.down(u)) return new Response('', { status: 503 });
     const newest = (list) => [...list].sort((a, b) => b - a);
+    if (u.host === 'vimeo.com') return new Response('{}', { status: w.vimeo ?? 200 });
     if (u.host === PT.host) {
       const one = /\/videos\/(.+)$/.exec(u.pathname);
       if (one && !u.pathname.includes('video-channels')) return new Response('{}', { status: w.pt.some((n) => uuid(n) === one[1]) ? 200 : 404 });
       const start = +u.searchParams.get('start');
-      return Response.json({ total: w.pt.length, data: newest(w.pt).slice(start, start + +u.searchParams.get('count')).map((n) => ({ uuid: uuid(n), name: `Film ${n}`, duration: 900, publishedAt: day(n), isLocal: true, nsfw: false, previewPath: `/p/${n}.jpg`, channel: { displayName: 'Films' }, ...w.edit[n] })) });
+      return Response.json({ total: w.pt.length, data: (u.searchParams.get('sort') === '-views' ? newest(w.pt).reverse() : newest(w.pt)).slice(start, start + +u.searchParams.get('count')).map((n) => ({ uuid: uuid(n), name: `Film ${n}`, duration: 900, publishedAt: day(n), isLocal: true, nsfw: false, previewPath: `/p/${n}.jpg`, channel: { displayName: 'Films' }, ...w.edit[n] })) });
+    }
+    if (u.pathname.endsWith('/search')) {
+      const start = +(u.searchParams.get('pageToken') ?? 0);
+      const per = +u.searchParams.get('maxResults');
+      const ids = newest(w.yt).reverse();
+      return Response.json({ items: ids.slice(start, start + per).map((n) => ({ id: { videoId: ytId(n) } })), ...(start + per < ids.length ? { nextPageToken: String(start + per) } : {}) });
     }
     if (u.pathname.endsWith('/playlistItems')) {
       const start = +(u.searchParams.get('pageToken') ?? 0);
@@ -43,7 +51,7 @@ function world({ pt = [], yt = [], edit = {}, down = () => false } = {}) {
   };
   return w;
 }
-const run = (w, before, { feeds = [PT, YT], now = NOW, key = 'k' } = {}) => collect({ ...before, feeds, now, key, fetch: w.fetch });
+const run = (w, before, { feeds = [PT, YT], picks = [], now = NOW, key = 'k' } = {}) => collect({ ...before, feeds, picks, now, key, fetch: w.fetch });
 const titles = (r) => r.catalogue.videos.map((v) => v.title);
 const range = (a, b) => Array.from({ length: b - a }, (_, i) => a + i);
 
@@ -55,12 +63,12 @@ describe('the collector', () => {
     expect(r.report.added.length).toBeGreaterThan(20);
     for (let h = 1; h < 80; h++) {
       const next = await run(w, r, { now: NOW + h * HOUR });
-      expect(next.report.added.length).toBeLessThanOrEqual(2); // one older video per channel
+      expect(next.report.added.length).toBeLessThanOrEqual(LIMITS.olderPerFeed.peertube + LIMITS.olderPerFeed.youtube);
       r = next;
     }
     expect(titles(r)).toHaveLength(120);
     expect(new Set(r.catalogue.videos.map((v) => v.id)).size).toBe(120);
-    expect(r.state.older).toEqual({ pt: 'done', yt: 'done' });
+    expect(r.state.top).toEqual({ pt: 'done', yt: 'done' });
     expect(r.catalogue.videos.map((v) => v.published)).toEqual(r.catalogue.videos.map((v) => v.published).sort().reverse());
   });
 
@@ -81,7 +89,7 @@ describe('the collector', () => {
     const w = world({
       pt: range(0, 6), yt: range(100, 109),
       edit: {
-        0: { duration: 60 }, 1: { nsfw: true }, 2: { isLive: true }, 3: { name: 'The Teaser' }, 4: { isLocal: false },
+        0: { duration: 60 }, 1: { nsfw: true }, 2: { isLive: true }, 3: { name: 'Studio Log 3' }, 4: { isLocal: false },
         100: { contentDetails: { duration: 'PT59S' } }, 101: { status: { madeForKids: true } }, 102: { status: { embeddable: false } }, 103: { status: { privacyStatus: 'unlisted' } },
         104: { contentDetails: { regionRestriction: { allowed: ['US'] } } }, 105: { contentDetails: { regionRestriction: { blocked: range(0, 11).map(String) } } }, 106: { snippet: { liveBroadcastContent: 'upcoming' } },
         107: { contentDetails: { regionRestriction: { blocked: ['RU'] } } },
@@ -107,6 +115,56 @@ describe('the collector', () => {
     expect(titles(r)).not.toContain('Film 2');
     expect(titles(r)).not.toContain('Doc 103');
     expect(r.state.strikes).toEqual({});
+  });
+
+  test('older videos come most watched first, and only the top of a channel', async () => {
+    const w = world({ pt: range(0, 200) });
+    let r = await run(w, {}, { feeds: [PT] });
+    const own = titles(r);
+    for (const n of [199, 198, 197, 0, 1, 2]) expect(own).toContain(`Film ${n}`); // the three newest, then the most watched
+    expect(own).not.toContain('Film 196');
+    for (let h = 1; h < 90; h++) r = await run(w, r, { feeds: [PT], now: NOW + h * HOUR });
+    expect(r.state.top).toEqual({ pt: 'done' });
+    expect(titles(r)).toHaveLength(3 + LIMITS.olderPages * LIMITS.list);
+  });
+
+  test('YouTube is asked for most watched videos at most 100 times a day, and every channel has its turn', async () => {
+    const feeds = Array.from({ length: 15 }, (_, i) => ({ ...YT, key: `yt${i}`, channel: `UC${String(i).padStart(22, 'a')}` }));
+    const w = world({ yt: range(100, 160) });
+    let r = await run(w, {}, { feeds });
+    w.calls.length = 0;
+    for (let h = 1; h <= 24; h++) r = await run(w, r, { feeds, now: NOW + h * HOUR });
+    const asked = w.calls.filter((c) => c.url.includes('/search?')).map((c) => new URL(c.url).searchParams);
+    expect(asked.length).toBeLessThanOrEqual(100);
+    expect(new Set(asked.map((p) => p.get('channelId'))).size).toBe(15);
+    expect([asked[0].get('order'), asked[0].get('videoDuration')]).toEqual(['viewCount', 'long']);
+  });
+
+  test('what is already in and breaks a rule leaves at the next run, and does not come back', async () => {
+    const w = world({ pt: range(0, 5), edit: { 3: { name: 'Studio Log 3' } } });
+    let r = await run(w, {}, { feeds: [{ ...PT, skip: undefined }] });
+    expect(titles(r)).toContain('Studio Log 3');
+    BLOCKED.push({ src: 'peertube', id: uuid(1), why: 'test' });
+    try {
+      for (let h = 1; h < 4; h++) {
+        r = await run(w, r, { feeds: [PT], now: NOW + h * HOUR });
+        expect([h, r.report.removed, titles(r)]).toEqual([h, h === 1 ? 2 : 0, ['Film 4', 'Film 2', 'Film 0']]);
+      }
+    } finally { BLOCKED.pop(); }
+  });
+
+  test('a pick of ours that is gone is reported once, after three times, and a refusal does not count', async () => {
+    const w = world({});
+    const picks = [{ src: 'vimeo', id: '123456', title: 'A film', url: 'https://vimeo.com/123456' }];
+    let r = {};
+    const said = [];
+    for (const status of [404, 403, 404, 404, 404, 200, 404]) {
+      w.vimeo = status;
+      r = await run(w, r, { picks });
+      said.push(summary(r.report).includes('pick is gone: A film https://vimeo.com/123456'));
+    }
+    expect(said).toEqual([false, false, false, true, false, false, false]);
+    expect(r.state.picks).toEqual({ 123456: 1 });
   });
 
   test('one channel that does not answer does not hold up the other', async () => {
@@ -143,6 +201,17 @@ describe('the collector', () => {
 
   test('isoSeconds', () => expect(['PT1H2M3S', 'PT45S', 'P1DT1H', 'P0D', 'x', null].map(isoSeconds)).toEqual([3723, 45, 90000, 0, 0, 0]));
 
+  test('weak titles, and films that only sound like them', () => {
+    for (const t of ['The Teaser', 'Official Trailer', 'Coming soon: Mars', 'Q&A with the director', 'Live stream: launch', 'Where have I been and what\'s next?', 'A cat #shorts']) expect([t, weakTitle(t)]).toEqual([t, true]);
+    for (const t of ['Life in a trailer park', 'The news that changed the world', 'Fake news in history', 'Living next to a volcano', 'Making Of Sintel - Blender Open Movie']) expect([t, weakTitle(t)]).toEqual([t, false]);
+    expect(goodEnough({ src: 'peertube', id: uuid(1), feed: 'blender-studio', title: 'Raising the Steaks - Blender Studio Log 32' })).toBe(false);
+    expect(goodEnough({ src: 'peertube', id: uuid(1), feed: 'linux-experiment', title: 'KDE gets big donations - Linux Weekly News' })).toBe(false);
+  });
+
+  test('every blocked video is well-formed and has a reason', () => {
+    for (const b of BLOCKED) expect([b.id, validId(b.src, b.id), b.why?.trim().length > 0]).toEqual([b.id, true, true]);
+  });
+
   test('the list of channels is well-formed', () => {
     expect(new Set(FEEDS.map((f) => f.key)).size).toBe(FEEDS.length);
     expect(new Set(FEEDS.map((f) => f.channel)).size).toBe(FEEDS.length);
@@ -174,6 +243,8 @@ describe('the pages', () => {
     expect(h).toContain(`href="/watch/youtube/doc-144/${ytId(144)}"`);
     expect(h).toContain('href="/latest"');
     expect(res.headers.get('content-security-policy')).toContain('https://i.ytimg.com');
+    expect(res.headers.get('cache-control')).toBe('public, max-age=300');
+    expect(h).toContain('Latest from channels we follow');
   });
 
   test('no file: the home page is as before, and the page of new videos says so', async () => {
@@ -227,6 +298,17 @@ describe('the pages', () => {
     expect(j.results.some((r) => r.title === 'Film 44')).toBe(true);
     expect(JSON.stringify(await (await s.get('/api/search?q=history')).json())).not.toContain('youtube');
     expect((await s.get('/api/search?q=x&src=youtube')).status).toBe(400);
+  });
+
+  test('a blocked video is nowhere, whatever address is used', async () => {
+    const s = await filled();
+    const [yt, pt] = [`/watch/youtube/doc-144/${ytId(144)}`, `/watch/peertube/film-44/tube.example.org/${uuid(44)}`];
+    BLOCKED.push({ src: 'youtube', id: ytId(144), why: 'test' }, { src: 'peertube', id: uuid(44), why: 'test' });
+    try {
+      for (const path of ['/', '/latest', '/search/history', '/search/science/open']) expect(await (await s.get(path)).text()).not.toMatch(/Doc 144|Film 44/);
+      for (const path of [yt, pt]) expect((await s.get(path)).status).toBe(404);
+    } finally { BLOCKED.splice(-2); }
+    expect((await s.get(yt)).status).toBe(200);
   });
 
   test('a poisoned file cannot put a bad address or markup on a page', async () => {

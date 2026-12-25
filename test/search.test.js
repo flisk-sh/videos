@@ -82,7 +82,7 @@ describe('merging', () => {
 describe('searchVideos', () => {
   test('queries both sources once each, in parallel, with a descriptive user-agent and no personal data', async () => {
     const f = fakeFetch();
-    const r = await searchVideos({ q: 'ljubljana' }, { fetch: f, cache: null });
+    const r = await searchVideos({ q: 'ljubljana', src: 'open' }, { fetch: f, cache: null });
     expect(f.calls).toHaveLength(2);
     expect(f.calls.map((c) => new URL(c.url).host).sort()).toEqual(['archive.org', 'sepiasearch.org']);
     for (const c of f.calls) {
@@ -96,7 +96,7 @@ describe('searchVideos', () => {
   });
   test('the request URLs: 10 per source on "all", 20 on one source, nsfw off, the Archive restricted to movies', async () => {
     const f = fakeFetch();
-    await searchVideos({ q: 'a "b" +c', page: 3 }, { fetch: f, cache: null });
+    await searchVideos({ q: 'a "b" +c', src: 'open', page: 3 }, { fetch: f, cache: null });
     const sepia = new URL(f.calls.find((c) => c.url.includes('sepiasearch')).url);
     expect([sepia.searchParams.get('search'), sepia.searchParams.get('count'), sepia.searchParams.get('start'), sepia.searchParams.get('nsfw')]).toEqual(['a "b" +c', '10', '20', 'false']);
     const ia = new URL(f.calls.find((c) => c.url.includes('archive.org')).url);
@@ -110,25 +110,25 @@ describe('searchVideos', () => {
   });
   test('one source failing still shows the other, and says so', async () => {
     for (const [bad, good] of [['sepia', 'archive'], ['archive', 'sepia']]) {
-      const r = await searchVideos({ q: 'x' }, { fetch: fakeFetch({ [bad]: () => new Response('boom', { status: 500 }) }), cache: null });
+      const r = await searchVideos({ q: 'x', src: 'open' }, { fetch: fakeFetch({ [bad]: () => new Response('boom', { status: 500 }) }), cache: null });
       expect(r.sources[bad === 'sepia' ? 'peertube' : 'archive']).toBe('failed');
       expect(r.sources[good === 'sepia' ? 'peertube' : 'archive']).toBe('ok');
       expect(r.results.length).toBeGreaterThan(0);
     }
-    const throws = await searchVideos({ q: 'x' }, { fetch: fakeFetch({ sepia: () => { throw new Error('network'); } }), cache: null });
+    const throws = await searchVideos({ q: 'x', src: 'open' }, { fetch: fakeFetch({ sepia: () => { throw new Error('network'); } }), cache: null });
     expect(throws.sources.peertube).toBe('failed');
-    const garbled = await searchVideos({ q: 'x' }, { fetch: fakeFetch({ archive: () => new Response('<html>', { status: 200 }) }), cache: null });
+    const garbled = await searchVideos({ q: 'x', src: 'open' }, { fetch: fakeFetch({ archive: () => new Response('<html>', { status: 200 }) }), cache: null });
     expect(garbled.sources.archive).toBe('failed');
   });
   test('the length filter goes to SepiaSearch and is applied to the Archive runtime', async () => {
     const f = fakeFetch();
-    const r = await searchVideos({ q: 'x', dur: 'long' }, { fetch: f, cache: null });
+    const r = await searchVideos({ q: 'x', src: 'open', dur: 'long' }, { fetch: f, cache: null });
     const sepia = new URL(f.calls.find((c) => c.url.includes('sepiasearch')).url);
     expect([sepia.searchParams.get('durationMin'), sepia.searchParams.get('durationMax')]).toEqual(['1201', null]);
     expect(r.results.map((x) => x.id)).toEqual(['N1SLV_20250929_040000']); // 1071s is medium, 1860s is long
-    const short = await searchVideos({ q: 'x', dur: 'short' }, { fetch: fakeFetch(), cache: null });
+    const short = await searchVideos({ q: 'x', src: 'open', dur: 'short' }, { fetch: fakeFetch(), cache: null });
     expect(short.results.map((x) => x.id)).toEqual(['11111111-2222-4333-8444-555555555555', 'ljubljana-film']); // 90s and 200s
-    const med = await searchVideos({ q: 'x', dur: 'medium' }, { fetch: fakeFetch(), cache: null });
+    const med = await searchVideos({ q: 'x', src: 'open', dur: 'medium' }, { fetch: fakeFetch(), cache: null });
     expect(med.results.map((x) => x.id)).toEqual(['ea93f187-4ac1-4d1a-acdb-5d9ff733563f']); // 1071s
   });
   test('a query with nothing but operators does not hit the Archive at all', async () => {
@@ -142,27 +142,49 @@ describe('caching', () => {
   test('a repeated search is answered from the cache with no requests; failures are not cached', async () => {
     const cache = fakeCache();
     const f = fakeFetch();
-    await searchVideos({ q: 'Ljubljana' }, { fetch: f, cache });
+    await searchVideos({ q: 'Ljubljana', src: 'open' }, { fetch: f, cache });
     expect(f.calls).toHaveLength(2);
-    const again = await searchVideos({ q: 'ljubljana' }, { fetch: f, cache });
+    const again = await searchVideos({ q: 'ljubljana', src: 'open' }, { fetch: f, cache });
     expect(f.calls).toHaveLength(2);
     expect(again.results).toHaveLength(4);
     for (const res of cache.store.values()) expect(res.headers.get('cache-control')).toBe('public, max-age=600');
     const c2 = fakeCache();
     const bad = fakeFetch({ sepia: () => new Response('x', { status: 500 }) });
-    await searchVideos({ q: 'x' }, { fetch: bad, cache: c2 });
+    await searchVideos({ q: 'x', src: 'open' }, { fetch: bad, cache: c2 });
     expect([...c2.store.keys()].some((k) => k.includes('/sepia/'))).toBe(false);
     expect([...c2.store.keys()].some((k) => k.includes('/archive/'))).toBe(true);
   });
   test('a cache that throws never breaks a search', async () => {
     const broken = { match: async () => { throw new Error('x'); }, put: async () => { throw new Error('x'); } };
-    expect((await searchVideos({ q: 'x' }, { fetch: fakeFetch(), cache: broken })).results).toHaveLength(4);
+    expect((await searchVideos({ q: 'x', src: 'open' }, { fetch: fakeFetch(), cache: broken })).results).toHaveLength(4);
+  });
+});
+
+describe('a search shows our own videos unless you ask for more', () => {
+  test('it asks no live source, and offers to', async () => {
+    const f = fakeFetch();
+    const h = await (await run('/search/nature', f)).text();
+    expect(f.calls).toHaveLength(0);
+    expect(h).toContain('/watch/vimeo/nuisance-bear/');
+    expect(h).toContain('<form class="go" action="/search/nature/open" method="get">');
+    expect(h).toContain('Search PeerTube and the Internet Archive too');
+    const none = await (await run('/search/ljubljana', f)).text();
+    expect(none).toContain('No videos for “ljubljana”.');
+    expect(none).toContain('action="/search/ljubljana/open"');
+    expect(await (await run('/search/nature/open', f)).text()).not.toContain('Search PeerTube and the Internet Archive too');
+    expect(f.calls).toHaveLength(2);
+  });
+  test('it has pages', async () => {
+    const one = await searchVideos({ q: 'documentary' });
+    const two = await searchVideos({ q: 'documentary', page: 2 });
+    expect([one.results.length, one.hasMore, two.hasMore]).toEqual([20, true, false]);
+    expect(one.results.some((r) => two.results.includes(r))).toBe(false);
   });
 });
 
 describe('result page', () => {
   test('shows thumbnail, title, channel, duration, views or date and the source; remote text is escaped', async () => {
-    const r = await run('/search/ljubljana');
+    const r = await run('/search/ljubljana/open');
     const h = await htmlOf(r, expect);
     expectEscapedTitles(h, expect);
     expect(h).toContain('src="https://sepiasearch.org/images-proxy/abc/def"');
@@ -177,17 +199,17 @@ describe('result page', () => {
     expect(h).toContain('2.5K downloads'); // the Archive has downloads, not views
   });
   test('a query that tries to break out of an attribute stays text', async () => {
-    const h = await (await run('/search/%22%3E%3Cscript%3Ealert(1)%3C%2Fscript%3E')).text();
+    const h = await (await run('/search/%22%3E%3Cscript%3Ealert(1)%3C%2Fscript%3E/open')).text();
     expect(h).not.toContain('<script>alert(1)');
     expect(h).toContain('&quot;&gt;&lt;script&gt;alert(1)&lt;/script&gt;');
   });
   test('the CSP lists exactly the thumbnail hosts on the page, and no frames', async () => {
-    const policy = (await run('/search/ljubljana')).headers.get('content-security-policy');
+    const policy = (await run('/search/ljubljana/open')).headers.get('content-security-policy');
     expect(policy).toContain("img-src 'self' data: https://flisk.si https://archive.org https://sepiasearch.org;");
     expect(policy).toContain("frame-src 'none';");
     expect(policy).not.toMatch(/img-src[^;]*\shttps:(\s|;)/);
     expect(policy).toContain("frame-ancestors 'self' https://analytics.flisk.si");
-    const empty = (await run('/search/ljubljana', fakeFetch({ sepia: () => Response.json({ data: [] }), archive: () => Response.json({ response: { docs: [] } }) }))).headers.get('content-security-policy');
+    const empty = (await run('/search/ljubljana/open', fakeFetch({ sepia: () => Response.json({ data: [] }), archive: () => Response.json({ response: { docs: [] } }) }))).headers.get('content-security-policy');
     expect(empty).toContain("img-src 'self' data: https://flisk.si;");
   });
   test('filters are form buttons, not links a crawler can follow, and keep the query', async () => {
@@ -195,7 +217,7 @@ describe('result page', () => {
     const button = (path, on, label) => `<form class="go" action="${path}" method="get"><button class="pill${on ? ' on' : ''}" type="submit">${label}</button></form>`;
     expect(h).toContain(button('/search/ljubljana/archive', false, 'Any length')); // keeps the source
     expect(h).toContain(button('/search/ljubljana/archive/long', false, 'Long (over 20 min)'));
-    expect(h).toContain(button('/search/ljubljana/short', false, 'All sources')); // "All" is the default, so it is left out
+    expect(h).toContain(button('/search/ljubljana/short', false, 'Our videos')); // "All" is the default, so it is left out
     expect(h).toContain(button('/search/ljubljana/peertube/short', false, 'PeerTube'));
     expect(h).toContain(button('/search/ljubljana/archive/short', true, 'Short (under 4 min)'));
     expect(h).toContain(button('/search/ljubljana/archive/short', true, 'Internet Archive'));
@@ -204,43 +226,43 @@ describe('result page', () => {
   });
   test('"More videos" appears when a source returned a full page, and page 2 asks the sources for page 2', async () => {
     const f = fullPage();
-    const h = await (await run('/search/x/page-2', f)).text();
-    expect(h).toContain('<form class="go" action="/search/x/page-3" method="get"><button type="submit">More videos</button></form>');
-    expect(h).toContain('<form class="go" action="/search/x" method="get"><button type="submit">Previous</button></form>');
+    const h = await (await run('/search/x/open/page-2', f)).text();
+    expect(h).toContain('<form class="go" action="/search/x/open/page-3" method="get"><button type="submit">More videos</button></form>');
+    expect(h).toContain('<form class="go" action="/search/x/open" method="get"><button type="submit">Previous</button></form>');
     expect(new URL(f.calls.find((c) => c.url.includes('sepiasearch')).url).searchParams.get('start')).toBe('10');
-    const last = await (await run('/search/x')).text();
+    const last = await (await run('/search/x/open')).text();
     expect(last).not.toContain('More videos');
   });
   test('a full last page keeps Previous and a page number, without linking outside the supported range', async () => {
-    const response = await run(`/search/x/page-${MAX_PAGE}`, fullPage());
+    const response = await run(`/search/x/open/page-${MAX_PAGE}`, fullPage());
     expect(response.status).toBe(200);
     const html = await response.text();
     expect(html).toContain(`page ${MAX_PAGE}`);
-    expect(html).toContain(`action="/search/x/page-${MAX_PAGE - 1}" method="get"><button type="submit">Previous</button>`);
+    expect(html).toContain(`action="/search/x/open/page-${MAX_PAGE - 1}" method="get"><button type="submit">Previous</button>`);
     expect(html).not.toContain('More videos');
   });
   test('one source down: a note and the other source\'s results; both down: a message, no crash', async () => {
-    const one = await (await run('/search/x', fakeFetch({ sepia: () => new Response('', { status: 502 }) }))).text();
+    const one = await (await run('/search/x/open', fakeFetch({ sepia: () => new Response('', { status: 502 }) }))).text();
     expect(one).toContain('PeerTube did not answer, so these are Internet Archive results only');
     expect(one).toContain('Ljubljana film');
-    const both = await run('/search/x', fakeFetch({ sepia: () => new Response('', { status: 502 }), archive: () => new Response('', { status: 500 }) }));
+    const both = await run('/search/x/open', fakeFetch({ sepia: () => new Response('', { status: 502 }), archive: () => new Response('', { status: 500 }) }));
     expect(both.status).toBe(200);
     expect(await both.text()).toContain('PeerTube and Internet Archive did not answer');
   });
   test('no results says so; words that look like bad filters are searched for', async () => {
     const f = fakeFetch({ sepia: () => Response.json({ data: [] }), archive: () => Response.json({ response: { docs: [] } }) });
-    expect(await (await run('/search/zzz', f)).text()).toContain('No videos for “zzz”.');
-    const h = await run('/search/x+youtube+forever');
+    expect(await (await run('/search/zzz/open', f)).text()).toContain('No videos for “zzz”.');
+    const h = await run('/search/x+youtube+forever/open');
     expect(h.status).toBe(200);
   });
   test('the query is capped and control characters removed', async () => {
     const f = fakeFetch();
-    await run(`/search/${'a'.repeat(200)}`, f);
+    await run(`/search/${'a'.repeat(200)}/open`, f);
     const sent = new URL(f.calls.find((c) => c.url.includes('sepiasearch')).url).searchParams.get('search');
     expect(sent).toBe(`${'a'.repeat(200)}`); // capped to 200 characters
     for (const c of f.calls) expect(c.url.length).toBeLessThan(1000);
     const f2 = fakeFetch();
-    await run('/search/a+b', f2);
+    await run('/search/a+b/open', f2);
     expect(new URL(f2.calls.find((c) => c.url.includes('sepiasearch')).url).searchParams.get('search')).toBe('a b'); // control characters become spaces
   });
 });

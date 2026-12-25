@@ -18,6 +18,7 @@ jobs:
   collect:
     permissions:
       contents: write
+      issues: write # to say that a film of our own is gone
     name: Collect videos
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
@@ -64,3 +65,11 @@ jobs:
           before="$(git rev-parse --verify --quiet HEAD || true)"
           git commit --quiet ${before:+--amend --reset-author} -m "catalogue: $(head -1 "$RUNNER_TEMP/summary.txt")"
           git push --quiet --force-with-lease="catalogue:${before}" "https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git" catalogue
+      - name: Open an issue when one of our own picks is gone
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          grep '^pick is gone: ' "$RUNNER_TEMP/summary.txt" > "$RUNNER_TEMP/gone.txt" || exit 0
+          printf '\nVimeo said three times that it does not have it. Open it once by hand, then delete its line in src/picks.js (docs/adr/0002).\n' >> "$RUNNER_TEMP/gone.txt"
+          gh issue create --title 'A film in our picks is gone' --body-file "$RUNNER_TEMP/gone.txt"

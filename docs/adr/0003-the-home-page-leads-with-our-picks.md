@@ -1,6 +1,6 @@
 # 0003. The home page and search lead with our picks
 
-- Status: proposed
+- Status: proposed; the two live rows and the live search results were taken out by [ADR 0006](0006-only-good-videos-get-in-and-stay-in.md)
 - Date: 2026-12-25
 
 ## Context

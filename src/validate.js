@@ -31,6 +31,8 @@ const VIMEO_ID = /^[1-9]\d{5,11}$/;
 const YOUTUBE_ID = /^[\w-]{11}$/;
 
 export const SOURCES = ['peertube', 'archive', 'vimeo', 'youtube'];
+// What a search can be narrowed or widened to: one source, or 'open', everything of ours plus the live sources.
+export const SEARCH_FILTERS = [...SOURCES, 'open'];
 const ID_PATTERNS = { peertube: PEERTUBE_ID, archive: ARCHIVE_ID, vimeo: VIMEO_ID, youtube: YOUTUBE_ID };
 export const validId = (src, id) => typeof id === 'string' && Object.hasOwn(ID_PATTERNS, src) && ID_PATTERNS[src].test(id);
 
