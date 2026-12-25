@@ -1,6 +1,6 @@
 // The catalogue that grows by itself: the collector (scripts/collect.js) and the pages that show what it found.
 import { describe, expect, test } from 'bun:test';
-import { collect, collectDue, dueGroups, EVERY, isoSeconds, LIMITS, summary } from '../scripts/collect.js';
+import { collect, collectDue, dueGroups, EVERY, isoSeconds, LIMITS, peertubePicture, summary } from '../scripts/collect.js';
 import { handle } from '../src/index.js';
 import { parseLatestPath } from '../src/paths.js';
 import { FEEDS, GROUPS } from '../src/feeds.js';
@@ -27,7 +27,10 @@ function world({ pt = [], yt = [], edit = {}, down = () => false } = {}) {
     const newest = (list) => [...list].sort((a, b) => b - a);
     if (u.host === PT.host) {
       const one = /\/videos\/(.+)$/.exec(u.pathname);
-      if (one && !u.pathname.includes('video-channels')) return new Response('{}', { status: w.pt.some((n) => uuid(n) === one[1]) ? 200 : 404 });
+      if (one && !u.pathname.includes('video-channels')) {
+        const n = w.pt.find((x) => uuid(x) === one[1]);
+        return Response.json({ previewPath: `/p/${n}.jpg`, ...w.edit[n] }, { status: n == null ? 404 : 200 });
+      }
       const start = +u.searchParams.get('start');
       return Response.json({ total: w.pt.length, data: (u.searchParams.get('sort') === '-views' ? newest(w.pt).reverse() : newest(w.pt)).slice(start, start + +u.searchParams.get('count')).map((n) => ({ uuid: uuid(n), name: `Film ${n}`, duration: 900, publishedAt: day(n), isLocal: true, nsfw: false, previewPath: `/p/${n}.jpg`, channel: { displayName: 'Films' }, ...w.edit[n] })) });
     }
@@ -98,6 +101,24 @@ describe('the collector', () => {
     expect(titles(await run(w, {})).sort()).toEqual(['Doc 107', 'Doc 108', 'Film 5']);
   });
 
+  test('the picture of a PeerTube video: from the list of newer servers, or the path of older ones', () => {
+    const of = (...sizes) => ({ previewPath: null, thumbnailPath: null, thumbnails: sizes.map(([width, height]) => ({ width, height, fileUrl: `https://media.example.org/${width}x${height}.png` })) });
+    const picture = (x) => peertubePicture('tube.example.org', x);
+    expect(picture(of([1400, 1400], [1920, 1080], [280, 157], [850, 480]))).toBe('https://media.example.org/850x480.png');
+    expect(picture(of([280, 157], [560, 315], [1400, 1400]))).toBe('https://media.example.org/560x315.png'); // all wide ones are small
+    expect(picture(of([1400, 1400]))).toBe('https://media.example.org/1400x1400.png');
+    expect(picture({ previewPath: '/p/1.jpg', thumbnails: [] })).toBe('https://tube.example.org/p/1.jpg');
+    expect(picture({ thumbnails: [{ width: 850, height: 480, fileUrl: 'http://media.example.org/a.png' }, null], thumbnailPath: '/t/1.jpg' })).toBe('https://tube.example.org/t/1.jpg');
+    for (const none of [null, {}, of(), { thumbnails: 'x' }]) expect(picture(none)).toBe('');
+  });
+  test('a video that came in without a picture gets one when it is checked', async () => {
+    const w = world({ pt: [1, 2], edit: { 1: { previewPath: null } } });
+    const first = await run(w);
+    const pictures = (r) => Object.fromEntries(r.catalogue.videos.map((v) => [v.title, v.thumbnail]));
+    expect(pictures(first)).toEqual({ 'Film 1': '', 'Film 2': 'https://tube.example.org/p/2.jpg' });
+    w.edit = { 1: { previewPath: null, thumbnails: [{ width: 850, height: 480, fileUrl: 'https://media.example.org/1.png' }] }, 2: { previewPath: '/other.jpg' } };
+    expect(pictures(await run(w, first, { now: NOW + HOUR }))).toEqual({ 'Film 1': 'https://media.example.org/1.png', 'Film 2': 'https://tube.example.org/p/2.jpg' });
+  });
   test('a video that is gone leaves after two checks, not after one or when its server is down', async () => {
     const w = world({ pt: range(0, 5), yt: range(100, 105) });
     let r = await run(w, {});
