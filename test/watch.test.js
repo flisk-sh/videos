@@ -112,7 +112,7 @@ describe('/watch for a PeerTube video', () => {
   test('the player is one sandboxed, lazy, no-referrer iframe on the embed URL', async () => {
     const h = await (await run(path)).text();
     expect(h.match(/<iframe/g)).toHaveLength(1);
-    expect(h).toContain(`<iframe src="https://video.igem.org/videos/embed/${UUID}"`);
+    expect(h).toContain(`<iframe src="https://video.igem.org/videos/embed/${UUID}?p2p=0"`);
     expect(h).toContain('sandbox="allow-scripts allow-same-origin allow-popups allow-presentation"');
     expect(h).toContain('referrerpolicy="no-referrer"');
     expect(h).toContain('allow="fullscreen"');
@@ -143,7 +143,7 @@ describe('/watch for a PeerTube video', () => {
   test('the short id works too', async () => {
     const r = await run(`/watch/peertube/a-script-alert-1-script-video/video.igem.org/${SHORT}`);
     expect(r.status).toBe(200);
-    expect(await r.text()).toContain(`/videos/embed/${SHORT}`);
+    expect(await r.text()).toContain(`/videos/embed/${SHORT}?p2p=0"`);
   });
   test('404 from the host is a 404 page with no player; other failures keep the player and say details are missing', async () => {
     for (const status of [404, 403, 401, 410]) {
@@ -234,7 +234,7 @@ describe('the CSP is per response', () => {
     expect(directive(p, 'script-src')).toBe('script-src https://flisk.si https://flisk.sh');
   });
   test('embedUrl and embedOrigin are built from validated parts', () => {
-    expect(embedUrl({ src: 'peertube', host: 'video.igem.org', id: UUID })).toBe(`https://video.igem.org/videos/embed/${UUID}`);
+    expect(embedUrl({ src: 'peertube', host: 'video.igem.org', id: UUID })).toBe(`https://video.igem.org/videos/embed/${UUID}?p2p=0`);
     expect(embedUrl({ src: 'archive', host: 'archive.org', id: 'abc' })).toBe('https://archive.org/embed/abc');
     expect(embedOrigin({ src: 'archive' })).toBe('https://archive.org');
     expect(embedOrigin({ src: 'peertube', host: 'video.igem.org' })).toBe('https://video.igem.org');

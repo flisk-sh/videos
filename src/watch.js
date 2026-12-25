@@ -11,8 +11,10 @@ import { validId } from './validate.js';
 import { findPick } from './picks.js';
 
 // dnt=1 asks Vimeo's player not to track the viewer.
+// p2p=0 plays a PeerTube video from its server only. Otherwise viewers may send it to each other, see each other's IP address,
+// and the player opens with a warning about that (docs/adr/0011).
 const PLACES = {
-  peertube: { embed: ({ host, id }) => `https://${host}/videos/embed/${id}`, page: ({ host, id }) => `https://${host}/videos/watch/${id}`, origin: ({ host }) => `https://${host}` },
+  peertube: { embed: ({ host, id }) => `https://${host}/videos/embed/${id}?p2p=0`, page: ({ host, id }) => `https://${host}/videos/watch/${id}`, origin: ({ host }) => `https://${host}` },
   archive: { embed: ({ id }) => `https://archive.org/embed/${id}`, page: ({ id }) => `https://archive.org/details/${id}`, origin: () => 'https://archive.org' },
   vimeo: { embed: ({ id }) => `https://player.vimeo.com/video/${id}?dnt=1`, page: ({ id }) => `https://vimeo.com/${id}`, origin: () => 'https://player.vimeo.com' },
   // youtube-nocookie.com is YouTube's own address for a player that sets no cookies before somebody presses play.
