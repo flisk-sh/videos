@@ -61,7 +61,9 @@ describe('OpenSearch descriptor', () => {
   test('the template is a real search: filling it in reaches the result page for that query', async () => {
     const xml = await (await get('/opensearch.xml')).text();
     const template = xml.match(/template="([^"]+)"/)[1];
-    const r = await handle(new Request(template.replace('{searchTerms}', encodeURIComponent('ljubljana film'))), {}, deps());
+    const to = await handle(new Request(template.replace('{searchTerms}', encodeURIComponent('ljubljana film'))), {}, deps());
+    expect([to.status, to.headers.get('location')]).toEqual([302, '/search/ljubljana+film']);
+    const r = await get(to.headers.get('location'));
     expect(r.status).toBe(200);
     const h = await r.text();
     expect(h).toContain('value="ljubljana film"');
@@ -73,12 +75,12 @@ describe('pages advertise the descriptor', () => {
   test('home and result pages carry the relative <link rel="search"> tag', async () => {
     expect(SEARCH_LINK).toBe(`<link rel="search" type="${OPENSEARCH_TYPE}" title="flisk videos" href="/opensearch.xml">`);
     expect(await (await get('/')).text()).toContain(SEARCH_LINK);
-    expect(await (await get('/?q=ljubljana')).text()).toContain(SEARCH_LINK);
+    expect(await (await get('/search/ljubljana')).text()).toContain(SEARCH_LINK);
   });
 });
 
 describe('robots.txt', () => {
   test('allows the home page only', async () => {
-    expect(await (await get('/robots.txt')).text()).toBe('User-agent: *\nAllow: /$\nDisallow: /?\nDisallow: /watch\nDisallow: /api/\n');
+    expect(await (await get('/robots.txt')).text()).toBe('User-agent: *\nAllow: /$\nDisallow: /?\nDisallow: /search\nDisallow: /watch\nDisallow: /api/\n');
   });
 });

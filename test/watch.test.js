@@ -43,7 +43,7 @@ describe('id validation', () => {
   });
 });
 
-describe('/watch rejects anything unvalidated with 400, before any request is made', () => {
+describe('/watch (old and new addresses) rejects anything unvalidated with 400, before any request is made', () => {
   const cases = [
     '/watch',
     '/watch?src=youtube&id=dQw4w9WgXcQ',
@@ -62,6 +62,17 @@ describe('/watch rejects anything unvalidated with 400, before any request is ma
     '/watch?src=archive&id=..',
     `/watch?src=archive&id=${'x'.repeat(101)}`,
     '/watch?src=archive&id=%0Ax',
+    '/watch/',
+    '/watch/archive',
+    '/watch/archive/a/b/c',
+    '/watch/archive/title/%E0%A4%A',
+    '/watch/archive/title/a%2Fb',
+    '/watch/youtube/title/dQw4w9WgXcQ',
+    `/watch/peertube/title/${UUID}`,
+    `/watch/peertube/title/127.0.0.1/${UUID}`,
+    `/watch/peertube/title/evil.com%2Fx/${UUID}`,
+    `/watch/peertube/title/a%40b.com/${UUID}`,
+    '/watch/peertube/title/video.igem.org/short',
   ];
   for (const path of cases) {
     test(path.slice(0, 80), async () => {
@@ -76,7 +87,7 @@ describe('/watch rejects anything unvalidated with 400, before any request is ma
 });
 
 describe('/watch for a PeerTube video', () => {
-  const path = `/watch?src=peertube&host=video.igem.org&id=${UUID}`;
+  const path = `/watch/peertube/a-script-alert-1-script-video/video.igem.org/${UUID}`; // the title of PEERTUBE_VIDEO
   test('fetches only the fixed details URL of that host, without following redirects', async () => {
     const f = fakeFetch({ peertube });
     await run(path, f);
@@ -120,8 +131,8 @@ describe('/watch for a PeerTube video', () => {
     expect(h).toContain('Open on video.igem.org');
     expect(h).toContain('More like this');
     // a form button: a link here sent crawlers from every video to a search and on to twenty more videos, without end
-    expect(h).toContain('<input type="hidden" name="q" value="A &lt;script&gt;alert(1)&lt;/script&gt; video"><button class="btn" type="submit">');
-    expect(h).not.toMatch(/href="\/\?/);
+    expect(h).toContain('<form class="go" action="/search/a+%3Cscript%3Ealert(1)%3C%2Fscript%3E+video" method="get"><button class="btn" type="submit" data-flisk-event="more_like_this">');
+    expect(h).not.toMatch(/href="\/(\?|search)/);
     expect(h).toContain('<meta name="robots" content="noindex">');
   });
   test('a long description is capped', async () => {
@@ -130,7 +141,7 @@ describe('/watch for a PeerTube video', () => {
     expect(h.match(/x{10,}/)[0].length).toBe(1500);
   });
   test('the short id works too', async () => {
-    const r = await run(`/watch?src=peertube&host=video.igem.org&id=${SHORT}`);
+    const r = await run(`/watch/peertube/a-script-alert-1-script-video/video.igem.org/${SHORT}`);
     expect(r.status).toBe(200);
     expect(await r.text()).toContain(`/videos/embed/${SHORT}`);
   });
@@ -163,7 +174,7 @@ describe('/watch for a PeerTube video', () => {
 });
 
 describe('/watch for an Internet Archive video', () => {
-  const path = '/watch?src=archive&id=N1SLV_20250929_040000';
+  const path = '/watch/archive/n1slv-september-29-2025/N1SLV_20250929_040000';
   test('embeds archive.org/embed, with the CSP framing exactly https://archive.org', async () => {
     const r = await run(path);
     expect(r.status).toBe(200);
@@ -196,7 +207,7 @@ describe('/watch for an Internet Archive video', () => {
     expect(await down.text()).toContain('<iframe src="https://archive.org/embed/N1SLV_20250929_040000"');
   });
   test('a host parameter is ignored for the Archive: the embed origin is always archive.org', async () => {
-    const r = await run(`${path}&host=evil.example.org`);
+    const r = await run(`${path}?host=evil.example.org`);
     expect(directive(r.headers.get('content-security-policy'), 'frame-src')).toBe('frame-src https://archive.org');
     expect(await r.text()).not.toContain('evil.example.org');
   });
@@ -204,12 +215,12 @@ describe('/watch for an Internet Archive video', () => {
 
 describe('the CSP is per response', () => {
   test('only /watch frames anything; every other page and route says frame-src none', async () => {
-    for (const path of ['/', '/?q=ljubljana', '/watch?src=bad', '/watch?src=archive&id=missing-video']) {
+    for (const path of ['/', '/search/ljubljana', '/watch?src=bad', '/watch?src=archive&id=missing-video']) {
       const f = path.includes('missing') ? fakeFetch({ archive: () => Response.json({ response: { docs: [] } }) }) : undefined;
       expect(directive((await run(path, f)).headers.get('content-security-policy'), 'frame-src')).toBe("frame-src 'none'");
     }
-    const a = await run(`/watch?src=peertube&host=video.igem.org&id=${UUID}`);
-    const b = await run(`/watch?src=peertube&host=tube.example.org&id=${UUID}`);
+    const a = await run(`/watch/peertube/a-script-alert-1-script-video/video.igem.org/${UUID}`);
+    const b = await run(`/watch/peertube/a-script-alert-1-script-video/tube.example.org/${UUID}`);
     expect(directive(a.headers.get('content-security-policy'), 'frame-src')).toBe('frame-src https://video.igem.org');
     expect(directive(b.headers.get('content-security-policy'), 'frame-src')).toBe('frame-src https://tube.example.org');
   });
@@ -239,7 +250,7 @@ describe('a result from a hostile source cannot reach the page as markup or wide
       { uuid: '55555555-2222-4333-8444-555555555555', name: 'bad thumb', thumbnailUrl: 'https://*.evil.com; script-src *', channel: { host: 'good2.example.org' } },
       { uuid: '66666666-2222-4333-8444-555555555555', name: 'bad thumb 2', thumbnailUrl: 'https://127.0.0.1/a.jpg', channel: { host: 'good3.example.org' } },
     ] };
-    const r = await run('/?q=x&src=peertube', fakeFetch({ sepia: () => Response.json(evil) }));
+    const r = await run('/search/x/peertube', fakeFetch({ sepia: () => Response.json(evil) }));
     const h = await r.text();
     const policy = r.headers.get('content-security-policy');
     expect(directive(policy, 'img-src')).toBe("img-src 'self' data: https://flisk.si https://img.example.org");
