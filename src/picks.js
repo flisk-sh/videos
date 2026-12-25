@@ -98,15 +98,20 @@ export const pickOfTheDay = (now) => {
 
 const fold = (s) => String(s).normalize('NFD').replace(/\p{M}+/gu, '').toLowerCase();
 const words = (s) => fold(s).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
-// Every word of the search must start a word of the film's title, channel, topics or description. "documentary" and
+// matcher(q)(text): every word of the search must start a word of the text. For a pick the text is its title, channel, topics
+// and description. "documentary" and
 // "film" say nothing here (they all are), so they are ignored next to other words, and alone they match everything.
 const GENERIC = new Set(['documentary', 'documentaries', 'film', 'films']);
-export function searchPicks(q) {
+export function matcher(q) {
   const all = words(q);
-  if (!all.length) return [];
   const wanted = all.filter((w) => !GENERIC.has(w));
-  return PICKS.filter((p) => {
-    const have = words(`${p.title} ${p.channel} ${p.topics} ${p.snippet}`);
+  return (text) => {
+    if (!all.length) return false;
+    const have = words(text);
     return wanted.every((w) => have.some((h) => (w.length < 3 ? h === w : h.startsWith(w))));
-  });
+  };
+}
+export function searchPicks(q) {
+  const matches = matcher(q);
+  return PICKS.filter((p) => matches(`${p.title} ${p.channel} ${p.topics} ${p.snippet}`));
 }

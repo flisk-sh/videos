@@ -27,9 +27,11 @@ const ARCHIVE_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/;
 
 // Vimeo: the number in the address. Being valid is not enough to be played: /watch also wants it in src/picks.js.
 const VIMEO_ID = /^[1-9]\d{5,11}$/;
+// YouTube: 11 characters. /watch also wants the video in the catalogue.
+const YOUTUBE_ID = /^[\w-]{11}$/;
 
-export const SOURCES = ['peertube', 'archive', 'vimeo'];
-const ID_PATTERNS = { peertube: PEERTUBE_ID, archive: ARCHIVE_ID, vimeo: VIMEO_ID };
+export const SOURCES = ['peertube', 'archive', 'vimeo', 'youtube'];
+const ID_PATTERNS = { peertube: PEERTUBE_ID, archive: ARCHIVE_ID, vimeo: VIMEO_ID, youtube: YOUTUBE_ID };
 export const validId = (src, id) => typeof id === 'string' && Object.hasOwn(ID_PATTERNS, src) && ID_PATTERNS[src].test(id);
 
 // "short" under 4 minutes, "medium" 4 to 20 minutes, "long" over 20 minutes (seconds, inclusive bounds).

@@ -1,18 +1,21 @@
 // videos.flisk.si: search open video sources and watch the result.
 //   GET /                 home (topic chips, two rows, how it works)
-//   GET /search/...       results: /search/<words>[/peertube|archive|vimeo][/short|medium|long][/page-N]
-//   GET /watch/...        our own watch page: /watch/archive/<title>/<identifier>, /watch/vimeo/<title>/<number> (only films in src/picks.js) or /watch/peertube/<title>/<host>/<uuid|shortid>
+//   GET /search/...       results: /search/<words>[/peertube|archive|vimeo|youtube][/short|medium|long][/page-N]
+//   GET /watch/...        our own watch page: /watch/archive/<title>/<identifier>, /watch/vimeo/<title>/<number> (only films in src/picks.js), /watch/youtube/<title>/<id> (only videos in the catalogue) or /watch/peertube/<title>/<host>/<uuid|shortid>
 //   Old and typed addresses (/?q=, /search?q=, /watch?src=&host=&id=) redirect to these. Why: docs/adr/0004
+//   GET /latest[/page-N]  the newest videos of the channels we follow (src/feeds.js)
 //   GET /api/search       { q, results: [...] } for ?q= (&src= &dur= &page=)
 //   GET /icon-512.png     the product icon (also /icon.svg and /favicon.ico); /icon-16.png is the search engine icon
 //   GET /opensearch.xml   the OpenSearch descriptor: a browser can add the site as a search engine
-// Sources: SepiaSearch (the PeerTube network), the Internet Archive, and the documentaries in src/picks.js. No YouTube. No database, no keys: free public
+// Sources: SepiaSearch (the PeerTube network), the Internet Archive, and the documentaries in src/picks.js and the
+// catalogue that a scheduled job fills (scripts/collect.js). No database, no keys: free public
 // sources, answers kept 10 minutes in the Cache API.
-import { searchVideos, homeFeeds } from './sources.js';
+import { searchVideos, homeFeeds, spread } from './sources.js';
+import { latestPage, loadCatalogue, searchCatalogue } from './catalogue.js';
 import { videoDetails, embedOrigin } from './watch.js';
 import { pickRows, pickOfTheDay } from './picks.js';
-import { homePage, resultsPage, watchPage, messagePage } from './page.js';
-import { searchPath, watchPath, parseSearchPath, parseWatchPath } from './paths.js';
+import { homePage, latestVideosPage, resultsPage, watchPage, messagePage } from './page.js';
+import { parseLatestPath, searchPath, watchPath, parseSearchPath, parseWatchPath } from './paths.js';
 import { cleanQuery, validHost, validId, pageNumber, DURATIONS, SOURCES } from './validate.js';
 import { ICON_SVG, FAVICON_ICO_BASE64 } from './icon.js';
 import { ICON_512_PNG_BASE64 } from './icon-512.js';
@@ -67,7 +70,12 @@ const thumbHosts = (results) => results.map((r) => { try { return new URL(r.thum
 const apiResult = (r, self) => ({ id: r.id, src: r.src, host: r.host, title: r.title, channel: r.channel || null, thumbnail: r.thumbnail, duration: r.duration, views: r.views, published: r.published, url: r.url, watch: `${self}${watchPath(r)}` });
 
 const SRC_VALUES = ['all', ...SOURCES];
-const HOSTS = { archive: 'archive.org', vimeo: 'vimeo.com' };
+// The API leaves YouTube out: what its API told us may be shown on our pages, not handed on to others as data.
+const API_SRC = SRC_VALUES.filter((s) => s !== 'youtube');
+const HOSTS = { archive: 'archive.org', vimeo: 'vimeo.com', youtube: 'www.youtube.com' };
+
+// Finds videos in the catalogue of the channels we follow.
+const followedBy = (deps) => async (q) => searchCatalogue(q, await loadCatalogue(deps));
 
 async function search(url, self, deps) {
   const q = cleanQuery(url.searchParams.get('q'));
@@ -75,13 +83,14 @@ async function search(url, self, deps) {
   const src = url.searchParams.get('src') ?? 'all';
   const dur = url.searchParams.get('dur') || null;
   const page = pageNumber(url.searchParams.get('page'));
-  if (!SRC_VALUES.includes(src)) return json({ error: 'src must be all, peertube, archive or vimeo' }, 400);
+  if (!API_SRC.includes(src)) return json({ error: 'src must be all, peertube, archive or vimeo' }, 400);
   if (dur && !DURATIONS[dur]) return json({ error: 'dur must be short, medium or long' }, 400);
   if (page == null) return json({ error: 'page must be a number from 1 to 50' }, 400);
-  const r = await searchVideos({ q, src, dur, page }, deps);
-  const asked = Object.values(r.sources).filter((s) => s !== 'skipped');
+  const r = await searchVideos({ q, src, dur, page }, { ...deps, followed: async (words) => (await followedBy(deps)(words)).filter((v) => v.src !== 'youtube') });
+  const { youtube: _, ...sources } = r.sources;
+  const asked = Object.values(sources).filter((s) => s !== 'skipped');
   const failed = asked.filter((s) => s === 'failed').length;
-  const body = { q, page, results: r.results.map((x) => apiResult(x, self)), hasMore: r.hasMore, sources: r.sources };
+  const body = { q, page, results: r.results.map((x) => apiResult(x, self)), hasMore: r.hasMore, sources };
   if (failed && failed === asked.length) return json({ ...body, error: 'the video sources did not answer, try again in a minute' }, 502);
   return json(body, 200, !failed); // a partial answer is not worth keeping in other caches
 }
@@ -102,11 +111,11 @@ async function watch(url, deps) {
   const bad = (text) => html(messagePage('Cannot open this video.', text), { status: 400 });
   if (!asked) return bad('That address is not complete.');
   const { src, host, id } = asked;
-  if (!SOURCES.includes(src)) return bad('The source must be peertube, archive or vimeo.');
+  if (!SOURCES.includes(src)) return bad('The source must be peertube, archive, vimeo or youtube.');
   if (!validId(src, id)) return bad('That video id is not valid.');
   if (src === 'peertube' && !validHost(host)) return bad('That PeerTube host is not valid.');
   const target = src === 'peertube' ? { src, host, id } : { src, host: HOSTS[src], id };
-  const d = await videoDetails(target, deps);
+  const d = await videoDetails(target, { ...deps, catalogue: () => loadCatalogue(deps) });
   if (d.status === 'notfound') return html(messagePage('Video not found.', 'The source does not know it, or it is private or gone.'), { status: 404 });
   const video = d.status === 'ok' ? d.video : null;
   // One address per video, or its views would be spread over several. With no title known, the address stays as it is.
@@ -125,8 +134,15 @@ const searchInQuery = (p) => {
 };
 
 async function results(asked, deps) {
-  const r = await searchVideos(asked, deps);
+  const r = await searchVideos(asked, { ...deps, followed: followedBy(deps) });
   return html(resultsPage({ ...asked, ...r }), { imgHosts: thumbHosts(r.results) });
+}
+
+async function latest(url, deps) {
+  const page = parseLatestPath(url.pathname);
+  if (!page) return html(messagePage('Page not found.', 'There is no such page of new videos.'), { status: 404 });
+  const r = latestPage(await loadCatalogue(deps), page);
+  return html(latestVideosPage(r), { imgHosts: thumbHosts(r.results), cacheSeconds: r.results.length ? 300 : 0 });
 }
 
 async function route(request, env, deps) {
@@ -139,6 +155,7 @@ async function route(request, env, deps) {
     const path = searchPath(asked ?? {});
     return path === url.pathname ? results(asked, deps) : redirect(path, url);
   }
+  if (url.pathname === '/latest' || url.pathname.startsWith('/latest/')) return latest(url, deps);
   switch (url.pathname) {
     case '/':
     case '/search': {
@@ -148,11 +165,12 @@ async function route(request, env, deps) {
         return path.startsWith('/search/') ? redirect(path, url, SEARCH_PARAMS) : results(asked, deps);
       }
       if (url.pathname === '/search') return redirect('/', url, SEARCH_PARAMS);
-      // At most two source requests, answers kept 15 minutes. A row that did not load is left out; the page still renders.
-      const feeds = await homeFeeds(deps);
+      // At most two source requests and our own catalogue, answers kept 15 and 10 minutes. A row that did not load is left out; the page still renders.
+      const [feeds, catalogue] = await Promise.all([homeFeeds(deps), loadCatalogue(deps)]);
+      const fresh = spread(catalogue);
       const complete = Array.isArray(feeds.popular) && Array.isArray(feeds.classics);
       const featured = pickOfTheDay((deps.now ?? Date.now)());
-      return html(homePage({ ...feeds, picks: pickRows, featured }), { imgHosts: thumbHosts([...pickRows.flatMap((r) => r.results), ...(feeds.popular ?? []), ...(feeds.classics ?? [])]), cacheSeconds: complete ? 300 : 0 });
+      return html(homePage({ ...feeds, picks: pickRows, fresh, featured }), { imgHosts: thumbHosts([...pickRows.flatMap((r) => r.results), ...fresh, ...(feeds.popular ?? []), ...(feeds.classics ?? [])]), cacheSeconds: complete ? 300 : 0 });
     }
     case '/watch':
       return watch(url, deps);
@@ -175,7 +193,7 @@ async function route(request, env, deps) {
 }
 
 export async function handle(request, env = {}, deps = {}) {
-  const res = await route(request, env, deps);
+  const res = await route(request, env, { catalogueUrl: env.CATALOGUE_URL, ...deps });
   // HEAD gets exactly the headers GET would, and no body.
   return request.method === 'HEAD' ? new Response(null, { status: res.status, headers: res.headers }) : res;
 }

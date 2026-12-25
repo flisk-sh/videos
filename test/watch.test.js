@@ -36,7 +36,7 @@ describe('id validation', () => {
     for (const id of ['N1SLV_20250929_040000', 'ljubljana-film', 'a', 'A.b_c-1', '0abc', 'x'.repeat(100)]) expect(validId('archive', id)).toBe(true);
     for (const id of ['', '_a', '-a', '.a', '..', 'a/b', 'a b', 'a?b', 'a#b', 'a%2Fb', 'a\\b', 'a:b', '"x', 'x'.repeat(101), 'é', 'a\n', null]) expect([id, validId('archive', id)]).toEqual([id, false]);
   });
-  test('an unknown source has no valid ids', () => expect(validId('youtube', 'dQw4w9WgXcQ')).toBe(false));
+  test('an unknown source has no valid ids', () => expect(validId('tiktok', 'dQw4w9WgXcQ')).toBe(false));
   test('page numbers', () => {
     expect([pageNumber(null), pageNumber(''), pageNumber('1'), pageNumber('50')]).toEqual([1, 1, 1, 50]);
     for (const p of ['0', '51', '-1', '1.5', 'x', '1e2', '1000']) expect(pageNumber(p)).toBeNull();
@@ -46,7 +46,7 @@ describe('id validation', () => {
 describe('/watch (old and new addresses) rejects anything unvalidated with 400, before any request is made', () => {
   const cases = [
     '/watch',
-    '/watch?src=youtube&id=dQw4w9WgXcQ',
+    '/watch?src=tiktok&id=dQw4w9WgXcQ',
     `/watch?src=peertube&id=${UUID}`,
     `/watch?src=peertube&host=evil.com/x&id=${UUID}`,
     `/watch?src=peertube&host=127.0.0.1&id=${UUID}`,
@@ -67,7 +67,7 @@ describe('/watch (old and new addresses) rejects anything unvalidated with 400, 
     '/watch/archive/a/b/c',
     '/watch/archive/title/%E0%A4%A',
     '/watch/archive/title/a%2Fb',
-    '/watch/youtube/title/dQw4w9WgXcQ',
+    '/watch/tiktok/title/dQw4w9WgXcQ',
     `/watch/peertube/title/${UUID}`,
     `/watch/peertube/title/127.0.0.1/${UUID}`,
     `/watch/peertube/title/evil.com%2Fx/${UUID}`,

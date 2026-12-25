@@ -2,7 +2,8 @@
 //   peertube: SepiaSearch (sepiasearch.org), the search engine of the PeerTube network
 //   archive:  the Internet Archive's advanced search, restricted to mediatype:movies
 //   vimeo:    the documentaries we picked by hand (src/picks.js), searched in memory, no request
-// Not YouTube, and nothing from YouTube's private APIs. Each source gets at most one request per page view, its answer
+//   youtube:  videos of the channels we follow (src/feeds.js), searched in our own catalogue; YouTube is not asked anything here
+// Each source gets at most one request per page view, its answer
 // is kept 10 minutes in the Cache API, and a source that fails never fails the page: the other one is shown.
 import { cleanQuery, validHost, validId, httpsImage, inBucket, DURATIONS, MAX_PAGE } from './validate.js';
 import { searchPicks } from './picks.js';
@@ -11,7 +12,7 @@ export const UA = 'flisk-videos/1.0 (https://videos.flisk.si)';
 export const PAGE_SIZE = 20;
 export const CACHE_SECONDS = 600;
 const TIMEOUT_MS = 5000;
-export const SOURCE_NAMES = { peertube: 'PeerTube', archive: 'Internet Archive', vimeo: 'Vimeo' };
+export const SOURCE_NAMES = { peertube: 'PeerTube', archive: 'Internet Archive', vimeo: 'Vimeo', youtube: 'YouTube' };
 
 // ---- text and number cleaning (everything remote is plain text from here on, escaped again when it is printed) ----
 const entities = { '&amp;': '&', '&lt;': '<', '&gt;': '>', '&quot;': '"', '&#39;': "'", '&#x27;': "'", '&nbsp;': ' ' };
@@ -109,9 +110,9 @@ export function parseArchive(j) {
 
 // ---- requests ----
 // { status, data }: status 0 when the request failed or timed out, data null when the body was not JSON.
-export async function getJson(fetch, url, { redirect = 'follow' } = {}) {
+export async function getJson(fetch, url, { redirect = 'follow', headers = {} } = {}) {
   try {
-    const r = await fetch(url, { headers: { 'user-agent': UA, accept: 'application/json' }, signal: AbortSignal.timeout(TIMEOUT_MS), redirect });
+    const r = await fetch(url, { headers: { 'user-agent': UA, accept: 'application/json', ...headers }, signal: AbortSignal.timeout(TIMEOUT_MS), redirect });
     if (!r.ok) return { status: r.status, data: null };
     return { status: r.status, data: await r.json().catch(() => null) };
   } catch {
@@ -191,26 +192,38 @@ export function interleave(lists, limit = Infinity) {
 
 // Our picks lead the first page of a search over everything, at most this many, so the live results stay in sight.
 export const PICKS_FIRST = 8;
+// After them, videos from the channels we follow (src/feeds.js), found in the catalogue.
+export const FOLLOWED_FIRST = 6;
 
-// { results, sources: { peertube, archive, vimeo } each 'ok' | 'failed' | 'skipped', hasMore, page }
-// vimeo is 'skipped' when no pick matches, so "every source failed" keeps its meaning.
-export async function searchVideos({ q, src = 'all', page = 1, dur = null }, { fetch = globalThis.fetch, cache = globalThis.caches?.default } = {}) {
+// { results, sources: { peertube, archive, vimeo, youtube } each 'ok' | 'failed' | 'skipped', hasMore, page }
+// `followed(q)` finds videos in the catalogue (PeerTube and YouTube).
+// vimeo is 'skipped' when no pick matches, and youtube when nothing in the catalogue does, so "every source failed" keeps its meaning.
+export async function searchVideos({ q, src = 'all', page = 1, dur = null }, { fetch = globalThis.fetch, cache = globalThis.caches?.default, followed = async () => [] } = {}) {
   q = cleanQuery(q);
   const matches = src === 'all' || src === 'vimeo' ? searchPicks(q).filter((r) => inBucket(r.duration, dur)) : [];
   if (src === 'vimeo') {
     const from = (page - 1) * PAGE_SIZE;
-    return { results: matches.slice(from, from + PAGE_SIZE), sources: { peertube: 'skipped', archive: 'skipped', vimeo: 'ok' }, hasMore: matches.length > from + PAGE_SIZE, page };
+    return { results: matches.slice(from, from + PAGE_SIZE), sources: { peertube: 'skipped', archive: 'skipped', vimeo: 'ok', youtube: 'skipped' }, hasMore: matches.length > from + PAGE_SIZE, page };
+  }
+  const ours = async () => (await followed(q)).filter((r) => (src === 'all' || r.src === src) && inBucket(r.duration, dur));
+  if (src === 'youtube') {
+    const found = await ours();
+    const from = (page - 1) * PAGE_SIZE;
+    return { results: found.slice(from, from + PAGE_SIZE), sources: { peertube: 'skipped', archive: 'skipped', vimeo: 'skipped', youtube: 'ok' }, hasMore: found.length > from + PAGE_SIZE, page };
   }
   const picks = page === 1 ? matches.slice(0, PICKS_FIRST) : [];
   const wanted = src === 'all' ? Object.keys(FETCHERS) : [src].filter((s) => FETCHERS[s]);
   const per = wanted.length > 1 ? PAGE_SIZE / 2 : PAGE_SIZE;
+  const first = page === 1 && src !== 'archive' ? ours() : [];
   const answers = await Promise.all(wanted.map((s) => FETCHERS[s]({ q, page, dur, per }, { fetch, cache }).catch(() => null)));
-  const sources = { peertube: 'skipped', archive: 'skipped', vimeo: picks.length ? 'ok' : 'skipped' };
+  const sources = { peertube: 'skipped', archive: 'skipped', vimeo: picks.length ? 'ok' : 'skipped', youtube: 'skipped' };
   wanted.forEach((s, i) => (sources[s] = answers[i] ? 'ok' : 'failed'));
   const ok = answers.filter(Boolean);
-  const known = new Set(picks.map((r) => `${r.src}:${r.id}`));
+  const lead = [...picks, ...spread(await first, FOLLOWED_FIRST)];
+  if (lead.some((r) => r.src === 'youtube')) sources.youtube = 'ok';
+  const known = new Set(lead.map((r) => `${r.src}:${r.id}`));
   const live = interleave(ok.map((a) => a.items), PAGE_SIZE).filter((r) => !known.has(`${r.src}:${r.id}`));
-  return { results: [...picks, ...live], sources, hasMore: page < MAX_PAGE && ok.some((a) => a.full), page };
+  return { results: [...lead, ...live], sources, hasMore: page < MAX_PAGE && ok.some((a) => a.full), page };
 }
 
 // ---- the home page: two rows, at most two requests per home view, kept 15 minutes as one finished piece of data ----
