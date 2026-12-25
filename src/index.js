@@ -10,10 +10,11 @@
 // Sources: SepiaSearch (the PeerTube network), the Internet Archive, and the documentaries in src/picks.js and the
 // catalogue that a scheduled job fills (scripts/collect.js). No database, no keys: free public
 // sources, answers kept 10 minutes in the Cache API.
-import { searchVideos, spread } from './sources.js';
+import { searchVideos, spread, HOME_CARDS } from './sources.js';
 import { latestPage, loadCatalogue, searchCatalogue } from './catalogue.js';
 import { videoDetails, embedOrigin } from './watch.js';
 import { pickRows, pickOfTheDay, searchPicks } from './picks.js';
+import { mixOfTheDay, watchNext } from './recommend.js';
 import { isBlocked } from './quality.js';
 import { TOPICS, homePage, latestVideosPage, resultsPage, watchPage, messagePage } from './page.js';
 import { parseLatestPath, searchPath, watchPath, parseSearchPath, parseWatchPath } from './paths.js';
@@ -118,13 +119,15 @@ async function watch(url, deps) {
   if (src === 'peertube' && !validHost(host)) return bad('That PeerTube host is not valid.');
   const target = src === 'peertube' ? { src, host, id } : { src, host: HOSTS[src], id };
   if (isBlocked(target)) return html(messagePage('Video not found.', 'We took it off this site.'), { status: 404 });
-  const d = await videoDetails(target, { ...deps, catalogue: () => loadCatalogue(deps) });
+  const ours = loadCatalogue(deps); // never rejects; loads while the source answers
+  const d = await videoDetails(target, { ...deps, catalogue: () => ours });
   if (d.status === 'notfound') return html(messagePage('Video not found.', 'The source does not know it, or it is private or gone.'), { status: 404 });
   const video = d.status === 'ok' ? d.video : null;
   // One address per video, or its views would be spread over several. With no title known, the address stays as it is.
   const path = watchPath({ ...target, title: video?.title });
   if (old || (video && path !== url.pathname)) return redirect(path, url, old ? ['src', 'host', 'id'] : []);
-  return html(watchPage({ ...target, video }), { frameOrigin: embedOrigin(target) });
+  const next = watchNext(target, await ours, { title: video?.title, now: (deps.now ?? Date.now)() });
+  return html(watchPage({ ...target, video, next }), { imgHosts: thumbHosts(next), frameOrigin: embedOrigin(target) });
 }
 
 const SEARCH_PARAMS = ['q', 'src', 'dur', 'page'];
@@ -172,9 +175,11 @@ async function route(request, env, deps) {
       // new videos is left out. A topic with nothing to show has no chip.
       const catalogue = await loadCatalogue(deps);
       const fresh = spread(catalogue);
-      const featured = pickOfTheDay((deps.now ?? Date.now)());
+      const now = (deps.now ?? Date.now)();
+      const featured = pickOfTheDay(now);
+      const recommended = mixOfTheDay(catalogue.filter((v) => !fresh.includes(v)), now, HOME_CARDS);
       const topics = TOPICS.filter((t) => searchPicks(t).length || searchCatalogue(t, catalogue).length);
-      return html(homePage({ picks: pickRows, fresh, featured, topics }), { imgHosts: thumbHosts([...pickRows.flatMap((r) => r.results), ...fresh]), cacheSeconds: fresh.length ? 300 : 0 });
+      return html(homePage({ picks: pickRows, fresh, recommended, featured, topics }), { imgHosts: thumbHosts([...pickRows.flatMap((r) => r.results), ...fresh, ...recommended]), cacheSeconds: fresh.length ? 300 : 0 });
     }
     case '/watch':
       return watch(url, deps);
