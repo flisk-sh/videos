@@ -23,7 +23,7 @@ How to add one:
 
 1. Open `https://vimeo.com/api/oembed.json?url=https://vimeo.com/<id>&width=640` once, by hand. Take the title, channel, length, upload date and image name from it.
 2. Open the film in an iframe with the attributes that `watchPage` uses, and press play. The oEmbed answer is not enough: "We Were the Scenery" has a perfect one, and its player says "This video has been removed in your country".
-3. Add the entry to its row in `src/picks.js`. The "New documentaries" and "Short films" rows stay newest first. `bun test` checks the shape, the order and that nothing is listed twice.
+3. Add the entry to its row in `src/picks.js`. The "New documentaries" and "Short films" rows stay newest first. `bun test` checks the shape, the order and that nothing is listed twice. Then run `bun scripts/sitemap.js`, so that search engines hear of it ([ADR 0014](0014-who-may-read-a-film-page.md)).
 
 Once a month, play every film on our site, one at a time and by hand, and add what came out since. Move films older than about a year to another row or drop them. When a film stops playing, delete its entry.
 
