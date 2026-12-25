@@ -6,7 +6,9 @@ This page says what this app stores and who it talks to. GEL wrote it from what 
 
 ## What is stored
 
-GEL found no database tables, bindings or browser storage keys in the code it can read (SQL files, `CREATE TABLE` statements, `wrangler` bindings, `localStorage`, `sessionStorage` and IndexedDB calls). This does not mean nothing is stored: what the app keeps is unread.
+GEL found no database tables or bindings in the code it can read (SQL files, `CREATE TABLE` statements, `wrangler` bindings, `localStorage`, `sessionStorage` and IndexedDB calls). This does not mean nothing is stored: what the app keeps is unread.
+
+Your browser keeps one list for this site, under the name `videos:watched` in `localStorage`: the last 50 videos you pressed play on, for 30 days, to suggest others like them on the home page. It stays in your browser and is never sent to us or to Flisk Analytics. "Clear history" on the home page deletes it.
 
 ## Cookies
 

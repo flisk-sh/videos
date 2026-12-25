@@ -21,7 +21,13 @@ We want recommendations to follow what people watch (ADR 0004). The site is stil
    - A video found by searching PeerTube or the Internet Archive has no topics. The words of its title are used instead.
    - When too few are related, a mix of other videos fills the row. It changes daily.
 2. **"Recommended today" on the home page.** Up to twelve videos of the catalogue that are not in the "Latest" row, another mix each day (UTC), the same for everybody. Our picks are not in it, because the home page already shows all of them.
-3. **Clicks are counted** as the events `watch_next` and `recommended`, with the page they were made on.
+3. **Clicks are counted** as the events `watch_next`, `recommended` and `because_you_watched`, with the page they were made on.
+4. **"Because you watched" on the home page**, from the visitor's own history, which stays in their browser:
+   - `public/watched.js` remembers a video when somebody presses in the player. Opening the page is not enough. The player is another site's page, so we see that it got the focus, not that it plays. Somebody who only moves the keyboard focus into it counts too.
+   - It keeps the source, id, title and topics of the last 50 videos in `localStorage`, for 30 days. Nothing in it is ever put in a request.
+   - The server gives everybody the same cards at `/cards`: our picks and the 300 newest videos of the catalogue that are for the home page ([ADR 0006](0006-only-good-videos-get-in-and-stay-in.md), decision 7). The script chooses from those: up to eight videos, close by the same rule as "Watch next", at most two from one channel, none watched already.
+   - The row is about the video watched last. When fewer than four are close to it, the one before it is tried. When none has four, there is no row, and nothing else fills it up. Somebody without history sees no row and their browser does not ask for the cards.
+   - "Clear history" is in the row, and under "How it works" for when there is no row.
 
 "More like this" stays: it lists everything we have on a topic, with a way on to the open sources.
 
@@ -35,19 +41,22 @@ Only our picks and the catalogue are recommended, never a live search result. So
 
 ## Consequences
 
-- No extra request to a video source, no storage, no script and no personal data. A watch page also reads the catalogue file, which is kept for ten minutes.
+- No extra request to a video source, and nothing personal is stored or received by us. A watch page also reads the catalogue file, which is kept for ten minutes.
 - With 2,000 videos in the catalogue, choosing takes about 1.5 ms, measured on a development machine. The free plan gives a request ten milliseconds of processor time.
 - Recommendations are as good as the topics. A channel has one list of topics for all its videos, so a channel about many subjects is described badly.
 - Watch pages now link to each other. That is a closed set (picks and catalogue), not the endless walk of searches that made us use buttons there, and robots.txt closes `/watch`.
-- The thumbnail hosts of the eight cards are in the `img-src` of the watch page.
+- The thumbnail hosts of the eight cards are in the `img-src` of the watch page. The home page allows those of every video that "Because you watched" can show.
+- The Content-Security-Policy allows one script of our own, by its full address, on the home page and the watch pages only.
+- What can still be noticed: a request for `/cards` says that this browser has some history, not what is in it. Opening a video from the row is counted like any other click and page view. The title in the heading is drawn by the style sheet, because Flisk Analytics notes the text that somebody clicks on, and a click in the row that opens nothing is kept from it.
+- Somebody who shares a browser with others shows them the title of the last video. That is why the button to clear it is in the row.
 
 ## Next
 
 - **Rank by what people watch.** Worth it when the usual video has about 100 views a month. It needs an analytics key in the repository secrets, and Flisk Analytics has to give out more than the ten most viewed pages. This repository is public, so view numbers must not be written to the `catalogue` branch. Check YouTube's API policies on derived metrics first.
-- **"Because you watched".** A row on the home page from the visitor's own history, kept only in their browser. It needs our own script, which the Content-Security-Policy does not allow today, and a line in `PRIVACY.md`.
 
 ## Alternatives
 
 - **Rank by views or likes from the sources.** It favours what is already famous, and the numbers of different sources do not compare.
 - **Text embeddings from an AI model.** Better matches for channels about many subjects, but it needs a model, a key and storage for a catalogue of this size that topics already serve.
 - **YouTube's own related videos.** Its API no longer offers them, and they would lead away from the channels we chose.
+- **Ask the server for videos like the ones watched.** Smaller than sending all the cards, but the request would tell us the history.
