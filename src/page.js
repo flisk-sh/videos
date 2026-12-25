@@ -4,6 +4,7 @@ import { ICON_SVG } from './icon.js';
 import { SEARCH_LINK } from './opensearch.js';
 import { SOURCE_NAMES } from './sources.js';
 import { embedUrl, originalUrl } from './watch.js';
+import { searchPath, watchPath } from './paths.js';
 
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 export const countOf = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
@@ -34,22 +35,13 @@ export const fmtDate = (iso) => {
 };
 
 // ---- links ----
-export const watchPath = (r) => `/watch?src=${r.src}${r.src === 'peertube' ? `&host=${encodeURIComponent(r.host)}` : ''}&id=${encodeURIComponent(r.id)}`;
-export const searchPath = ({ q, src, dur, page } = {}) => {
-  const p = [];
-  if (q) p.push(`q=${encodeURIComponent(q)}`);
-  if (src && src !== 'all') p.push(`src=${src}`);
-  if (dur) p.push(`dur=${dur}`);
-  if (page && page > 1) p.push(`page=${page}`);
-  return p.length ? `/?${p.join('&')}` : '/';
-};
+export { watchPath, searchPath };
 
 // A search as a form button, not a link: a crawler follows links, so links from a watch page to a search and from a search to
-// its filters and pages made an endless walk that ran the Worker for each step (flisk-sh/gel ADR 0019, Dec 23). The address
-// a click leads to is the same as searchPath gives.
-const hiddenField = (name, value) => `<input type="hidden" name="${name}" value="${esc(value)}">`;
-export const searchButton = (cls, { q, src, dur, page } = {}, inner) =>
-  `<form class="go" action="/" method="get">${q ? hiddenField('q', q) : ''}${src && src !== 'all' ? hiddenField('src', src) : ''}${dur ? hiddenField('dur', dur) : ''}${page && page > 1 ? hiddenField('page', page) : ''}<button${cls ? ` class="${cls}"` : ''} type="submit">${inner}</button></form>`;
+// its filters and pages made an endless walk that ran the Worker for each step (flisk-sh/gel ADR 0019, Dec 23). The form
+// has no fields: its action is the address itself. `event` names the click in Flisk Analytics.
+export const searchButton = (cls, search, inner, event = '') =>
+  `<form class="go" action="${esc(searchPath(search))}" method="get"><button${cls ? ` class="${cls}"` : ''} type="submit"${event ? ` data-flisk-event="${esc(event)}"` : ''}>${inner}</button></form>`;
 
 // Flisk Sans: one stylesheet from flisk.si, its font files come from raw.githubusercontent.com (allowed in csp()). No font files live in this repo.
 export const FONTS = '<link rel="stylesheet" href="https://flisk.si/assets/fonts/flisk-sans.css?v=1">';
@@ -142,8 +134,9 @@ const shell = (title, body, { bar = true, noindex = false } = {}) => `<!doctype 
 
 const logo = (size) => `<a class="logo" href="/"><img src="/icon.svg" width="${size}" height="${size}" alt=""><b>videos<span>.</span>flisk</b></a>`;
 
-// The filters (source, length) ride along as hidden fields, so a new search keeps them.
-const searchBox = (q, { src, dur } = {}, autofocus = false) => `<form class="box" action="/" method="get" role="search"><input name="q" value="${esc(q)}" aria-label="Search videos" placeholder="Search open videos" autocomplete="off" maxlength="200"${autofocus ? ' autofocus' : ''}>${src && src !== 'all' ? `<input type="hidden" name="src" value="${esc(src)}">` : ''}${dur ? `<input type="hidden" name="dur" value="${esc(dur)}">` : ''}<button class="ib go" type="submit" aria-label="Search">${ICON.search(20)}</button></form>`;
+// The filters (source, length) ride along as hidden fields, so a new search keeps them. A form can only write a query, so
+// /search answers with a redirect to the address in the path.
+const searchBox = (q, { src, dur } = {}, autofocus = false) => `<form class="box" action="/search" method="get" role="search"><input name="q" value="${esc(q)}" aria-label="Search videos" placeholder="Search open videos" autocomplete="off" maxlength="200"${autofocus ? ' autofocus' : ''}>${src && src !== 'all' ? `<input type="hidden" name="src" value="${esc(src)}">` : ''}${dur ? `<input type="hidden" name="dur" value="${esc(dur)}">` : ''}<button class="ib go" type="submit" aria-label="Search">${ICON.search(20)}</button></form>`;
 
 // The topic chips on the home page, each a plain search link. "Surprise me" picks one of them.
 export const TOPICS = ['Science', 'Nature', 'Space', 'History', 'Music', 'Documentary', 'Education', 'Technology', 'Art', 'Cooking', 'Sport', 'Travel'];
@@ -208,7 +201,7 @@ export function watchPage({ src, host, id, video, q }) {
   const meta = video ? [video.views != null ? fmtViews(video.views, src === 'archive' ? 'download' : 'view') : '', fmtDate(video.published), video.duration != null ? fmtDuration(video.duration) : ''].filter(Boolean).join(' · ') : '';
   return shell(
     `${title} - videos.flisk.si`,
-    `<header class="top">${logo(30)}${searchBox('')}</header><main><div class="watch"><div class="player"><iframe src="${esc(embedUrl(target))}" title="${esc(title)}" sandbox="allow-scripts allow-same-origin allow-popups allow-presentation" referrerpolicy="no-referrer" allow="fullscreen" loading="lazy"></iframe></div><h1>${esc(title)}</h1><p class="by">${video?.channel ? `<b>${esc(video.channel)}</b> · ` : ''}${esc(meta ? `${meta} · ` : '')}<span class="srcb ${esc(src)}">${esc(siteName(target))}</span>${badge(video)}</p><div class="acts"><a class="btn main" href="${esc(originalUrl(target))}" rel="noopener noreferrer" target="_blank">${ICON.external(16)}Open on ${esc(site)}</a>${searchButton('btn', { q: q || video?.similar || title }, `${ICON.similar(16)}More like this`)}</div>${video?.description ? `<div class="desc">${esc(video.description)}</div>` : ''}${video ? '' : `<p class="note">The details of this video could not be loaded from ${esc(site)}, but the player may still work.</p>`}</div></main><footer class="f">The player is embedded from ${esc(site)} and runs in a sandbox. videos.flisk.si only links to open video sources, not YouTube.</footer>`,
+    `<header class="top">${logo(30)}${searchBox('')}</header><main><div class="watch"><div class="player"><iframe src="${esc(embedUrl(target))}" title="${esc(title)}" sandbox="allow-scripts allow-same-origin allow-popups allow-presentation" referrerpolicy="no-referrer" allow="fullscreen" loading="lazy"></iframe></div><h1>${esc(title)}</h1><p class="by">${video?.channel ? `<b>${esc(video.channel)}</b> · ` : ''}${esc(meta ? `${meta} · ` : '')}<span class="srcb ${esc(src)}">${esc(siteName(target))}</span>${badge(video)}</p><div class="acts"><a class="btn main" href="${esc(originalUrl(target))}" rel="noopener noreferrer" target="_blank">${ICON.external(16)}Open on ${esc(site)}</a>${searchButton('btn', { q: q || video?.similar || title }, `${ICON.similar(16)}More like this`, 'more_like_this')}</div>${video?.description ? `<div class="desc">${esc(video.description)}</div>` : ''}${video ? '' : `<p class="note">The details of this video could not be loaded from ${esc(site)}, but the player may still work.</p>`}</div></main><footer class="f">The player is embedded from ${esc(site)} and runs in a sandbox. videos.flisk.si only links to open video sources, not YouTube.</footer>`,
     { noindex: true },
   );
 }

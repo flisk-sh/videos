@@ -33,12 +33,12 @@ describe('home page', () => {
     expect(h).toContain('https://flisk.si/assets/bar.js');
     expect(h).toContain('https://flisk.si/assets/footer.js');
     expect(r.headers.get('content-security-policy')).toContain("frame-src 'none'");
-    for (const t of TOPICS) expect(h).toContain(`<a class="chip" href="/?q=${t.toLowerCase()}">${t}</a>`);
+    for (const t of TOPICS) expect(h).toContain(`<a class="chip" href="/search/${t.toLowerCase()}">${t}</a>`);
     expect(TOPICS).toEqual(['Science', 'Nature', 'Space', 'History', 'Music', 'Documentary', 'Education', 'Technology', 'Art', 'Cooking', 'Sport', 'Travel']);
     expect(h).toContain('Popular on PeerTube');
     expect(h).toContain('Classic films and shorts');
-    expect(h).toContain('href="/watch?src=peertube&amp;host=tube.example.org&amp;id=11111111-2222-4333-8444-555555555555"');
-    expect(h).toContain('href="/watch?src=archive&amp;id=ljubljana-film"');
+    expect(h).toContain('href="/watch/peertube/short-clip/tube.example.org/11111111-2222-4333-8444-555555555555"');
+    expect(h).toContain('href="/watch/archive/ljubljana-film/ljubljana-film"');
     expect(h).toContain('src="https://archive.org/services/img/ljubljana-film"');
     expect(h).toContain('src="https://sepiasearch.org/images-proxy/x/y"');
     // how it works: sources with links, the search engine settings, the API example
@@ -51,9 +51,9 @@ describe('home page', () => {
   });
   test('"Surprise me" is a search for one of the topics', async () => {
     const h = await (await run('/')).text();
-    const m = /<a href="\/\?q=([a-z]+)">Surprise me<\/a>/.exec(h);
+    const m = /<a href="\/search\/([a-z]+)">Surprise me<\/a>/.exec(h);
     expect(TOPICS.map((t) => t.toLowerCase())).toContain(m[1]);
-    for (const [random, topic] of [[() => 0, 'science'], [() => 0.999, 'travel']]) expect(homePage({ random })).toContain(`<a href="/?q=${topic}">Surprise me</a>`);
+    for (const [random, topic] of [[() => 0, 'science'], [() => 0.999, 'travel']]) expect(homePage({ random })).toContain(`<a href="/search/${topic}">Surprise me</a>`);
   });
   test('remote text in titles and channels is escaped', async () => {
     const h = await (await run('/')).text();
@@ -95,8 +95,8 @@ describe('home page', () => {
   });
   test('each row shows at most 12 cards', async () => {
     const h = await (await run('/', fakeFetch({ sepia: manySepia, archive: manyArchive }))).text();
-    expect((h.match(/href="\/watch\?src=peertube/g) || []).length).toBe(24); // two links per card
-    expect((h.match(/href="\/watch\?src=archive&amp;id=classic-/g) || []).length).toBe(24);
+    expect((h.match(/href="\/watch\/peertube/g) || []).length).toBe(24); // two links per card
+    expect((h.match(/href="\/watch\/archive\/Classic/gi) || []).length).toBe(24);
     expect(h).toContain('Popular 11');
     expect(h).not.toContain('Popular 12');
     expect(h).toContain('Classic 11');
@@ -129,7 +129,7 @@ describe('home page when a source is down', () => {
     expect(h).toContain('Classic films and shorts');
     expect(h).toContain('Ljubljana film');
     expect(h).toContain('name="q"');
-    expect(h).toContain('href="/?q=science"');
+    expect(h).toContain('href="/search/science"');
     expect(imgSrc(r)).toBe("'self' data: https://flisk.si https://archive.org https://i.vimeocdn.com");
     expect(r.headers.get('cache-control')).toBe('no-store'); // an incomplete home is not kept by browsers either
   });
@@ -141,7 +141,7 @@ describe('home page when a source is down', () => {
       expect(h).toContain('Popular on PeerTube');
       expect(h).not.toContain('Classic films and shorts');
       expect(h).toContain('Short clip');
-      expect(h).toContain('href="/?q=nature"');
+      expect(h).toContain('href="/search/nature"');
       expect(imgSrc(r)).toBe("'self' data: https://flisk.si https://archive.org https://i.vimeocdn.com https://sepiasearch.org");
     }
   });
@@ -150,7 +150,7 @@ describe('home page when a source is down', () => {
     expect(r.status).toBe(200);
     const h = await r.text();
     expect(h).toContain('name="q"');
-    for (const t of TOPICS) expect(h).toContain(`href="/?q=${t.toLowerCase()}"`);
+    for (const t of TOPICS) expect(h).toContain(`href="/search/${t.toLowerCase()}"`);
     expect(h).toContain('How it works');
     expect(h).toContain('New documentaries');
     expect(h).not.toContain('Popular on PeerTube');
@@ -204,7 +204,7 @@ describe('home cache and CSP', () => {
   });
   test('every page kind loads Flisk Sans from flisk.si and the CSP allows exactly that: no old font host, no font files here', async () => {
     const LINK = '<link rel="stylesheet" href="https://flisk.si/assets/fonts/flisk-sans.css?v=1">';
-    const pages = ['/', '/?q=ljubljana', '/watch?src=peertube&host=tube.example.org&id=11111111-2222-4333-8444-555555555555', '/watch?src=bad'];
+    const pages = ['/', '/search/ljubljana', '/watch/peertube/video/tube.example.org/11111111-2222-4333-8444-555555555555', '/watch?src=bad'];
     for (const path of pages) {
       const r = await run(path);
       const html = await r.text();
@@ -236,7 +236,7 @@ describe('home cache and CSP', () => {
   });
   test('the home is not cached by browsers longer than five minutes, and the search page behaves as before', async () => {
     expect((await run('/')).headers.get('cache-control')).toBe('public, max-age=300');
-    expect((await run('/?q=ljubljana')).headers.get('cache-control')).toBe('no-store');
+    expect((await run('/search/ljubljana')).headers.get('cache-control')).toBe('no-store');
   });
 });
 
@@ -256,7 +256,7 @@ describe('home methods', () => {
   });
   test('a search (?q=) is not the home: no home requests, the usual two search requests', async () => {
     const f = fakeFetch();
-    const h = await (await run('/?q=ljubljana', f)).text();
+    const h = await (await run('/search/ljubljana', f)).text();
     expect(f.calls).toHaveLength(2);
     expect(h).not.toContain('How it works');
     expect(SEPIA.data.length + ARCHIVE.response.docs.length).toBeGreaterThan(0);

@@ -3,6 +3,7 @@ import { handle } from '../src/index.js';
 import { PICKS, pickRows, pickOfTheDay, searchPicks, findPick } from '../src/picks.js';
 import { dropReposts, homeFeeds, searchVideos, PICKS_FIRST } from '../src/sources.js';
 import { validHost, validId, httpsImage } from '../src/validate.js';
+import { watchPath } from '../src/paths.js';
 import { fakeFetch } from './fakes.js';
 
 const run = (path, fetch = fakeFetch(), deps = {}) => handle(new Request(`https://videos.flisk.si${path}`), {}, { fetch, cache: null, ...deps });
@@ -33,7 +34,7 @@ describe('home page', () => {
     const now = Date.parse('2026-12-25T10:00:00Z');
     const h = await (await run('/', f, { now: () => now })).text();
     expect(f.calls).toHaveLength(2);
-    for (const p of PICKS) expect(h).toContain(`id=${p.id}"`);
+    for (const p of PICKS) expect(h).toContain(`href="${watchPath(p)}"`);
     expect(h).toContain('Documentary of the day');
     expect(h).toContain(pickOfTheDay(now).thumbnail);
     expect(pickOfTheDay(now + 86400000).id).not.toBe(pickOfTheDay(now).id);
@@ -91,7 +92,7 @@ describe('search', () => {
 describe('/watch', () => {
   test('a pick plays in the Vimeo player, sandboxed, and needs no request', async () => {
     const f = fakeFetch();
-    const r = await run(`/watch?src=vimeo&id=${LISTEN}`, f);
+    const r = await run(`/watch/vimeo/listen/${LISTEN}`, f);
     expect(r.status).toBe(200);
     expect(f.calls).toHaveLength(0);
     expect(r.headers.get('content-security-policy')).toContain('frame-src https://player.vimeo.com;');
