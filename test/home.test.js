@@ -39,7 +39,7 @@ describe('home page', () => {
     for (const link of ['https://sepiasearch.org', 'https://joinpeertube.org', 'https://archive.org/details/movies']) expect(h).toContain(`href="${link}"`);
     expect(h).toContain('<code>flisk videos</code>');
     expect(h).toContain('<code>v</code>');
-    expect(h).toContain('<code>https://videos.flisk.si/?q=%s</code>');
+    expect(h).toContain('<code>https://videos.flisk.si/search?q=%s</code>');
     expect(h).toContain('<pre><code>curl &#39;https://videos.flisk.si/api/search?q=ljubljana&#39;</code></pre>');
   });
   test('a topic has a chip only when it opens at least four videos, and gets it back by itself', async () => {

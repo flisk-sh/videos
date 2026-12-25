@@ -48,7 +48,7 @@ The older `/?q=`, `/watch?src=&id=` and a title that is missing or out of date r
 
 The site publishes an OpenSearch descriptor at `https://videos.flisk.si/opensearch.xml` and the home and result pages advertise it with a `<link rel="search">` tag.
 
-- **Dia, Chrome, Edge**: Settings, Search engine, Manage search engines, Add. Name `flisk videos`, shortcut `v`, URL `https://videos.flisk.si/?q=%s`. Then type `v`, a space, and your search in the address bar. (Visiting the site first may also list it under "Inactive shortcuts" for one-click activation.)
+- **Dia, Chrome, Edge**: Settings, Search engine, Manage search engines, Add. Name `flisk videos`, shortcut `v`, URL `https://videos.flisk.si/search?q=%s`. Then type `v`, a space, and your search in the address bar. (Visiting the site first may also list it under "Inactive shortcuts" for one-click activation.)
 - **Firefox**: open the site and use the address bar's "Add flisk videos" entry, or add it under Settings, Search, Search Shortcuts.
 
 ## Develop

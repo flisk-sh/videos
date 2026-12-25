@@ -32,7 +32,7 @@ describe('fixed files', () => {
     expect(xml.startsWith('<?xml version="1.0" encoding="UTF-8"?>')).toBe(true);
     expect(xml).toContain('<OpenSearchDescription xmlns="http://a9.com/-/spec/opensearch/1.1/"');
     expect(xml).toContain('<ShortName>flisk videos</ShortName>');
-    expect(xml).toContain('<Url type="text/html" method="get" template="https://videos.flisk.si/?q={searchTerms}"/>');
+    expect(xml).toContain('<Url type="text/html" method="get" template="https://videos.flisk.si/search?q={searchTerms}"/>');
     expect(xml).toContain('<Image width="16" height="16" type="image/png">https://videos.flisk.si/icon-16.png</Image>');
     expect(xml.trimEnd().endsWith('</OpenSearchDescription>')).toBe(true);
   });
