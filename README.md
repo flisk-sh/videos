@@ -55,7 +55,7 @@ The site publishes an OpenSearch descriptor at `https://videos.flisk.si/opensear
 bun test
 bun run dev        # http://localhost:8803, live sources, no cache
 bun run check      # wrangler dry-run bundle
-bun scripts/collect.js <folder> [group]   # one run of the collector, asks every channel (of the group) once
+bun scripts/collect.js <folder> music   # one run of the collector, asks the channels of every group that is due
 ```
 
 The YouTube channels need a free YouTube Data API key in the repository secret `YOUTUBE_API_KEY` ([ADR 0005](docs/adr/0005-the-catalogue-grows-by-itself.md)). Without it the collector leaves them out.
