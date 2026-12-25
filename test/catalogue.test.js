@@ -323,6 +323,14 @@ describe('the collector', () => {
     expect(goodEnough({ src: 'peertube', id: uuid(1), feed: 'linux-experiment', title: 'KDE gets big donations - Linux Weekly News' })).toBe(false);
   });
 
+  test('from NHAM only live music gets in, and from Graham Dunning no progress reports', () => {
+    const good = (feed, title) => goodEnough({ src: 'peertube', id: uuid(1), feed, title });
+    for (const t of ['NHAM in Concert presents Ash Noodle', 'Johann Bourquenez live at NHAMFEST26', 'KNOBIL - A moi - Knobilive in Cully Jazz 2025']) expect([t, good('nham', t)]).toEqual([t, true]);
+    for (const t of ['Negative Players - Inevitable Me', 'NHAM Sound Table ep00 (Pilot Episode)']) expect([t, good('nham', t)]).toEqual([t, false]);
+    expect(good('graham-dunning', 'Introduction To The Mammoth Beat Organ')).toBe(true);
+    expect(good('graham-dunning', 'PhD progress 2023 - Graham Dunning Res3 Video')).toBe(false);
+  });
+
   test('every blocked video is well-formed and has a reason', () => {
     for (const b of BLOCKED) expect([b.id, validId(b.src, b.id), b.why?.trim().length > 0]).toEqual([b.id, true, true]);
   });

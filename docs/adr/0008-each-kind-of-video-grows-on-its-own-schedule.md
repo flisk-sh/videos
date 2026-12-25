@@ -46,4 +46,4 @@ Add it to `GROUPS` in `src/feeds.js`, give it channels, and copy a `grow-*.yml` 
 ## Consequences
 
 - Something new in documentaries takes two hours to appear at best, and about six when GitHub skips runs. So a timer outside GitHub, the hourly Worker in flisk-sh/flisk-cli, starts `grow-documentaries.yml` every two hours.
-- Music has no channel outside YouTube. Its page shows our picks (ADR 0010). The runs without the key are green and say what they left out.
+- Music has two channels outside YouTube ([ADR 0012](0012-seven-more-channels.md)), shown together with our picks (ADR 0010). The runs without the key are green and say what they left out.
