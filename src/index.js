@@ -12,10 +12,11 @@
 // catalogue that a scheduled job fills (scripts/collect.js). No database, no keys: free public
 // sources, answers kept 10 minutes in the Cache API.
 import { searchVideos } from './sources.js';
-import { latestPage, loadCatalogue, searchCatalogue } from './catalogue.js';
+import { latestPage, loadCatalogue } from './catalogue.js';
 import { loadAd } from './ad.js';
 import { videoDetails, embedOrigin } from './watch.js';
-import { PICKS, pickRows, pickOfTheDay, searchPicks } from './picks.js';
+import { PICKS, pickRows, pickOfTheDay } from './picks.js';
+import { searchOurs } from './search.js';
 import { homeRows, similarSearch, titleAndTopics, watchNext, yours } from './recommend.js';
 import { isBlocked } from './quality.js';
 import { TOPICS, WATCHED_JS, cardsPage, homePage, latestVideosPage, resultsPage, watchPage, messagePage } from './page.js';
@@ -80,9 +81,6 @@ const SRC_VALUES = ['all', ...SEARCH_FILTERS];
 const API_SRC = ['all', 'peertube', 'archive', 'vimeo'];
 const HOSTS = { archive: 'archive.org', vimeo: 'vimeo.com', youtube: 'www.youtube.com' };
 
-// Finds videos in the catalogue of the channels we follow.
-const followedBy = (deps) => async (q) => searchCatalogue(q, await loadCatalogue(deps));
-
 async function search(url, self, deps) {
   const q = cleanQuery(url.searchParams.get('q'));
   if (!q) return json({ error: 'add ?q=' }, 400);
@@ -92,7 +90,7 @@ async function search(url, self, deps) {
   if (!API_SRC.includes(src)) return json({ error: 'src must be all, peertube, archive or vimeo' }, 400);
   if (dur && !DURATIONS[dur]) return json({ error: 'dur must be short, medium or long' }, 400);
   if (page == null) return json({ error: 'page must be a number from 1 to 50' }, 400);
-  const r = await searchVideos({ q, src: src === 'all' ? 'open' : src, dur, page }, { ...deps, followed: async (words) => (await followedBy(deps)(words)).filter((v) => v.src !== 'youtube') });
+  const r = await searchVideos({ q, src: src === 'all' ? 'open' : src, dur, page }, { ...deps, catalogue: async () => (await loadCatalogue(deps)).filter((v) => v.src !== 'youtube') });
   const { youtube: _, ...sources } = r.sources;
   const asked = Object.values(sources).filter((s) => s !== 'skipped');
   const failed = asked.filter((s) => s === 'failed').length;
@@ -146,7 +144,7 @@ const searchInQuery = (p) => {
 
 async function results(asked, deps) {
   const ours = loadCatalogue(deps); // never rejects
-  const [r, catalogue] = await Promise.all([searchVideos(asked, { ...deps, followed: async (q) => searchCatalogue(q, await ours) }), ours]);
+  const [r, catalogue] = await Promise.all([searchVideos(asked, { ...deps, catalogue: () => ours }), ours]);
   return html(resultsPage({ ...asked, ...r, youtube: catalogue.some((v) => v.src === 'youtube') }), { imgHosts: thumbHosts(r.results) });
 }
 
@@ -189,7 +187,7 @@ async function route(request, env, deps) {
       const featured = pickOfTheDay(now);
       const { fresh, recommended } = homeRows(catalogue, now);
       const mine = yours(catalogue, now); // the script may show any of these, so the page has to allow their pictures
-      const topics = TOPICS.filter((t) => searchPicks(t).length || searchCatalogue(t, catalogue).length);
+      const topics = TOPICS.filter((t) => searchOurs(t, [...PICKS, ...catalogue]).videos.length);
       return html(homePage({ picks: pickRows, fresh, recommended, yours: mine, featured, topics, ad }), { imgHosts: thumbHosts([...mine, ...fresh, ...recommended, ...(ad ? [{ thumbnail: ad.image }] : [])]), script: self + WATCHED_JS, cacheSeconds: catalogue.length ? 300 : 0 });
     }
     case '/cards': { // what "Because you watched" chooses from, in the visitor's browser: the same for everybody

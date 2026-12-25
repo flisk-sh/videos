@@ -2,10 +2,9 @@
 // the site reads it from there (docs/adr/0005). No deploy when a video is added, and no page depends on it: when the
 // file cannot be read, the row, the matches and the page of new videos are simply empty.
 import { cached, clean, getJson } from './sources.js';
-import { cleanQuery, httpsImage, validHost, validId } from './validate.js';
+import { httpsImage, validHost, validId } from './validate.js';
 import { originalUrl } from './watch.js';
 import { groupOf } from './feeds.js';
-import { matcher } from './picks.js';
 import { aboutOf, goodEnough } from './quality.js';
 
 export const LATEST_PAGE_SIZE = 60; // times MAX_PAGE is more than the collector keeps (LIMITS.total)
@@ -46,11 +45,6 @@ export async function loadCatalogue({ catalogueUrl, fetch = globalThis.fetch, ca
   } catch {
     return [];
   }
-}
-
-export function searchCatalogue(q, videos) {
-  const matches = matcher(cleanQuery(q));
-  return videos.filter((v) => matches(`${v.title} ${v.channel} ${v.topics}`));
 }
 
 export function latestPage(all, { group = null, page }) {

@@ -139,24 +139,3 @@ export const pickOfTheDay = (now) => {
   const film = FEATURED[Math.floor(now / 86400000) % FEATURED.length];
   return { ...film, thumbnail: film.thumbnail.replace(/_640$/, '_1280') };
 };
-
-const fold = (s) => String(s).normalize('NFD').replace(/\p{M}+/gu, '').toLowerCase();
-const words = (s) => fold(s).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
-// matcher(q)(text): every word of the search must start a word of the text. For a pick the text is its title, channel, topics
-// and description. "documentary" and
-// "film" say nothing here (they all are), so they are ignored next to other words, and alone they match everything.
-const GENERIC = new Set(['documentary', 'documentaries', 'film', 'films']);
-export function matcher(q) {
-  const all = words(q);
-  const wanted = all.filter((w) => !GENERIC.has(w));
-  return (text) => {
-    if (!all.length) return false;
-    const have = words(text);
-    return wanted.every((w) => have.some((h) => (w.length < 3 ? h === w : h.startsWith(w))));
-  };
-}
-export function searchPicks(q) {
-  const matches = matcher(q);
-  const onlyDocumentaries = words(q).some((w) => w === 'documentary' || w === 'documentaries');
-  return PICKS.filter((p) => !(onlyDocumentaries && p.groups[0] === 'films') && matches(`${p.title} ${p.channel} ${p.topics} ${p.snippet}`));
-}
