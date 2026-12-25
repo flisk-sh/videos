@@ -1,6 +1,6 @@
 // videos.flisk.si: search open video sources and watch the result.
-//   GET /                 home (topic chips, two rows, how it works)
-//   GET /search/...       results: /search/<words>[/peertube|archive|vimeo|youtube][/short|medium|long][/page-N]
+//   GET /                 home (topic chips, our rows, how it works)
+//   GET /search/...       results: /search/<words>[/open|peertube|archive|vimeo|youtube][/short|medium|long][/page-N]
 //   GET /watch/...        our own watch page: /watch/archive/<title>/<identifier>, /watch/vimeo/<title>/<number> (only films in src/picks.js), /watch/youtube/<title>/<id> (only videos in the catalogue) or /watch/peertube/<title>/<host>/<uuid|shortid>
 //   Old and typed addresses (/?q=, /search?q=, /watch?src=&host=&id=) redirect to these. Why: docs/adr/0004
 //   GET /latest[/page-N]  the newest videos of the channels we follow (src/feeds.js)
@@ -10,14 +10,15 @@
 // Sources: SepiaSearch (the PeerTube network), the Internet Archive, and the documentaries in src/picks.js and the
 // catalogue that a scheduled job fills (scripts/collect.js). No database, no keys: free public
 // sources, answers kept 10 minutes in the Cache API.
-import { searchVideos, homeFeeds, spread, HOME_CARDS } from './sources.js';
+import { searchVideos, spread, HOME_CARDS } from './sources.js';
 import { latestPage, loadCatalogue, searchCatalogue } from './catalogue.js';
 import { videoDetails, embedOrigin } from './watch.js';
-import { pickRows, pickOfTheDay } from './picks.js';
+import { pickRows, pickOfTheDay, searchPicks } from './picks.js';
 import { mixOfTheDay, watchNext } from './recommend.js';
-import { homePage, latestVideosPage, resultsPage, watchPage, messagePage } from './page.js';
+import { isBlocked } from './quality.js';
+import { TOPICS, homePage, latestVideosPage, resultsPage, watchPage, messagePage } from './page.js';
 import { parseLatestPath, searchPath, watchPath, parseSearchPath, parseWatchPath } from './paths.js';
-import { cleanQuery, validHost, validId, pageNumber, DURATIONS, SOURCES } from './validate.js';
+import { cleanQuery, validHost, validId, pageNumber, DURATIONS, SEARCH_FILTERS, SOURCES } from './validate.js';
 import { ICON_SVG, FAVICON_ICO_BASE64 } from './icon.js';
 import { ICON_512_PNG_BASE64 } from './icon-512.js';
 import { openSearchXml, OPENSEARCH_TYPE } from './opensearch.js';
@@ -70,9 +71,10 @@ const thumbHosts = (results) => results.map((r) => { try { return new URL(r.thum
 // The one shape of a result that the API returns.
 const apiResult = (r, self) => ({ id: r.id, src: r.src, host: r.host, title: r.title, channel: r.channel || null, thumbnail: r.thumbnail, duration: r.duration, views: r.views, published: r.published, url: r.url, watch: `${self}${watchPath(r)}` });
 
-const SRC_VALUES = ['all', ...SOURCES];
+const SRC_VALUES = ['all', ...SEARCH_FILTERS];
 // The API leaves YouTube out: what its API told us may be shown on our pages, not handed on to others as data.
-const API_SRC = SRC_VALUES.filter((s) => s !== 'youtube');
+// Its `all` has always meant the live sources too, and stays that way: it is our page that shows only our own videos first.
+const API_SRC = ['all', 'peertube', 'archive', 'vimeo'];
 const HOSTS = { archive: 'archive.org', vimeo: 'vimeo.com', youtube: 'www.youtube.com' };
 
 // Finds videos in the catalogue of the channels we follow.
@@ -87,7 +89,7 @@ async function search(url, self, deps) {
   if (!API_SRC.includes(src)) return json({ error: 'src must be all, peertube, archive or vimeo' }, 400);
   if (dur && !DURATIONS[dur]) return json({ error: 'dur must be short, medium or long' }, 400);
   if (page == null) return json({ error: 'page must be a number from 1 to 50' }, 400);
-  const r = await searchVideos({ q, src, dur, page }, { ...deps, followed: async (words) => (await followedBy(deps)(words)).filter((v) => v.src !== 'youtube') });
+  const r = await searchVideos({ q, src: src === 'all' ? 'open' : src, dur, page }, { ...deps, followed: async (words) => (await followedBy(deps)(words)).filter((v) => v.src !== 'youtube') });
   const { youtube: _, ...sources } = r.sources;
   const asked = Object.values(sources).filter((s) => s !== 'skipped');
   const failed = asked.filter((s) => s === 'failed').length;
@@ -116,6 +118,7 @@ async function watch(url, deps) {
   if (!validId(src, id)) return bad('That video id is not valid.');
   if (src === 'peertube' && !validHost(host)) return bad('That PeerTube host is not valid.');
   const target = src === 'peertube' ? { src, host, id } : { src, host: HOSTS[src], id };
+  if (isBlocked(target)) return html(messagePage('Video not found.', 'We took it off this site.'), { status: 404 });
   const ours = loadCatalogue(deps); // never rejects; loads while the source answers
   const d = await videoDetails(target, { ...deps, catalogue: () => ours });
   if (d.status === 'notfound') return html(messagePage('Video not found.', 'The source does not know it, or it is private or gone.'), { status: 404 });
@@ -168,14 +171,15 @@ async function route(request, env, deps) {
         return path.startsWith('/search/') ? redirect(path, url, SEARCH_PARAMS) : results(asked, deps);
       }
       if (url.pathname === '/search') return redirect('/', url, SEARCH_PARAMS);
-      // At most two source requests and our own catalogue, answers kept 15 and 10 minutes. A row that did not load is left out; the page still renders.
-      const [feeds, catalogue] = await Promise.all([homeFeeds(deps), loadCatalogue(deps)]);
+      // Only our own videos: no request to a live source, and one for the catalogue, kept 10 minutes. Without it the row of
+      // new videos is left out. A topic with nothing to show has no chip.
+      const catalogue = await loadCatalogue(deps);
       const fresh = spread(catalogue);
-      const complete = Array.isArray(feeds.popular) && Array.isArray(feeds.classics);
       const now = (deps.now ?? Date.now)();
       const featured = pickOfTheDay(now);
       const recommended = mixOfTheDay(catalogue.filter((v) => !fresh.includes(v)), now, HOME_CARDS);
-      return html(homePage({ ...feeds, picks: pickRows, fresh, recommended, featured }), { imgHosts: thumbHosts([...pickRows.flatMap((r) => r.results), ...fresh, ...recommended, ...(feeds.popular ?? []), ...(feeds.classics ?? [])]), cacheSeconds: complete ? 300 : 0 });
+      const topics = TOPICS.filter((t) => searchPicks(t).length || searchCatalogue(t, catalogue).length);
+      return html(homePage({ picks: pickRows, fresh, recommended, featured, topics }), { imgHosts: thumbHosts([...pickRows.flatMap((r) => r.results), ...fresh, ...recommended]), cacheSeconds: fresh.length ? 300 : 0 });
     }
     case '/watch':
       return watch(url, deps);

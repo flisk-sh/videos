@@ -2,6 +2,7 @@
 
 - Status: proposed (YouTube as a source: accepted by the owner on 2026-12-25)
 - Date: 2026-12-25
+- Changed by: [ADR 0006](0006-only-good-videos-get-in-and-stay-in.md): older videos come most watched first, and weak titles are skipped
 - Changes: the "no YouTube" rule in ADR 0001, and "the catalogue only gets fresher by hand" in ADR 0002
 
 ## Context

@@ -7,6 +7,7 @@
 // is kept 10 minutes in the Cache API, and a source that fails never fails the page: the other one is shown.
 import { cleanQuery, validHost, validId, httpsImage, inBucket, DURATIONS, MAX_PAGE } from './validate.js';
 import { searchPicks } from './picks.js';
+import { isBlocked } from './quality.js';
 
 export const UA = 'flisk-videos/1.0 (https://videos.flisk.si)';
 export const PAGE_SIZE = 20;
@@ -190,29 +191,31 @@ export function interleave(lists, limit = Infinity) {
   return out;
 }
 
-// Our picks lead the first page of a search over everything, at most this many, so the live results stay in sight.
+// Our picks lead the first page of a search over everything ('open'), at most this many, so the live results stay in sight.
 export const PICKS_FIRST = 8;
 // After them, videos from the channels we follow (src/feeds.js), found in the catalogue.
 export const FOLLOWED_FIRST = 6;
 
 // { results, sources: { peertube, archive, vimeo, youtube } each 'ok' | 'failed' | 'skipped', hasMore, page }
+// src 'all' is everything of ours: the picks and the catalogue, no request to a live source. 'open' adds PeerTube and the
+// Internet Archive, where anybody can upload anything (docs/adr/0006).
 // `followed(q)` finds videos in the catalogue (PeerTube and YouTube).
 // vimeo is 'skipped' when no pick matches, and youtube when nothing in the catalogue does, so "every source failed" keeps its meaning.
 export async function searchVideos({ q, src = 'all', page = 1, dur = null }, { fetch = globalThis.fetch, cache = globalThis.caches?.default, followed = async () => [] } = {}) {
   q = cleanQuery(q);
-  const matches = src === 'all' || src === 'vimeo' ? searchPicks(q).filter((r) => inBucket(r.duration, dur)) : [];
+  const matches = ['all', 'open', 'vimeo'].includes(src) ? searchPicks(q).filter((r) => inBucket(r.duration, dur)) : [];
   if (src === 'vimeo') {
     const from = (page - 1) * PAGE_SIZE;
     return { results: matches.slice(from, from + PAGE_SIZE), sources: { peertube: 'skipped', archive: 'skipped', vimeo: 'ok', youtube: 'skipped' }, hasMore: matches.length > from + PAGE_SIZE, page };
   }
-  const ours = async () => (await followed(q)).filter((r) => (src === 'all' || r.src === src) && inBucket(r.duration, dur));
-  if (src === 'youtube') {
-    const found = await ours();
+  const ours = async () => (await followed(q)).filter((r) => (src === 'all' || src === 'open' || r.src === src) && inBucket(r.duration, dur));
+  if (src === 'all' || src === 'youtube') {
+    const found = interleave([[...matches, ...(await ours())]]); // for one list: only drops repeats
     const from = (page - 1) * PAGE_SIZE;
-    return { results: found.slice(from, from + PAGE_SIZE), sources: { peertube: 'skipped', archive: 'skipped', vimeo: 'skipped', youtube: 'ok' }, hasMore: found.length > from + PAGE_SIZE, page };
+    return { results: found.slice(from, from + PAGE_SIZE), sources: { peertube: 'skipped', archive: 'skipped', vimeo: src === 'all' ? 'ok' : 'skipped', youtube: 'ok' }, hasMore: found.length > from + PAGE_SIZE, page };
   }
   const picks = page === 1 ? matches.slice(0, PICKS_FIRST) : [];
-  const wanted = src === 'all' ? Object.keys(FETCHERS) : [src].filter((s) => FETCHERS[s]);
+  const wanted = src === 'open' ? Object.keys(FETCHERS) : [src].filter((s) => FETCHERS[s]);
   const per = wanted.length > 1 ? PAGE_SIZE / 2 : PAGE_SIZE;
   const first = page === 1 && src !== 'archive' ? ours() : [];
   const answers = await Promise.all(wanted.map((s) => FETCHERS[s]({ q, page, dur, per }, { fetch, cache }).catch(() => null)));
@@ -222,19 +225,11 @@ export async function searchVideos({ q, src = 'all', page = 1, dur = null }, { f
   const lead = [...picks, ...spread(await first, FOLLOWED_FIRST)];
   if (lead.some((r) => r.src === 'youtube')) sources.youtube = 'ok';
   const known = new Set(lead.map((r) => `${r.src}:${r.id}`));
-  const live = interleave(ok.map((a) => a.items), PAGE_SIZE).filter((r) => !known.has(`${r.src}:${r.id}`));
+  const live = interleave(ok.map((a) => a.items), PAGE_SIZE).filter((r) => !known.has(`${r.src}:${r.id}`) && !isBlocked(r));
   return { results: [...lead, ...live], sources, hasMore: page < MAX_PAGE && ok.some((a) => a.full), page };
 }
 
-// ---- the home page: two rows, at most two requests per home view, kept 15 minutes as one finished piece of data ----
-export const HOME_SECONDS = 900;
 export const HOME_CARDS = 12;
-// "Popular on PeerTube": the most viewed videos published in the last 30 days that run at least a minute. SepiaSearch
-// refuses an empty search, so the row is the month's most viewed videos for this one broad word.
-export const POPULAR = { query: 'documentary', days: 30, minSeconds: 60 };
-// "Classic films and shorts": the Archive's curated film collections, most downloaded first.
-export const CLASSICS = { query: 'collection:(feature_films OR prelinger) AND mediatype:movies', sort: 'downloads desc' };
-const DAY_MS = 86400000;
 
 // Up to `n` items in their original order, no more than `per` from one channel while others are waiting, so one
 // uploader's series cannot fill a row. Short lists are topped up with what was skipped.
@@ -250,48 +245,4 @@ export function spread(items, n = HOME_CARDS, per = 2) {
   });
   items.forEach((_, i) => picked.size < n && picked.add(i));
   return items.filter((_, i) => picked.has(i));
-}
-
-// The same film is often uploaded to many PeerTube servers under slightly different titles. Two long videos that run
-// exactly the same number of seconds are the same film: only the first (most viewed) one is kept.
-const REPOST_MIN_SECONDS = 600;
-export function dropReposts(items) {
-  const seen = new Set();
-  return items.filter((r) => {
-    if (!(r.duration >= REPOST_MIN_SECONDS)) return true;
-    if (seen.has(r.duration)) return false;
-    seen.add(r.duration);
-    return true;
-  });
-}
-
-export const popularUrl = ({ since, per }) =>
-  `https://sepiasearch.org/api/v1/search/videos?search=${encodeURIComponent(POPULAR.query)}&sort=-views&startDate=${encodeURIComponent(since)}&durationMin=${POPULAR.minSeconds}&count=${per}&start=0&nsfw=false`;
-
-// { popular, classics }: each a list of results (up to 12), or null when that source did not answer. Never throws.
-// Asks for more than it shows (one request each, 40 and 30 items) so that no single channel fills a row and the parsers
-// can drop live, nsfw and unusable entries.
-export async function homeFeeds({ fetch = globalThis.fetch, cache = globalThis.caches?.default, now = Date.now } = {}) {
-  const day = Math.floor(now() / DAY_MS) * DAY_MS; // midnight UTC, so the URL does not change within a day
-  const since = new Date(day - POPULAR.days * DAY_MS).toISOString();
-  const row = async (url, parse) => {
-    const { data } = await getJson(fetch, url);
-    const all = parse(data);
-    return all ? spread(all) : null;
-  };
-  const value = await cached(
-    cache,
-    'home',
-    {},
-    async () => {
-      const [popular, classics] = await Promise.all([
-        row(popularUrl({ since, per: 40 }), (data) => { const all = parseSepia(data); return all && dropReposts(all); }).catch(() => null),
-        row(archiveUrl({ query: CLASSICS.query, sort: CLASSICS.sort, page: 1, per: 30 }), parseArchive).catch(() => null),
-      ]);
-      return { popular, classics };
-    },
-    { seconds: HOME_SECONDS, keep: (v) => Array.isArray(v.popular) && Array.isArray(v.classics) },
-  );
-  const list = (v) => (Array.isArray(v) ? v.slice(0, HOME_CARDS) : null);
-  return { popular: list(value?.popular), classics: list(value?.classics) };
 }
