@@ -14,6 +14,9 @@ directory = "./public"
 PUBLIC_ORIGIN = "https://videos.flisk.si"
 # Written by .github/workflows/collect.yml (docs/adr/0005). Empty: the site works without it.
 CATALOGUE_URL = "https://raw.githubusercontent.com/flisk-sh/videos/catalogue/catalogue.json"
+# The card of the ad exchange on the home page (flisk-sh/ads). Empty: no card. ads.flisk.si is a custom domain, so a plain fetch
+# reaches it from this Worker: https://developers.cloudflare.com/workers/configuration/routing/custom-domains/
+ADS_URL = "https://ads.flisk.si/api/place/videos-home"
 
 # Local: bun run dev (port 8803). wrangler dev does not work under Bun.
 
