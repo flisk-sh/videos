@@ -1,6 +1,6 @@
 # 0012. Seven more channels, picked for how often they publish
 
-- Status: proposed
+- Status: accepted by the owner on 2026-12-25
 - Date: 2026-12-25
 - Changes: [ADR 0010](0010-short-films-and-music-by-hand-too.md) (music had no channel; collections of other people's films were left out)
 
@@ -32,7 +32,7 @@ ADR 0005 asks for the maker or the rights holder, and ADR 0010 left collections 
 
 ## Not checked
 
-The machine this was done on cannot open the video servers, so nobody has watched these videos for this decision. We judged titles, lengths, dates, descriptions and licences. Watch one of each before this goes live (ADR 0005, "How to add a channel").
+The machine this was done on cannot open the video servers, so nobody has watched these videos for this decision. We judged titles, lengths, dates, descriptions and licences. The owner was asked to watch one of each before saying yes.
 
 ## Left out
 
@@ -46,5 +46,4 @@ The machine this was done on cannot open the video servers, so nobody has watche
 
 ## Consequences
 
-- The two channels at makertube.net show no pictures until the collector reads the new picture list of PeerTube (pull request 66).
 - A channel that we start to follow begins with its three newest videos, then adds one older one a run (ADR 0006).
