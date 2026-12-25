@@ -133,6 +133,7 @@ async function watch(url, self, deps) {
   return html(watchPage({ ...target, video, next, known, silent: !video || !!d.silent, similar: similarSearch(target, catalogue, video?.title) }), { imgHosts: thumbHosts([known, ...next]), frameOrigin: embedOrigin(target), script: self + WATCHED_JS });
 }
 
+const TOPIC_LEAST = 4; // a chip that opens one or two videos is a disappointment (docs/adr/0006)
 const SEARCH_PARAMS = ['q', 'src', 'dur', 'page'];
 // The search asked for in the query (the search box, a browser's search engine entry, old links); a filter that does not exist is ignored.
 const searchInQuery = (p) => {
@@ -181,13 +182,14 @@ async function route(request, env, deps) {
       }
       if (url.pathname === '/search') return redirect('/', url, SEARCH_PARAMS);
       // Only our own videos: no request to a live source, and one each for the catalogue and the partner's card, kept 10 minutes. Without it the row of
-      // new videos is left out. A topic with nothing to show has no chip.
+      // new videos is left out. A topic with fewer than TOPIC_LEAST videos has no chip.
       const [catalogue, ad] = await Promise.all([loadCatalogue(deps), loadAd(deps)]);
       const now = (deps.now ?? Date.now)();
       const featured = pickOfTheDay(now);
       const { fresh, recommended } = homeRows(catalogue, now);
       const mine = yours(catalogue, now); // the script may show any of these, so the page has to allow their pictures
-      const topics = TOPICS.filter((t) => searchOurs(t, [...PICKS, ...catalogue]).videos.length);
+      const ours = [...PICKS, ...catalogue];
+      const topics = TOPICS.filter((t) => searchOurs(t, ours).videos.length >= TOPIC_LEAST);
       return html(homePage({ picks: pickRows, fresh, recommended, yours: mine, featured, topics, ad }), { imgHosts: thumbHosts([...mine, ...fresh, ...recommended, ...(ad ? [{ thumbnail: ad.image }] : [])]), script: self + WATCHED_JS, cacheSeconds: catalogue.length ? 300 : 0 });
     }
     case '/cards': { // what "Because you watched" chooses from, in the visitor's browser: the same for everybody

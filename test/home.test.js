@@ -42,6 +42,17 @@ describe('home page', () => {
     expect(h).toContain('<code>https://videos.flisk.si/?q=%s</code>');
     expect(h).toContain('<pre><code>curl &#39;https://videos.flisk.si/api/search?q=ljubljana&#39;</code></pre>');
   });
+  test('a topic has a chip only when it opens at least four videos, and gets it back by itself', async () => {
+    expect(await (await run('/')).text()).not.toContain('/search/cooking'); // one film
+    const url = 'https://data.example.org/catalogue.json';
+    const home = async (n) => {
+      const videos = Array.from({ length: n }, (_, i) => ({ src: 'peertube', id: `11111111-2222-4333-8444-55555555555${i}`, host: 'tube.example.org', title: `Dish ${i}`, channel: 'C', duration: 600, published: '2026-12-01T00:00:00.000Z', topics: 'cooking' }));
+      const fetch = fakeFetch({ over: (u) => (u === url ? Response.json({ videos }) : null) });
+      return (await handle(new Request('https://videos.flisk.si/'), { CATALOGUE_URL: url }, { fetch, cache: null })).text();
+    };
+    expect(await home(2)).not.toContain('/search/cooking');
+    expect(await home(3)).toContain('<a class="chip" href="/search/cooking">Cooking</a>');
+  });
   test('"Surprise me" is a search for one of the topics', async () => {
     const h = await (await run('/')).text();
     const m = /<a href="\/search\/([a-z]+)">Surprise me<\/a>/.exec(h);
