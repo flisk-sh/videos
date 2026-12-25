@@ -110,9 +110,9 @@ async function homePage(section) {
       delete section.querySelector('.last').dataset.title;
       return;
     }
-    const res = await fetch('/cards').catch(() => null);
-    if (!res?.ok) return;
-    const page = new DOMParser().parseFromString(await res.text(), 'text/html');
+    const text = await fetch('/cards').then((res) => (res.ok ? res.text() : '')).catch(() => '');
+    if (!text) return;
+    const page = new DOMParser().parseFromString(text, 'text/html');
     const cards = [...page.querySelectorAll('[data-key]')].map((el) => ({ ...el.dataset, card: el.firstElementChild }));
     const row = because(load(), cards); // read again: it may have been cleared meanwhile
     section.hidden = !row;
@@ -126,10 +126,10 @@ async function homePage(section) {
   // Flisk Analytics notes the text of what is clicked on, also beside a link. Which cards are here says something about the
   // visitor, so it does not get to see a click in the row that opens nothing.
   addEventListener('click', (e) => section.contains(e.target) && !e.target.closest('a,button') && e.stopImmediatePropagation(), true);
-  addEventListener('storage', (e) => (e.key === KEY || e.key === null) && show()); // watched or cleared in another tab
-  for (const b of buttons) b.addEventListener('click', () => { save([]); show(); });
-  addEventListener('pageshow', (e) => e.persisted && show()); // back from a video, to a page the browser kept
-  show();
+  addEventListener('storage', (e) => { if (e.key === KEY || e.key === null) void show(); }); // watched or cleared in another tab
+  for (const b of buttons) b.addEventListener('click', () => { save([]); void show(); });
+  addEventListener('pageshow', (e) => { if (e.persisted) void show(); }); // back from a video, to a page the browser kept
+  void show();
 }
 
 if (typeof document !== 'undefined') {
