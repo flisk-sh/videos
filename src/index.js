@@ -12,6 +12,7 @@
 // sources, answers kept 10 minutes in the Cache API.
 import { searchVideos, spread, HOME_CARDS } from './sources.js';
 import { latestPage, loadCatalogue, searchCatalogue } from './catalogue.js';
+import { loadAd } from './ad.js';
 import { videoDetails, embedOrigin } from './watch.js';
 import { pickRows, pickOfTheDay, searchPicks } from './picks.js';
 import { mixOfTheDay, watchNext } from './recommend.js';
@@ -171,15 +172,15 @@ async function route(request, env, deps) {
         return path.startsWith('/search/') ? redirect(path, url, SEARCH_PARAMS) : results(asked, deps);
       }
       if (url.pathname === '/search') return redirect('/', url, SEARCH_PARAMS);
-      // Only our own videos: no request to a live source, and one for the catalogue, kept 10 minutes. Without it the row of
+      // Only our own videos: no request to a live source, and one each for the catalogue and the partner's card, kept 10 minutes. Without it the row of
       // new videos is left out. A topic with nothing to show has no chip.
-      const catalogue = await loadCatalogue(deps);
+      const [catalogue, ad] = await Promise.all([loadCatalogue(deps), loadAd(deps)]);
       const fresh = spread(catalogue);
       const now = (deps.now ?? Date.now)();
       const featured = pickOfTheDay(now);
       const recommended = mixOfTheDay(catalogue.filter((v) => !fresh.includes(v)), now, HOME_CARDS);
       const topics = TOPICS.filter((t) => searchPicks(t).length || searchCatalogue(t, catalogue).length);
-      return html(homePage({ picks: pickRows, fresh, recommended, featured, topics }), { imgHosts: thumbHosts([...pickRows.flatMap((r) => r.results), ...fresh, ...recommended]), cacheSeconds: fresh.length ? 300 : 0 });
+      return html(homePage({ picks: pickRows, fresh, recommended, featured, topics, ad }), { imgHosts: thumbHosts([...pickRows.flatMap((r) => r.results), ...fresh, ...recommended, ...(ad ? [{ thumbnail: ad.image }] : [])]), cacheSeconds: fresh.length ? 300 : 0 });
     }
     case '/watch':
       return watch(url, deps);
@@ -202,7 +203,7 @@ async function route(request, env, deps) {
 }
 
 export async function handle(request, env = {}, deps = {}) {
-  const res = await route(request, env, { catalogueUrl: env.CATALOGUE_URL, ...deps });
+  const res = await route(request, env, { catalogueUrl: env.CATALOGUE_URL, adsUrl: env.ADS_URL, ...deps });
   // HEAD gets exactly the headers GET would, and no body.
   return request.method === 'HEAD' ? new Response(null, { status: res.status, headers: res.headers }) : res;
 }

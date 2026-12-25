@@ -102,16 +102,20 @@ section.feat{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);g
 .feat h2{font-size:30px;line-height:1.2;margin:0 0 10px;overflow-wrap:anywhere}.feat h2 a{color:inherit}.feat p{margin:0 0 12px}.feat .who{color:#5a5f64;font-size:14px;margin-bottom:18px}.feat .eyebrow{color:#be123c;font-size:13px;font-weight:600;margin-bottom:6px}
 .badge{display:inline-block;padding:2px 8px;border-radius:6px;background:#fde68a;color:#422006;font-size:12px;font-weight:600}.th .badge{position:absolute;left:6px;top:6px}.by .badge{margin-left:6px}
 section.rowsec{margin:0 0 30px}section.rowsec h2,.how h2{font-size:18px;line-height:1.3;margin:0 0 12px;letter-spacing:-.01em}section.rowsec h2 small{font-weight:400;font-size:13px;color:#5a5f64;margin-left:6px}
+.ad{display:grid;grid-template-columns:220px minmax(0,1fr);gap:18px;align-items:center;max-width:680px;margin:0 0 30px;padding:14px;border:1px solid #e1e3e6;border-radius:14px}
+.ad .th{display:block;aspect-ratio:16/9;border-radius:10px;overflow:hidden;background:#eceff1}.ad img{display:block;width:100%;height:100%;object-fit:cover}
+.ad h3{font-size:17px;line-height:1.3;margin:0 0 4px;overflow-wrap:anywhere}.ad h3 a{color:#1f2328}.ad p{margin:0 0 6px;color:#3c4043;font-size:14px}.ad .who{margin:0;color:#5a5f64;font-size:13px}.ad .who a{color:inherit;text-decoration:underline}
 .rowsec h2 .all{font-size:14px;margin-left:12px}
 .row{display:grid;grid-auto-flow:column;grid-auto-columns:min(78%,280px);gap:16px;overflow-x:auto;scroll-snap-type:x mandatory;scroll-padding:0 16px;margin:0 -16px;padding:0 16px 10px;overscroll-behavior-x:contain}
 .row>.v{scroll-snap-align:start;min-width:0}
 .how{border:1px solid #e1e3e6;border-radius:14px;padding:18px 20px;background:#f8f9fa;margin-top:8px}
-.how .cols{display:grid;grid-template-columns:repeat(3,1fr);gap:18px 28px}.how h3{font-size:15px;margin:0 0 6px}.how p{margin:0 0 8px;color:#3c4043;font-size:14px}
+.how .cols{display:grid;grid-template-columns:repeat(3,1fr);gap:18px 28px}.how .cols>div{min-width:0}.how h3{font-size:15px;margin:0 0 6px}.how p{margin:0 0 8px;color:#3c4043;font-size:14px}
 .how code{font:13px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace;background:#eceff1;border-radius:5px;padding:1px 5px;overflow-wrap:anywhere}
 .how pre{margin:6px 0 0;padding:10px 12px;border-radius:8px;background:#eceff1;overflow-x:auto;font-size:13px}.how pre code{background:none;padding:0;overflow-wrap:normal}
 .surprise{margin:14px 0 0;font-size:14px;text-align:center}
 @media (min-width:900px){.row{grid-auto-flow:row;grid-auto-columns:auto;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:22px 18px;overflow:visible;margin:0;padding:0;scroll-snap-type:none}}
 @media (max-width:760px){section.feat{grid-template-columns:1fr;gap:16px}.feat h2{font-size:24px}}
+@media (max-width:520px){.ad{grid-template-columns:1fr;gap:10px}}
 @media (max-width:899px){.how .cols{grid-template-columns:1fr}}
 @media (max-width:700px){header.top,.filters,main,footer.f{padding-left:16px;padding-right:16px}header.top{padding-top:14px}.home{padding:28px 16px 4px}.home .logo{font-size:36px}}
 :root{color-scheme:light dark}
@@ -124,7 +128,7 @@ body{color:#e6e8eb;background:#0f1115}a{color:#fb7185}
 .chip{background:#171a20;border-color:#2a2e35;color:#d2d5d9}.chip:hover{border-color:#4a4f58}
 .pill{border-color:#2a2e35;color:#d2d5d9}.pill:hover{border-color:#4a4f58}.pill.on{background:#3b1220;border-color:#9f1239;color:#fecdd3}
 .note{background:#2a1a0c;border-color:#7c3a12;color:#fdba74}
-.v .th{background-color:#23272e}
+.v .th,.ad .th{background-color:#23272e}.ad{border-color:#2a2e35}.ad h3 a{color:#e6e8eb}.ad p{color:#c4c8cd}.ad .who{color:#b4bac0}
 .srcb{background:#23272e;color:#c0c5ca}.srcb.archive{background:#13233f;color:#93c5fd}.srcb.peertube{background:#3b1220;color:#fda4af}.srcb.vimeo{background:#0c2f3a;color:#a5e4f3}.srcb.youtube{background:#3f1515;color:#fca5a5}.feat .eyebrow{color:#fb7185}.feat .who{color:#b4bac0}
 .pager button,.btn{border-color:#2a2e35}.pager button:hover,.btn:hover{border-color:#4a4f58}
 .btn.main{background:#e11d48;border-color:#e11d48;color:#fff}.btn.main:hover{background:#be123c}
@@ -165,16 +169,20 @@ const howItWorks = () =>
 const featuredCard = (r) =>
   r ? `<section class="feat" aria-labelledby="feat"><a class="th" href="${esc(watchPath(r))}" aria-label="Watch ${esc(r.title)}"><img src="${esc(r.thumbnail)}" alt="" referrerpolicy="no-referrer"><span class="dur">${esc(fmtDuration(r.duration))}</span></a><div><p class="eyebrow">Documentary of the day</p><h2 id="feat"><a href="${esc(watchPath(r))}">${esc(r.title)}</a></h2><p>${esc(r.snippet)}</p><p class="who">${esc([r.channel, fmtDate(r.published)].filter(Boolean).join(' · '))}</p><a class="btn main" href="${esc(watchPath(r))}">${ICON.play(16)}Watch</a></div></section>` : '';
 
+// A partner's card from the ad exchange, or ours (src/ad.js). It is on the home page only, never by somebody's video.
+const adCard = (c) =>
+  c ? `<aside class="ad" aria-label="${esc(c.label)}"><a class="th" href="${esc(c.link)}" target="_blank" rel="sponsored noopener" tabindex="-1" aria-hidden="true"><img src="${esc(c.image)}" alt="" loading="lazy"></a><div><h3><a href="${esc(c.link)}" target="_blank" rel="sponsored noopener">${esc(c.title)}</a></h3><p>${esc(c.text)}</p><p class="who"><b>${esc(c.label)}</b> · ${esc(c.by)}${c.report ? ` · <a href="${esc(c.report)}" target="_blank" rel="noopener">Report</a>` : ''}</p></div></aside>` : '';
+
 const pickSections = (rows) => rows.map((r) => rowSection(r.title, r.note, r.results)).join('');
 
 // `fresh` are the newest videos of the catalogue that grows by itself (src/catalogue.js), empty when it could not be read.
 // `recommended` is a daily mix of the rest of that catalogue (src/recommend.js).
 // `picks` are our own rows (src/picks.js), always there. `topics` are the chips. `random` is injected so a test can pin the "Surprise me" link.
-export const homePage = ({ picks = [], fresh = [], recommended = [], featured = null, topics = TOPICS, random = Math.random } = {}) =>
+export const homePage = ({ picks = [], fresh = [], recommended = [], featured = null, topics = TOPICS, ad = null, random = Math.random } = {}) =>
   shell(
     'videos.flisk.si: search and watch open videos',
     `<div class="home">${logo(44)}${searchBox('', {}, true)}<p class="tag">Documentaries worth your time, picked by hand, new ones every day from channels we trust, and one box to search them all.</p><nav class="chips" aria-label="Topics">${topics.map((t) => `<a class="chip" href="${esc(topicPath(t))}">${esc(t)}</a>`).join('')}</nav><p class="surprise"><a href="${esc(topicPath(topics[Math.floor(random() * topics.length)]))}">Surprise me</a></p></div>` +
-      `<main>${featuredCard(featured)}${pickSections(picks.slice(0, 1))}${rowSection('Latest from channels we follow', 'updated through the day', fresh, { more: latestPath() })}${rowSection('Recommended today', 'a new mix every day', recommended, { event: 'recommended' })}${pickSections(picks.slice(1))}${howItWorks()}</main><footer class="f">${YOUTUBE_TERMS}</footer>`,
+      `<main>${featuredCard(featured)}${pickSections(picks.slice(0, 1))}${rowSection('Latest from channels we follow', 'updated through the day', fresh, { more: latestPath() })}${rowSection('Recommended today', 'a new mix every day', recommended, { event: 'recommended' })}${adCard(ad)}${pickSections(picks.slice(1))}${howItWorks()}</main><footer class="f">${YOUTUBE_TERMS}</footer>`,
   );
 
 const DUR_FILTERS = [[null, 'Any length'], ['short', 'Short (under 4 min)'], ['medium', 'Medium (4 to 20 min)'], ['long', 'Long (over 20 min)']];

@@ -6,6 +6,7 @@ Nothing is scraped. YouTube is used only through its official API, for a list of
 
 - **Our picks**: documentaries chosen by hand from publishers such as The New York Times Op-Docs, The New Yorker, Field of Vision and Aeon, in `src/picks.js`. They play in the publisher's own Vimeo player. Why these, and how a film gets in: [docs/adr](docs/adr).
 - **Channels we follow**: five small GitHub Actions (documentaries, science, short films, music, making) look at the YouTube and PeerTube channels in `src/feeds.js` through the day, and add what is new and a little of what is older to `catalogue.json` on the `catalogue` branch, which the site reads. They fill the "Latest" row and `/latest`, and are in search results. [ADR 0005](docs/adr/0005-the-catalogue-grows-by-itself.md) says why and how to add a channel, [ADR 0008](docs/adr/0008-each-kind-of-video-grows-on-its-own-schedule.md) how the groups and schedules work.
+- **One card from the ad exchange** ([flisk-sh/ads](https://github.com/flisk-sh/ads)) between two rows of the home page: a partner's, or ours. It is labelled and is never on a watch page. `src/ad.js`.
 - **PeerTube**, through [SepiaSearch](https://sepiasearch.org), the search engine of the federated PeerTube network.
 - **Internet Archive**, the `movies` collection, through its [advanced search](https://archive.org/advancedsearch.php).
 
