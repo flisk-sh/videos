@@ -25,9 +25,9 @@ How to add one:
 2. Open the film in an iframe with the attributes that `watchPage` uses, and press play. The oEmbed answer is not enough: "We Were the Scenery" has a perfect one, and its player says "This video has been removed in your country".
 3. Add the entry to its row in `src/picks.js`. The "New documentaries" and "Short films" rows stay newest first. `bun test` checks the shape, the order and that nothing is listed twice.
 
-Once a month, open the films in the "New" row and add what came out since. Move films older than about a year to another row or drop them. When a film stops playing, delete its entry.
+Once a month, play every film on our site, one at a time and by hand, and add what came out since. Move films older than about a year to another row or drop them. When a film stops playing, delete its entry.
 
 ## Consequences
 
 - Quality no longer depends on what was uploaded today, and a source that is down cannot empty the page.
-- This list only gets fresher when somebody does the monthly round. What comes in every day by itself is in [ADR 0005](0005-the-catalogue-grows-by-itself.md). The collector looks for films that are gone ([ADR 0006](0006-only-good-videos-get-in-and-stay-in.md)).
+- This list only gets fresher when somebody does the monthly round. What comes in every day by itself is in [ADR 0005](0005-the-catalogue-grows-by-itself.md). Nothing looks for films that are gone between two rounds ([ADR 0006](0006-only-good-videos-get-in-and-stay-in.md)).
