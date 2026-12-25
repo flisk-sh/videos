@@ -4,7 +4,8 @@ import { validHost, validId, httpsImage, pageNumber } from '../src/validate.js';
 import { embedUrl, embedOrigin, videoDetails } from '../src/watch.js';
 import { watchPath } from '../src/paths.js';
 import { similarSearch, titleAndTopics } from '../src/recommend.js';
-import { PICKS, searchPicks } from '../src/picks.js';
+import { PICKS } from '../src/picks.js';
+import { searchOurs } from '../src/search.js';
 import { fakeFetch, fakeCache, ARCHIVE, SEPIA, PEERTUBE_VIDEO } from './fakes.js';
 
 const UUID = 'ea93f187-4ac1-4d1a-acdb-5d9ff733563f';
@@ -277,7 +278,7 @@ describe('"More like this"', () => {
     expect(similarSearch(own, [own, ...others])).toEqual({ q: 'trains' });
     for (const film of PICKS) {
       const { q } = similarSearch(film, []);
-      expect([film.title, q, searchPicks(q).filter((p) => p.id !== film.id).length > 3]).toEqual([film.title, q, true]);
+      expect([film.title, q, searchOurs(q).videos.filter((p) => p.id !== film.id).length > 3]).toEqual([film.title, q, true]);
     }
   });
   test('a video that is not ours is searched for by its title, everywhere; without a title there is no button', async () => {

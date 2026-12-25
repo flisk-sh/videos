@@ -1,9 +1,10 @@
 import { describe, expect, test } from 'bun:test';
 import { handle } from '../src/index.js';
-import { PICKS, pickRows, pickOfTheDay, searchPicks, findPick } from '../src/picks.js';
+import { PICKS, pickRows, pickOfTheDay, findPick } from '../src/picks.js';
 import { searchVideos, PICKS_FIRST } from '../src/sources.js';
 import { validHost, validId, httpsImage } from '../src/validate.js';
 import { watchPath } from '../src/paths.js';
+import { searchOurs } from '../src/search.js';
 import { fakeFetch } from './fakes.js';
 
 const run = (path, fetch = fakeFetch(), deps = {}) => handle(new Request(`https://videos.flisk.si${path}`), {}, { fetch, cache: null, ...deps });
@@ -42,6 +43,8 @@ describe('home page', () => {
     expect(pickOfTheDay(now + 86400000).id).not.toBe(pickOfTheDay(now).id);
   });
 });
+
+const searchPicks = (q) => searchOurs(q).videos;
 
 describe('search', () => {
   test('matches whole words or their beginnings, without accents, in title, channel and topics', () => {
