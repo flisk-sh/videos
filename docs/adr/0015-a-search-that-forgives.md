@@ -5,11 +5,11 @@
 
 ## Context
 
-A search of our own videos wants every word to begin a word of the title, channel or topics. On the catalogue of 2026-12-25 (58 picks, 97 collected videos):
+A search of our own videos wants every word to begin a word of the title, channel or topics. On the catalogue of 2026-12-25 (58 picks and about 100 collected videos):
 
-- "best documentary 2026", "world war 2", "cars", "trains" and "robots" find nothing, although there are three films about war and a whole channel that restores toy cars.
+- "best documentary 2026" and "world war 2" find nothing, although "documentary" alone finds dozens and "war" finds three.
 - The descriptions of collected videos are not searched at all.
-- "the" finds 97 videos, because it is treated like any other word.
+- "the" finds about 100 videos, because it is treated like any other word.
 - Results are not sorted by how well they match: our picks come first, then the newest.
 
 A page with nothing on it sends people away, or to the wider search, which nobody checks.

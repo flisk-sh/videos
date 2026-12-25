@@ -25,7 +25,7 @@ Put `icon.svg`, `icon-512.png`, `icon-16.png`, `favicon.ico`, `robots.txt` and `
 ## Consequences
 
 - A first visit costs one request in place of two, and a robot that only reads `robots.txt` costs none.
-- About 80 KB of pictures written as text leave the Worker's code.
+- About 110 KB of pictures written as text leave the Worker's code.
 - The local server (`scripts/dev.js`) has to serve the whole folder.
 - It does not stop a scraper. Each page that it asks for still runs the Worker.
 
