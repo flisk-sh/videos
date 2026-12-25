@@ -1,6 +1,6 @@
 # 0013. A shared link shows the video, and "More like this" finds more
 
-- Status: proposed
+- Status: accepted by the owner on 2026-12-25
 - Date: 2026-12-25
 
 ## Context
