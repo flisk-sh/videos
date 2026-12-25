@@ -6,7 +6,7 @@ import { cleanQuery, httpsImage, validHost, validId } from './validate.js';
 import { originalUrl } from './watch.js';
 import { groupOf } from './feeds.js';
 import { matcher } from './picks.js';
-import { goodEnough } from './quality.js';
+import { aboutOf, goodEnough } from './quality.js';
 
 export const LATEST_PAGE_SIZE = 60; // times MAX_PAGE is more than the collector keeps (LIMITS.total)
 
@@ -29,6 +29,7 @@ export function parseCatalogue(j) {
       published: v.published,
       url: originalUrl(v),
       snippet: clean(v.text, 200),
+      about: aboutOf(clean(v.text, 200)),
       topics: clean(v.topics, 200),
       group: groupOf(v.feed),
     });
