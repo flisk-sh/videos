@@ -2,6 +2,7 @@
 
 - Status: proposed (YouTube on hold: decided by the owner on 2026-12-25)
 - Date: 2026-12-25
+- Changed by: [ADR 0012](0012-seven-more-channels.md): music has two channels, and public domain films may come from a collection
 - Changes: ADR 0001 and 0002 (picks were documentaries only), ADR 0005 and 0008 (YouTube channels)
 
 ## Context

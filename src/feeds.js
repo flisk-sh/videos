@@ -28,6 +28,8 @@ export const FEEDS = [
   { key: 'bbc-earth', group: 'documentaries', type: 'youtube', channel: 'UCwmZiChSryoWQCZMIQezgTg', topics: 'documentary nature animals', length: 'medium' },
   { key: 'aeon-video', group: 'documentaries', type: 'youtube', channel: 'UC88WrCBH7BJi1je9q5AMf4Q', topics: 'documentary philosophy art culture', length: 'medium' },
   { key: 'vpro-documentary', group: 'documentaries', type: 'peertube', host: 'peertube.beeldengeluid.nl', channel: 'vpro_documentary', topics: 'documentary society city travel' },
+  // Documentaries that NASA made, in the public domain. Not the maker's own channel, and why that is fine here: docs/adr/0012.
+  { key: 'nasa-films', group: 'documentaries', type: 'peertube', host: 'fedi.video', channel: 'space', topics: 'documentary space history science technology' },
 
   { key: 'pbs-eons', group: 'science', type: 'youtube', channel: 'UCzR-rom72PHN9Zg7RML9EbA', topics: 'science nature history dinosaurs', length: 'medium' },
   { key: 'pbs-space-time', group: 'science', type: 'youtube', channel: 'UC7_gcs09iThXybpVgjHZ_7g', topics: 'science space physics', length: 'medium' },
@@ -36,6 +38,9 @@ export const FEEDS = [
   { key: 'mind-of-the-universe', group: 'science', type: 'peertube', host: 'peertube.beeldengeluid.nl', channel: 'themindoftheuniverse', topics: 'science space physics biology documentary interview' },
   { key: 'linux-experiment', group: 'science', type: 'peertube', host: 'tilvids.com', channel: 'thelinuxexperiment_channel', topics: 'technology linux software news', skip: /\bnews$/i, offHome: true },
   { key: 'oh-the-urbanity', group: 'science', type: 'peertube', host: 'video.canadiancivil.com', channel: 'urbanism', topics: 'city travel society' },
+  { key: 'shifter', group: 'science', type: 'peertube', host: 'video.canadiancivil.com', channel: 'shifter_cycling', topics: 'city travel society cycling', offHome: /\b(gifts?|buy(ing)?|choosing|mirrors?|sweat)\b/i },
+  { key: 'premodernist', group: 'science', type: 'peertube', host: 'tube.kockatoo.org', channel: 'premodernist_history', topics: 'history society education' },
+  { key: 'vecinos', group: 'science', type: 'peertube', host: 'tilvids.com', channel: 'vecinoshistory_channel', topics: 'history society culture education' },
   // Veronica moved from the second address to the first; the older videos are still at the second.
   { key: 'veronica-explains-makertube', group: 'science', type: 'peertube', host: 'makertube.net', channel: 'veronicaexplains', topics: 'technology linux computers history', offHome: LINUX_HELP },
   { key: 'veronica-explains', movedTo: 'veronica-explains-makertube', group: 'science', type: 'peertube', host: 'tilvids.com', channel: 'veronicaexplains_channel', topics: 'technology linux computers history', offHome: LINUX_HELP },
@@ -55,8 +60,12 @@ export const FEEDS = [
   // KEXP puts up every song on its own as well: only the whole session is for us.
   { key: 'kexp', group: 'music', type: 'youtube', channel: 'UC3I2GFN_F8WudD_2jUZbojA', topics: 'music live concert', skip: /^(?!.*full performance)/i },
   { key: 'cercle', group: 'music', type: 'youtube', channel: 'UCPKT_csvP72boVX0XrMtagQ', topics: 'music live concert electronic travel' },
+  // NHAM also publishes music videos, talks and samples of albums: only live music is for us.
+  { key: 'nham', group: 'music', type: 'peertube', host: 'spectra.video', channel: 'nham_official', topics: 'music live concert', skip: /^(?!.*(\bin concert\b|nhamfest|\blive\b|knobilive))/i },
+  { key: 'graham-dunning', group: 'music', type: 'peertube', host: 'makertube.net', channel: 'dunningmakes', topics: 'music electronic making craft', skip: /\bphd\b/i },
 
   { key: 'ancient', group: 'making', type: 'peertube', host: 'makertube.net', channel: 'ancient', topics: 'technology craft science making' },
+  { key: 'belgian-diecast', group: 'making', type: 'peertube', host: 'makertube.net', channel: 'belgian_diecast_restorations', topics: 'craft making restoration cars' },
   { key: 'blender-studio', group: 'making', type: 'peertube', host: 'video.blender.org', channel: 'blender_studio', topics: 'animation film art making', skip: /\b(studio|production) log\b/i, offHome: true },
   { key: 'practical-engineering', group: 'making', type: 'youtube', channel: 'UCMOqf8ab-42UUQIdVoKwjlQ', topics: 'engineering technology construction', length: 'medium' },
   { key: 'real-engineering', group: 'making', type: 'youtube', channel: 'UCR1IuLEqb6UEA_zQ81kwXfg', topics: 'engineering technology history', length: 'medium' },
