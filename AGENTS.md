@@ -22,3 +22,15 @@ videos.flisk.si: a Cloudflare Worker (`src/index.js`) that searches open video s
   - The home page has one card from the ad exchange (`src/ad.js`, [flisk-sh/ads](https://github.com/flisk-sh/ads)). Its picture may come only from the exchange's own host. Never put it on `/watch`: the videos and players are not ours.
   - Remote strings are text: titles, channels and descriptions are cleaned, capped and passed through `esc()`. URLs we print (original page, embed) are built from validated parts, not copied from a response.
   - The watch page makes one request to the video's own host (`https://<host>/api/v1/videos/<id>`, redirects not followed) or to the Archive, and none for one of our picks (besides the catalogue file, kept ten minutes); a bad host cannot be steered to another path or location.
+
+<!-- gel:principles:start -->
+## Flisk principles
+
+These hold for every Flisk repository. This repository's own documents win where they differ.
+
+- Before you change what a person sees, or decide what to build: [product principles](https://github.com/flisk-sh/.github/blob/main/docs/PRODUCT.md) and [design principles](https://github.com/flisk-sh/.github/blob/main/docs/DESIGN.md).
+- Before you add or judge a security measure: the [threat model](https://github.com/flisk-sh/.github/blob/main/docs/SECURITY.md). It says what we accept, too.
+- Before you open a pull request: run `/code-review` on the change and check the result in the running product ([why](https://github.com/flisk-sh/.github/blob/main/docs/adr/0009-claude-reviews-and-the-merge-job-approves.md)).
+
+GEL writes this block. Change it [in flisk-sh/gel](https://github.com/flisk-sh/gel/blob/main/lib/batch/principles.mjs).
+<!-- gel:principles:end -->
