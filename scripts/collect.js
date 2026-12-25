@@ -78,10 +78,20 @@ function youtubeEntry(feed, x) {
   });
 }
 
+// The picture of a PeerTube video. Since 8.1 a server lists them in `thumbnails`, and the two paths of before can be null. Of
+// the wide ones the smallest that fills a card, or the largest when all are smaller.
+const CARD_WIDTH = 640;
+export const peertubePicture = (host, x) => {
+  const all = (Array.isArray(x?.thumbnails) ? x.thumbnails : []).filter((t) => t?.width > 0 && httpsImage(t.fileUrl)).sort((a, b) => a.width - b.width);
+  const wide = all.filter((t) => t.width > t.height);
+  const some = wide.length ? wide : all;
+  const path = x?.previewPath || x?.thumbnailPath;
+  return httpsImage((some.find((t) => t.width >= CARD_WIDTH) ?? some.at(-1))?.fileUrl ?? (path && `https://${host}${path}`));
+};
+
 const peertubeEntry = (feed, x) => {
   if (x?.isLocal === false || x?.isLive || x?.nsfw) return null;
-  const image = x?.previewPath || x?.thumbnailPath;
-  return entry(feed, { id: x?.uuid, host: feed.host, title: x?.name, channel: x?.channel?.displayName, thumbnail: image && `https://${feed.host}${image}`, duration: x?.duration, published: iso(x?.publishedAt), text: x?.truncatedDescription });
+  return entry(feed, { id: x?.uuid, host: feed.host, title: x?.name, channel: x?.channel?.displayName, thumbnail: peertubePicture(feed.host, x), duration: x?.duration, published: iso(x?.publishedAt), text: x?.truncatedDescription });
 };
 
 // One adapter for each kind of source.
@@ -104,8 +114,8 @@ export const ADAPTERS = {
     async check(videos, { fetch }) {
       const out = new Map();
       await Promise.all(videos.map(async (v) => {
-        const { status } = await getJson(fetch, `https://${v.host}/api/v1/videos/${v.id}`);
-        if (status === 200) out.set(v.id, v);
+        const { status, data } = await getJson(fetch, `https://${v.host}/api/v1/videos/${v.id}`);
+        if (status === 200) out.set(v.id, v.thumbnail ? v : { ...v, thumbnail: peertubePicture(v.host, data) });
         else if ([401, 403, 404, 410].includes(status)) out.set(v.id, null);
       }));
       return out;
