@@ -21,3 +21,24 @@ export const weakTitle = (title, skip) => WEAK.some((r) => r.test(title)) || !!s
 export const isBlocked = ({ src, id }, list = BLOCKED) => list.some((b) => b.src === src && b.id === id);
 // For an entry of the catalogue, which knows its channel by `feed`.
 export const goodEnough = (v) => !isBlocked(v) && !weakTitle(v.title, skips.get(v.feed));
+
+// Channels like to open a description with a sponsor, a link or a plea for support. Those words do not help anybody choose.
+const NOT_ABOUT = [
+  /https?:|www\.|\b[\w-]+\.(com|org|net|io|tv|xyz|sh|mom)\b/i,
+  /\b(sponsor(s|ed)?|patreon|patrons?|discount|coupon|merch|subscribe|sign up|buy|donat(e|ions?)|affiliate)\b|\d%/i,
+  /\b(check out|try out|grab a|help us|support (the|my|us|this)|get (a|access|the))\b/i,
+];
+const ABOUT_MAX = 120;
+// What a video is about, for its card: the sentences of the description before the first that is not about the video,
+// cut at a word. '' when it starts with one of those, or when too little is left to say anything.
+export function aboutOf(text) {
+  const sentences = String(text ?? '').trim().split(/(?<=[.!?])\s+/);
+  const end = sentences.findIndex((s) => NOT_ABOUT.some((r) => r.test(s)));
+  const about = sentences.slice(0, end < 0 ? undefined : end).join(' ');
+  if (about.length < 25) return '';
+  if (about.length <= ABOUT_MAX) return about;
+  const start = about.slice(0, ABOUT_MAX);
+  const space = start.lastIndexOf(' ');
+  const cut = (space < 0 ? start : start.slice(0, space)).replace(/[\s,;:–-]$/, '');
+  return /[.!?]$/.test(cut) ? cut : `${cut}…`;
+}
