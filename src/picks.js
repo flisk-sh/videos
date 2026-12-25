@@ -81,6 +81,7 @@ const toResult = ({ id, src = 'vimeo', title, channel, duration, published, thum
   published: `${published}T00:00:00.000Z`,
   url: src === 'vimeo' ? `https://vimeo.com/${id}` : `https://archive.org/details/${id}`,
   snippet: text,
+  about: text,
   badge,
   topics,
 });
