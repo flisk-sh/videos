@@ -109,7 +109,7 @@ section.rowsec{margin:0 0 30px}section.rowsec h2,.how h2{font-size:18px;line-hei
 .row{display:grid;grid-auto-flow:column;grid-auto-columns:min(78%,280px);gap:16px;overflow-x:auto;scroll-snap-type:x mandatory;scroll-padding:0 16px;margin:0 -16px;padding:0 16px 10px;overscroll-behavior-x:contain}
 .row>.v{scroll-snap-align:start;min-width:0}
 .how{border:1px solid #e1e3e6;border-radius:14px;padding:18px 20px;background:#f8f9fa;margin-top:8px}
-.how .cols{display:grid;grid-template-columns:repeat(3,1fr);gap:18px 28px}.how h3{font-size:15px;margin:0 0 6px}.how p{margin:0 0 8px;color:#3c4043;font-size:14px}
+.how .cols{display:grid;grid-template-columns:repeat(3,1fr);gap:18px 28px}.how .cols>div{min-width:0}.how h3{font-size:15px;margin:0 0 6px}.how p{margin:0 0 8px;color:#3c4043;font-size:14px}
 .how code{font:13px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace;background:#eceff1;border-radius:5px;padding:1px 5px;overflow-wrap:anywhere}
 .how pre{margin:6px 0 0;padding:10px 12px;border-radius:8px;background:#eceff1;overflow-x:auto;font-size:13px}.how pre code{background:none;padding:0;overflow-wrap:normal}
 .surprise{margin:14px 0 0;font-size:14px;text-align:center}
