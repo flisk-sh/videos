@@ -2,6 +2,7 @@
 
 - Status: accepted by the owner on 2026-12-25
 - Date: 2026-12-25
+- Changed by: [ADR 0008](0008-each-kind-of-video-grows-on-its-own-schedule.md): one run a group in place of one an hour, 66 searches a day in place of 72
 - Changes: the live rows and live search results of ADR 0003, and which older videos ADR 0005 takes
 
 ## Context

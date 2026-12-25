@@ -1,9 +1,10 @@
-// The catalogue that grows by itself: scripts/collect.js writes catalogue.json to the `catalogue` branch every hour, and
+// The catalogue that grows by itself: scripts/collect.js writes catalogue.json to the `catalogue` branch many times a day, and
 // the site reads it from there (docs/adr/0005). No deploy when a video is added, and no page depends on it: when the
 // file cannot be read, the row, the matches and the page of new videos are simply empty.
 import { cached, clean, getJson } from './sources.js';
 import { cleanQuery, httpsImage, validHost, validId } from './validate.js';
 import { originalUrl } from './watch.js';
+import { groupOf } from './feeds.js';
 import { matcher } from './picks.js';
 import { goodEnough } from './quality.js';
 
@@ -29,6 +30,7 @@ export function parseCatalogue(j) {
       url: originalUrl(v),
       snippet: clean(v.text, 200),
       topics: clean(v.topics, 200),
+      group: groupOf(v.feed),
     });
   }
   return out;
@@ -49,7 +51,8 @@ export function searchCatalogue(q, videos) {
   return videos.filter((v) => matches(`${v.title} ${v.channel} ${v.topics}`));
 }
 
-export function latestPage(videos, page) {
+export function latestPage(all, { group = null, page }) {
+  const videos = group ? all.filter((v) => v.group === group) : all;
   const from = (page - 1) * LATEST_PAGE_SIZE;
-  return { results: videos.slice(from, from + LATEST_PAGE_SIZE), hasMore: videos.length > from + LATEST_PAGE_SIZE, page };
+  return { results: videos.slice(from, from + LATEST_PAGE_SIZE), hasMore: videos.length > from + LATEST_PAGE_SIZE, group, page };
 }

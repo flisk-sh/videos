@@ -1,0 +1,21 @@
+# New videos for the group "music" in src/feeds.js, twice a day. The times are apart from those of the other groups, because
+# all of them write one branch. The schedule of every group, and why: docs/adr/0008
+name: 'Grow: music'
+
+on:
+  schedule:
+    - cron: '53 8,20 * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  grow:
+    name: Grow
+    permissions:
+      contents: write
+    uses: ./.github/workflows/collect.yml
+    with:
+      group: music
+    secrets:
+      YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}

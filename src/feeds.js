@@ -2,31 +2,59 @@
 // a channel publishes can end up on the site, so a channel gets in only when we would recommend all of it.
 // Remove a line and its videos leave the site at the collector's next run.
 //   key     never changes once it is used: the collector keeps its place in the channel under this name
+//   group   the kind of video. Each group has its own schedule (.github/workflows/grow-<group>.yml) and its own room
 //   topics  extra search words for every video of the channel
 //   skip    a weak series of this channel, by title (optional). Trailers, Q&As and the like are left out for all: src/quality.js
 //   length  YouTube only: which of its older videos to look for, 'long' (over 20 minutes, the default) or 'medium' (4 to 20)
 
+export const GROUPS = { documentaries: 'Documentaries', science: 'Science and ideas', films: 'Short films', music: 'Live music', making: 'How things are made' };
+
 // YouTube channels are named by their id, which stays the same when a channel renames itself. Each was looked up by hand.
 export const FEEDS = [
-  { key: 'dw-documentary', type: 'youtube', channel: 'UCW39zufHfsuGgpLviKh297Q', topics: 'documentary society' },
-  { key: 'arte-documentary', type: 'youtube', channel: 'UCVogAsASqbceBmQMi1WA39g', topics: 'documentary culture society' },
-  { key: 'frontline', type: 'youtube', channel: 'UC3ScyryU9Oy9Wse3a8OAmYQ', topics: 'documentary investigation politics' },
-  { key: 'nova', type: 'youtube', channel: 'UCjHz5SVHeMT0AViCYZvsGDA', topics: 'documentary science' },
-  { key: 'free-documentary', type: 'youtube', channel: 'UCijcd0GR0fkxCAZwkiuWqtQ', topics: 'documentary' },
-  { key: 'free-documentary-nature', type: 'youtube', channel: 'UCQtW2oz8ec8pHjjxawujNjg', topics: 'documentary nature animals' },
-  { key: 'free-documentary-history', type: 'youtube', channel: 'UCsgPO6cNV0wBG-Og3bUZoFA', topics: 'documentary history' },
-  { key: 'timeline', type: 'youtube', channel: 'UC88lvyJe7aHZmcvzvubDFRg', topics: 'documentary history' },
-  { key: 'real-stories', type: 'youtube', channel: 'UCu4XcDBdnZkV6-5z2f16M0g', topics: 'documentary people society' },
-  { key: 'bbc-earth', type: 'youtube', channel: 'UCwmZiChSryoWQCZMIQezgTg', topics: 'documentary nature animals', length: 'medium' },
-  { key: 'aeon-video', type: 'youtube', channel: 'UC88WrCBH7BJi1je9q5AMf4Q', topics: 'documentary philosophy art culture', length: 'medium' },
-  { key: 'pbs-eons', type: 'youtube', channel: 'UCzR-rom72PHN9Zg7RML9EbA', topics: 'science nature history dinosaurs', length: 'medium' },
-  { key: 'pbs-space-time', type: 'youtube', channel: 'UC7_gcs09iThXybpVgjHZ_7g', topics: 'science space physics', length: 'medium' },
-  { key: 'kurzgesagt', type: 'youtube', channel: 'UCsXVk37bltHxD1rDPwtNM8Q', topics: 'science animation space', length: 'medium' },
-  { key: 'veritasium', type: 'youtube', channel: 'UCHnyfMqiRRG1u-2MsSQLbXA', topics: 'science education technology', length: 'medium' },
-  { key: 'mind-of-the-universe', type: 'peertube', host: 'peertube.beeldengeluid.nl', channel: 'themindoftheuniverse', topics: 'science space physics biology documentary interview' },
-  { key: 'vpro-documentary', type: 'peertube', host: 'peertube.beeldengeluid.nl', channel: 'vpro_documentary', topics: 'documentary society city travel' },
-  { key: 'blender-open-movies', type: 'peertube', host: 'video.blender.org', channel: 'blender_open_movies', topics: 'animation film art making' },
-  { key: 'blender-studio', type: 'peertube', host: 'video.blender.org', channel: 'blender_studio', topics: 'animation film art making', skip: /\b(studio|production) log\b/i },
-  { key: 'linux-experiment', type: 'peertube', host: 'tilvids.com', channel: 'thelinuxexperiment_channel', topics: 'technology linux software news', skip: /\bnews$/i },
-  { key: 'veronica-explains', type: 'peertube', host: 'tilvids.com', channel: 'veronicaexplains_channel', topics: 'technology linux computers history' },
+  { key: 'dw-documentary', group: 'documentaries', type: 'youtube', channel: 'UCW39zufHfsuGgpLviKh297Q', topics: 'documentary society' },
+  { key: 'arte-documentary', group: 'documentaries', type: 'youtube', channel: 'UCVogAsASqbceBmQMi1WA39g', topics: 'documentary culture society' },
+  { key: 'frontline', group: 'documentaries', type: 'youtube', channel: 'UC3ScyryU9Oy9Wse3a8OAmYQ', topics: 'documentary investigation politics' },
+  { key: 'nova', group: 'documentaries', type: 'youtube', channel: 'UCjHz5SVHeMT0AViCYZvsGDA', topics: 'documentary science' },
+  { key: 'free-documentary', group: 'documentaries', type: 'youtube', channel: 'UCijcd0GR0fkxCAZwkiuWqtQ', topics: 'documentary' },
+  { key: 'free-documentary-nature', group: 'documentaries', type: 'youtube', channel: 'UCQtW2oz8ec8pHjjxawujNjg', topics: 'documentary nature animals' },
+  { key: 'free-documentary-history', group: 'documentaries', type: 'youtube', channel: 'UCsgPO6cNV0wBG-Og3bUZoFA', topics: 'documentary history' },
+  { key: 'timeline', group: 'documentaries', type: 'youtube', channel: 'UC88lvyJe7aHZmcvzvubDFRg', topics: 'documentary history' },
+  { key: 'real-stories', group: 'documentaries', type: 'youtube', channel: 'UCu4XcDBdnZkV6-5z2f16M0g', topics: 'documentary people society' },
+  { key: 'bbc-earth', group: 'documentaries', type: 'youtube', channel: 'UCwmZiChSryoWQCZMIQezgTg', topics: 'documentary nature animals', length: 'medium' },
+  { key: 'aeon-video', group: 'documentaries', type: 'youtube', channel: 'UC88WrCBH7BJi1je9q5AMf4Q', topics: 'documentary philosophy art culture', length: 'medium' },
+  { key: 'vpro-documentary', group: 'documentaries', type: 'peertube', host: 'peertube.beeldengeluid.nl', channel: 'vpro_documentary', topics: 'documentary society city travel' },
+
+  { key: 'pbs-eons', group: 'science', type: 'youtube', channel: 'UCzR-rom72PHN9Zg7RML9EbA', topics: 'science nature history dinosaurs', length: 'medium' },
+  { key: 'pbs-space-time', group: 'science', type: 'youtube', channel: 'UC7_gcs09iThXybpVgjHZ_7g', topics: 'science space physics', length: 'medium' },
+  { key: 'kurzgesagt', group: 'science', type: 'youtube', channel: 'UCsXVk37bltHxD1rDPwtNM8Q', topics: 'science animation space', length: 'medium' },
+  { key: 'veritasium', group: 'science', type: 'youtube', channel: 'UCHnyfMqiRRG1u-2MsSQLbXA', topics: 'science education technology', length: 'medium' },
+  { key: 'mind-of-the-universe', group: 'science', type: 'peertube', host: 'peertube.beeldengeluid.nl', channel: 'themindoftheuniverse', topics: 'science space physics biology documentary interview' },
+  { key: 'linux-experiment', group: 'science', type: 'peertube', host: 'tilvids.com', channel: 'thelinuxexperiment_channel', topics: 'technology linux software news', skip: /\bnews$/i },
+  { key: 'veronica-explains', group: 'science', type: 'peertube', host: 'tilvids.com', channel: 'veronicaexplains_channel', topics: 'technology linux computers history' },
+  { key: 'ted-ed', group: 'science', type: 'youtube', channel: 'UCsooa4yRKGN_zEE8iknghZA', topics: 'science education history animation', length: 'medium' },
+  { key: 'royal-institution', group: 'science', type: 'youtube', channel: 'UCYeF244yNGuFefuFKqxIAXw', topics: 'science talk lecture physics' },
+  { key: 'smarter-every-day', group: 'science', type: 'youtube', channel: 'UC6107grRI4m0o2-emgoDnAA', topics: 'science engineering technology' },
+  { key: '3blue1brown', group: 'science', type: 'youtube', channel: 'UCYO_jab_esuFRV4b17AJtAw', topics: 'mathematics science education animation' },
+  { key: 'numberphile', group: 'science', type: 'youtube', channel: 'UCoxcjq-8xIDTYp3uz647V5A', topics: 'mathematics science education', length: 'medium' },
+  { key: 'great-art-explained', group: 'science', type: 'youtube', channel: 'UCePDFpCr78_qmVtpoB1Axaw', topics: 'art history painting education', length: 'medium' },
+
+  { key: 'blender-open-movies', group: 'films', type: 'peertube', host: 'video.blender.org', channel: 'blender_open_movies', topics: 'animation film art making' },
+  { key: 'omeleto', group: 'films', type: 'youtube', channel: 'UCTMt7iMWa7jy0fNXIktwyLA', topics: 'short film drama', length: 'medium' },
+  { key: 'dust', group: 'films', type: 'youtube', channel: 'UC7sDT8jZ76VLV1u__krUutA', topics: 'short film science fiction', length: 'medium' },
+  { key: 'short-of-the-week', group: 'films', type: 'youtube', channel: 'UCyp-EzJrdTOd9uNPvmdst-w', topics: 'short film animation drama', length: 'medium' },
+
+  { key: 'npr-music', group: 'music', type: 'youtube', channel: 'UC4eYXhJI4-7wSWc8UNRwD4A', topics: 'music live concert', length: 'medium' },
+  // KEXP puts up every song on its own as well: only the whole session is for us.
+  { key: 'kexp', group: 'music', type: 'youtube', channel: 'UC3I2GFN_F8WudD_2jUZbojA', topics: 'music live concert', skip: /^(?!.*full performance)/i },
+  { key: 'cercle', group: 'music', type: 'youtube', channel: 'UCPKT_csvP72boVX0XrMtagQ', topics: 'music live concert electronic travel' },
+
+  { key: 'blender-studio', group: 'making', type: 'peertube', host: 'video.blender.org', channel: 'blender_studio', topics: 'animation film art making', skip: /\b(studio|production) log\b/i },
+  { key: 'practical-engineering', group: 'making', type: 'youtube', channel: 'UCMOqf8ab-42UUQIdVoKwjlQ', topics: 'engineering technology construction', length: 'medium' },
+  { key: 'real-engineering', group: 'making', type: 'youtube', channel: 'UCR1IuLEqb6UEA_zQ81kwXfg', topics: 'engineering technology history', length: 'medium' },
+  { key: 'primitive-technology', group: 'making', type: 'youtube', channel: 'UCAL3JXZSzSm8AlZyD3nQdBA', topics: 'craft nature building technology', length: 'medium' },
+  { key: 'stuff-made-here', group: 'making', type: 'youtube', channel: 'UCj1VqrHhDte54oLgPG4xpuQ', topics: 'engineering technology craft' },
+  { key: 'the-b1m', group: 'making', type: 'youtube', channel: 'UC6n8I1UDTKP1IWjQMg6_TwA', topics: 'construction architecture engineering city', length: 'medium' },
 ];
+
+const BY_KEY = new Map(FEEDS.map((f) => [f.key, f]));
+export const groupOf = (key) => BY_KEY.get(key)?.group ?? null;

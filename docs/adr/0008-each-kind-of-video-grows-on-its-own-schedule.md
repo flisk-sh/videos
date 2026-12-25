@@ -1,0 +1,48 @@
+# 0008. Each kind of video grows on its own schedule
+
+- Status: proposed (the five groups: chosen by the owner on 2026-12-25)
+- Date: 2026-12-25
+- Builds on: ADR 0005 (the collector) and ADR 0006 (which videos are good enough)
+
+## Context
+
+The collector of ADR 0005 knew one kind of video and ran every hour. We want more kinds than documentaries, from more places, in separate CI jobs, without spending more minutes, and only good videos.
+
+Kinds differ. Documentary channels publish every day. A channel that builds things publishes once a month, and asking it 24 times a day is waste.
+
+## Decision
+
+Each channel in `src/feeds.js` belongs to a group. Each group has a small workflow with its own schedule. All of them call one shared workflow, `collect.yml`, so there is one collector to maintain.
+
+| Group | Workflow | Runs a day | Channels |
+| --- | --- | --- | --- |
+| Documentaries | `grow-documentaries.yml` | 12 | DW, ARTE, FRONTLINE, NOVA, BBC Earth, Timeline and others |
+| Science and ideas | `grow-science.yml` | 4 | Veritasium, Kurzgesagt, TED-Ed, Royal Institution, 3Blue1Brown and others |
+| Short films | `grow-films.yml` | 2 | Omeleto, DUST, Short of the Week, Blender |
+| Live music | `grow-music.yml` | 2 | NPR Music (Tiny Desk), KEXP full sessions, Cercle |
+| How things are made | `grow-making.yml` | 2 | Practical Engineering, Primitive Technology, The B1M and others |
+
+- **Minutes.** 22 runs a day, where the single hourly job had 24. The first run took 35 seconds. A test fails if the schedules add up to more than 24 or two start in the same minute.
+- **One writer at a time.** All groups write the one `catalogue` branch, so they share a concurrency lock, and the push is refused if the branch changed meanwhile.
+- **Fair room.** A group holds 400 videos. When it is full, its own oldest make room, so daily documentaries cannot push out the music. Five full groups are 2,000 videos, the size that ADR 0005 found safe for one file.
+- **Steady growth.** A run adds at most 10 videos. Which older ones, and how many per channel, is in ADR 0006. Only the first run of a group adds more (48), so that its page does not start bare.
+- **Quality comes first from the list.** Each channel was opened by hand, for who runs it, what it published last and how long its videos are. A channel that also publishes clips gets a `skip` rule: from KEXP only full performances come in. The rules that judge a single video are ADR 0006, and they hold for every group, because every video passes the same check in the collector.
+- **YouTube's search limit.** Looking up a channel's most watched videos is limited to 100 calls a day for all groups together. 22 runs with 3 each make 66, and the same test guards that.
+- The films we picked by hand are checked in the documentary runs only, one every two hours.
+- `/latest/<group>` shows one kind. It is in the path, so analytics can tell which kinds people open (ADR 0004).
+
+## Left out
+
+- CGMeetup: it collects other people's films.
+- COLORS: nearly everything is a single song, shorter than our five minutes.
+- Mahogany Sessions: the address we tried belongs to somebody else.
+- Internet Archive classics as a sixth group: the owner chose five. Old films are still found by the live search.
+
+## How to add a group
+
+Add it to `GROUPS` in `src/feeds.js`, give it channels, and copy a `grow-*.yml` with a free minute. `bun test` checks the rest.
+
+## Consequences
+
+- Something new in documentaries can take two hours to appear, where it took one.
+- Music has no channel outside YouTube, so it stays empty until the repository secret `YOUTUBE_API_KEY` exists. The runs without the key are green and say what they left out.

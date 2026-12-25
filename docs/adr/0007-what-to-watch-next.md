@@ -7,7 +7,7 @@
 
 A visitor who finished a video had one way on: the button "More like this", which opens a search. The home page shows the newest videos of the catalogue and our own picks, so a video of the catalogue that is no longer new was found only by searching or paging through `/latest`.
 
-We want recommendations to follow what people watch (ADR 0004). The site is still small. Its visits are spread over 100 videos and more each hour, so a handful of clicks would decide the order.
+We want recommendations to follow what people watch (ADR 0004). The site is still small. Its visits are spread over a hundred or so videos, with more every day, so a handful of clicks would decide the order.
 
 ## Decision
 
@@ -22,7 +22,7 @@ We want recommendations to follow what people watch (ADR 0004). The site is stil
 2. **"Recommended today" on the home page.** Twelve videos of the catalogue that are not in the "Latest" row, another mix each day (UTC), the same for everybody. Our picks are not in it, because the home page already shows all of them.
 3. **Clicks are counted** as the events `watch_next` and `recommended`, with the page they were made on.
 
-"More like this" stays: it searches the live sources too.
+"More like this" stays: it lists everything we have on a topic, with a way on to the open sources.
 
 Only our picks and the catalogue are recommended, never a live search result. So a video that the quality rules take out of the catalogue is no longer recommended either.
 

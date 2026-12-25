@@ -5,7 +5,7 @@ Hand-picked documentaries, and a search of open video sources, from the browser'
 Nothing is scraped. YouTube is used only through its official API, for a list of channels we chose.
 
 - **Our picks**: documentaries chosen by hand from publishers such as The New York Times Op-Docs, The New Yorker, Field of Vision and Aeon, in `src/picks.js`. They play in the publisher's own Vimeo player. Why these, and how a film gets in: [docs/adr](docs/adr).
-- **Channels we follow**: a GitHub Action looks at the YouTube and PeerTube channels in `src/feeds.js` every hour, and adds what is new and a little of what is older to `catalogue.json` on the `catalogue` branch, which the site reads. They fill the "Latest" row and `/latest`, and are in search results. [ADR 0005](docs/adr/0005-the-catalogue-grows-by-itself.md) says why, and how to add a channel.
+- **Channels we follow**: five small GitHub Actions (documentaries, science, short films, music, making) look at the YouTube and PeerTube channels in `src/feeds.js` through the day, and add what is new and a little of what is older to `catalogue.json` on the `catalogue` branch, which the site reads. They fill the "Latest" row and `/latest`, and are in search results. [ADR 0005](docs/adr/0005-the-catalogue-grows-by-itself.md) says why and how to add a channel, [ADR 0008](docs/adr/0008-each-kind-of-video-grows-on-its-own-schedule.md) how the groups and schedules work.
 - **PeerTube**, through [SepiaSearch](https://sepiasearch.org), the search engine of the federated PeerTube network.
 - **Internet Archive**, the `movies` collection, through its [advanced search](https://archive.org/advancedsearch.php).
 
@@ -23,7 +23,7 @@ What is on a page is in the path of its address, because Flisk Analytics counts 
 
 - `/watch/archive/<title>/<identifier>`, `/watch/vimeo/<title>/<number>`, `/watch/peertube/<title>/<host>/<id>`
 - `/watch/youtube/<title>/<id>`, only for videos in the catalogue
-- `/latest`, `/latest/page-2`
+- `/latest`, `/latest/music`, `/latest/music/page-2`
 - `/search/<words>`, then optionally the source (or `open`), the length and the page: `/search/world+war/archive/long/page-2`
 
 The older `/?q=`, `/watch?src=&id=` and a title that is missing or out of date redirect to these. `src/paths.js` is the only place that builds and reads them.
@@ -54,7 +54,7 @@ The site publishes an OpenSearch descriptor at `https://videos.flisk.si/opensear
 bun test
 bun run dev        # http://localhost:8803, live sources, no cache
 bun run check      # wrangler dry-run bundle
-bun scripts/collect.js <folder>   # one run of the collector, asks every channel once
+bun scripts/collect.js <folder> [group]   # one run of the collector, asks every channel (of the group) once
 ```
 
 The YouTube channels need a free YouTube Data API key in the repository secret `YOUTUBE_API_KEY` ([ADR 0005](docs/adr/0005-the-catalogue-grows-by-itself.md)). Without it the collector leaves them out.

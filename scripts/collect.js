@@ -1,8 +1,9 @@
 // The collector: looks at every channel in src/feeds.js, adds what is new and a little of what is older, and takes out
-// what is gone. .github/workflows/catalogue.yml runs it every hour on a checkout of the `catalogue` branch.
-//   YOUTUBE_API_KEY=... bun scripts/collect.js <folder>     reads and writes <folder>/catalogue.json and <folder>/state.json
+// what is gone. Each group of channels has a small workflow that runs it on a checkout of the `catalogue` branch
+// (.github/workflows/grow-*.yml). With a group, only its channels are asked for videos; the others keep theirs.
+//   YOUTUBE_API_KEY=... bun scripts/collect.js <folder> [group]     reads and writes <folder>/catalogue.json and <folder>/state.json
 // Without the key the YouTube channels are left out of the run. Why it works like this: docs/adr/0005-the-catalogue-grows-by-itself.md
-import { FEEDS } from '../src/feeds.js';
+import { FEEDS, GROUPS } from '../src/feeds.js';
 import { PICKS } from '../src/picks.js';
 import { isBlocked, weakTitle } from '../src/quality.js';
 import { clean, getJson } from '../src/sources.js';
@@ -10,11 +11,11 @@ import { httpsImage, validHost, validId } from '../src/validate.js';
 
 export const LIMITS = {
   perRun: 10, // added in one run, new and older together, so the site grows steadily
-  firstRun: 72, // when the catalogue is empty, or the page of new videos would start almost bare
+  firstRun: 48, // for a group with no videos yet, or its page would start almost bare
   olderPerFeed: { peertube: 1, youtube: 3 }, // of those, older videos from one channel (the first run shares its room out evenly instead)
   olderPages: 4, // only the most watched of a channel's older videos: this many pages of `list`
   startNew: 3, // a channel that we start to follow begins with this many of its newest videos
-  searches: 3, // YouTube channels asked for their most watched videos in one run: that call has its own limit of 100 a day
+  searches: 3, // YouTube channels asked for their most watched videos in one run: that call has its own limit of 100 a day, for all groups together
   list: 25, // videos in one answer of a channel
   minSeconds: 300,
   checks: { peertube: 10, youtube: 100 }, // known videos asked about again in one run: one request each, and one per 50
@@ -22,7 +23,7 @@ export const LIMITS = {
   strikes: 2, // a video leaves after this many checks in a row that say it is gone
   staleDays: 25, // YouTube's rules: what its API said may be kept for 30 days, then it is refreshed or deleted
   blockedIn: 10, // a video that may not be played in more countries than this is left out
-  total: 2000, // more than this and one file is the wrong place: see the ADR
+  perGroup: 400, // the oldest of a group make room for its new ones, so a busy group cannot push out another
 };
 const HOUR_MS = 3600000;
 const DAY_MS = 24 * HOUR_MS;
@@ -153,15 +154,19 @@ async function pickIsThere(p, { fetch }) {
   return status === 200 ? true : status === 404 ? false : null;
 }
 
+// The group whose runs also check our own picks; its workflow opens the issue.
+const PICKS_GROUP = 'documentaries';
+
 const rotate = (list, by) => list.map((_, i) => list[(i + by) % list.length]);
 
 // catalogue: { videos }; state: { since: { <feed>: date }, top: { <feed>: { page, at, n } | 'done' }, strikes: { <id>: n },
 // picks: { <id>: n } }. `since`: what came out after it is new. `top`: our place in the channel's most watched videos.
-// Returns new ones and a report. A channel that does not answer keeps its videos and its place; the others go on.
-export async function collect({ catalogue, state, feeds: all = FEEDS, picks = PICKS, now = Date.now(), fetch = globalThis.fetch, key = '' }) {
+// Returns new ones and a report. `group` limits the run to the channels of one group. A channel that does not answer keeps its videos and its place; the others go on.
+export async function collect({ catalogue, state, feeds: all = FEEDS, group = null, picks = PICKS, now = Date.now(), fetch = globalThis.fetch, key = '' }) {
   const ctx = { fetch, key };
   const usable = (f) => !ADAPTERS[f.type].needsKey || !!key;
-  const feeds = all.filter(usable);
+  const mine = all.filter((f) => !group || f.group === group);
+  const feeds = mine.filter(usable);
   const byKey = new Map(all.map((f) => [f.key, f]));
   const feedOf = (v) => byKey.get(v.feed);
   const before = catalogue?.videos ?? [];
@@ -173,11 +178,12 @@ export async function collect({ catalogue, state, feeds: all = FEEDS, picks = PI
   const since = followed(state?.since);
   const strikes = { ...state?.strikes };
   const failed = new Set();
-  const first = !videos.length;
+  const added = [];
+  const size = (g) => [...videos, ...added].filter((v) => feedOf(v).group === g).length;
+  const first = !videos.some((v) => mine.includes(feedOf(v)));
   let room = first ? LIMITS.firstRun : LIMITS.perRun;
   const share = (f) => (first ? Math.ceil(LIMITS.firstRun / Math.max(1, feeds.length)) : LIMITS.olderPerFeed[f.type]);
   const checked = new Date(now).toISOString();
-  const added = [];
   const take = (v) => { known.add(v.id); added.push({ ...v, checked }); room--; };
 
   // What is new: out since we started to follow the channel. All channels first, so older videos only get the room that is left.
@@ -200,7 +206,7 @@ export async function collect({ catalogue, state, feeds: all = FEEDS, picks = PI
   let searches = 0;
   for (const f of turns) {
     if (room <= 0) break;
-    if (failed.has(f.key) || top[f.key] === 'done' || videos.length + added.length >= LIMITS.total) continue;
+    if (failed.has(f.key) || top[f.key] === 'done' || size(f.group) >= LIMITS.perGroup) continue;
     if (f.type === 'youtube' && ++searches > LIMITS.searches) continue;
     const place = top[f.key] ?? { page: '', at: 0, n: 1 };
     const page = await ADAPTERS[f.type].popular(f, place.page, ctx);
@@ -218,8 +224,8 @@ export async function collect({ catalogue, state, feeds: all = FEEDS, picks = PI
   const seen = new Map();
   for (const [type, adapter] of Object.entries(ADAPTERS)) {
     if (adapter.needsKey && !key) continue;
-    const mine = videos.filter((v) => v.src === type).sort((a, b) => a.checked.localeCompare(b.checked));
-    const ask = [...new Set([...mine.filter((v) => strikes[v.id]), ...mine])].slice(0, LIMITS.checks[type]);
+    const ours = videos.filter((v) => v.src === type).sort((a, b) => a.checked.localeCompare(b.checked));
+    const ask = [...new Set([...ours.filter((v) => strikes[v.id]), ...ours])].slice(0, LIMITS.checks[type]);
     for (const [id, v] of await adapter.check(ask, ctx, feedOf)) {
       if (v) { delete strikes[id]; seen.set(id, { ...v, checked }); continue; }
       strikes[id] = (strikes[id] ?? 0) + 1;
@@ -229,19 +235,25 @@ export async function collect({ catalogue, state, feeds: all = FEEDS, picks = PI
   const stale = new Date(now - LIMITS.staleDays * DAY_MS).toISOString();
   const kept = videos.map((v) => seen.get(v.id) ?? v).filter((v) => !gone.has(v.id) && !(v.src === 'youtube' && v.checked < stale));
   const removed = before.length - kept.length;
-  videos = [...kept, ...added].sort(newestFirst).slice(0, LIMITS.total);
+  const count = new Map();
+  videos = [...kept, ...added].sort(newestFirst).filter((v) => {
+    const g = feedOf(v).group;
+    count.set(g, (count.get(g) ?? 0) + 1);
+    return count.get(g) <= LIMITS.perGroup;
+  });
   const here = new Set(videos.map((v) => v.id));
   for (const id of Object.keys(strikes)) if (!here.has(id)) delete strikes[id];
 
-  // One of our own picks each hour, and those that seemed gone last time. Only a report: they were chosen by hand.
+  // One of our own picks every two hours, in the runs of one group, and those that seemed gone last time. Only a report: they were chosen by hand.
   const pickStrikes = Object.fromEntries(Object.entries(state?.picks ?? {}).filter(([id]) => picks.some((p) => p.id === id)));
   const gonePicks = [];
-  for (const p of picks.filter((x, i) => pickStrikes[x.id] || i === hour % picks.length)) {
+  const turn = !group || group === PICKS_GROUP ? Math.floor(hour / 2) % picks.length : null;
+  for (const p of turn === null ? [] : picks.filter((x, i) => pickStrikes[x.id] || i === turn)) {
     const there = await pickIsThere(p, ctx);
     if (there) delete pickStrikes[p.id];
     if (there === false && (pickStrikes[p.id] = (pickStrikes[p.id] ?? 0) + 1) === LIMITS.pickStrikes) gonePicks.push(p);
   }
-  return { catalogue: { videos }, state: { since, top, strikes, picks: pickStrikes }, report: { added, removed, gonePicks, failed: [...failed], asked: feeds.length, left: all.length - feeds.length, total: videos.length } };
+  return { catalogue: { videos }, state: { since, top, strikes, picks: pickStrikes }, report: { added, removed, gonePicks, failed: [...failed], asked: feeds.length, left: mine.length - feeds.length, total: videos.length } };
 }
 
 // The workflow opens an issue for the "pick is gone" lines.
@@ -250,12 +262,13 @@ export const summary = ({ added, removed, gonePicks, failed, left, total }) =>
 
 if (import.meta.main) {
   const dir = process.argv[2];
-  if (!dir) throw new Error('usage: bun scripts/collect.js <folder>');
+  const group = process.argv[3] || null;
+  if (!dir || (group && !Object.hasOwn(GROUPS, group))) throw new Error(`usage: bun scripts/collect.js <folder> [${Object.keys(GROUPS).join('|')}]`);
   // A file that is there but broken must stop the run: starting over would throw the catalogue away.
   const read = async (name) => { const f = Bun.file(`${dir}/${name}`); return (await f.exists()) ? f.json() : null; };
-  const r = await collect({ catalogue: await read('catalogue.json'), state: await read('state.json'), key: process.env.YOUTUBE_API_KEY });
+  const r = await collect({ catalogue: await read('catalogue.json'), state: await read('state.json'), group, key: process.env.YOUTUBE_API_KEY });
   await Bun.write(`${dir}/catalogue.json`, `{"videos":[\n${r.catalogue.videos.map((v) => JSON.stringify(v)).join(',\n')}\n]}\n`);
   await Bun.write(`${dir}/state.json`, `${JSON.stringify(r.state, null, 1)}\n`);
   console.log(summary(r.report));
-  if (r.report.failed.length === r.report.asked) process.exit(1);
+  if (r.report.asked && r.report.failed.length === r.report.asked) process.exit(1);
 }

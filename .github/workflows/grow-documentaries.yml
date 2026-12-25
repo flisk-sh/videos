@@ -1,0 +1,39 @@
+# New videos for the group "documentaries" in src/feeds.js, every two hours. The times are apart from those of the other groups, because
+# all of them write one branch. The schedule of every group, and why: docs/adr/0008
+name: 'Grow: documentaries'
+
+on:
+  schedule:
+    - cron: '23 */2 * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  grow:
+    name: Grow
+    permissions:
+      contents: write
+    uses: ./.github/workflows/collect.yml
+    with:
+      group: documentaries
+    secrets:
+      YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
+
+  # These runs also check the films in src/picks.js (docs/adr/0006). A job of its own, so that only it may open issues.
+  report:
+    name: Report a pick that is gone
+    needs: grow
+    if: needs.grow.outputs.gone != ''
+    permissions:
+      issues: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          GONE: ${{ needs.grow.outputs.gone }}
+        run: |
+          printf '%s\n\nVimeo said three times that it does not have it. Open it once by hand, then delete its line in src/picks.js (docs/adr/0002).\n' "$GONE" > "$RUNNER_TEMP/gone.txt"
+          gh issue create --title 'A film in our picks is gone' --body-file "$RUNNER_TEMP/gone.txt"

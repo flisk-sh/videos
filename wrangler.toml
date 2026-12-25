@@ -12,7 +12,7 @@ directory = "./public"
 
 [vars]
 PUBLIC_ORIGIN = "https://videos.flisk.si"
-# Written every hour by .github/workflows/catalogue.yml (docs/adr/0005). Empty: the site works without it.
+# Written by .github/workflows/collect.yml (docs/adr/0005). Empty: the site works without it.
 CATALOGUE_URL = "https://raw.githubusercontent.com/flisk-sh/videos/catalogue/catalogue.json"
 
 # Local: bun run dev (port 8803). wrangler dev does not work under Bun.
