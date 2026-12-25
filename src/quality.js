@@ -37,6 +37,8 @@ export function aboutOf(text) {
   const about = sentences.slice(0, end < 0 ? undefined : end).join(' ');
   if (about.length < 25) return '';
   if (about.length <= ABOUT_MAX) return about;
-  const cut = about.slice(0, ABOUT_MAX).replace(/[\s,;:–-]*\s\S*$/, '');
+  const start = about.slice(0, ABOUT_MAX);
+  const space = start.lastIndexOf(' ');
+  const cut = (space < 0 ? start : start.slice(0, space)).replace(/[\s,;:–-]$/, '');
   return /[.!?]$/.test(cut) ? cut : `${cut}…`;
 }
