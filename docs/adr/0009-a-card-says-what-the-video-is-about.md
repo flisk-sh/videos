@@ -1,6 +1,6 @@
 # 0009. A card says what the video is about
 
-- Status: proposed
+- Status: accepted, live since 2026-12-25
 - Date: 2026-12-25
 
 ## Context

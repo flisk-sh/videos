@@ -8,7 +8,8 @@ import { PICKS } from './picks.js';
 
 export const NEXT_CARDS = 8;
 const DAY_MS = 86400000;
-const same = (a, b) => a.src === b.src && a.id === b.id;
+// A PeerTube id means something only on its own host: another server could claim one of our ids.
+export const same = (a, b) => a.src === b.src && a.id === b.id && (a.src !== 'peertube' || a.host === b.host);
 const wordsOf = (title) => String(title ?? '').toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean).join(' ');
 
 // FNV-1a: the same text always gives the same number, so an order made with it looks random but stays put.
@@ -48,6 +49,19 @@ export function homeRows(catalogue, now, n = HOME_CARDS) {
 // The title and topics of any video: ours are written down, and for another one the words of its title have to do. The title
 // is empty when nobody could tell it.
 export const titleAndTopics = (target, catalogue, title = '') => [...PICKS, ...catalogue].find((v) => same(v, target)) ?? { title, topics: wordsOf(title) };
+
+const ENOUGH = 4;
+// The search behind "More like this". A search wants every one of its words, so the title of one of our videos finds only
+// that video: the first of its topics that enough others have is asked for, or else the one that most have. What is not ours
+// has only its title, and that finds something only where anybody can upload. null: nothing to ask for.
+export function similarSearch(target, catalogue, title = '') {
+  const pool = [...PICKS, ...catalogue];
+  const own = pool.find((v) => same(v, target));
+  if (!own) return title ? { q: title, src: 'open' } : null;
+  const shared = [...topicsOf(own.topics)].map((t) => ({ t, n: pool.filter((v) => !same(v, target) && v.topics.split(' ').includes(t)).length }));
+  const best = shared.find((x) => x.n >= ENOUGH) ?? shared.sort((a, b) => b.n - a.n)[0];
+  return best ? { q: best.t } : null;
+}
 
 const YOURS_MAX = 300;
 // What "Because you watched" can choose from (public/watched.js): our picks and the newest of the catalogue that is for the

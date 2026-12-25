@@ -8,6 +8,7 @@
 import { cleanQuery, validHost, validId, httpsImage, inBucket, DURATIONS, MAX_PAGE } from './validate.js';
 import { searchPicks } from './picks.js';
 import { isBlocked } from './quality.js';
+import { channelOf } from './feeds.js';
 
 export const UA = 'flisk-videos/1.0 (https://videos.flisk.si)';
 export const PAGE_SIZE = 20;
@@ -237,7 +238,7 @@ export function spread(items, n = HOME_CARDS, per = 2) {
   const seen = new Map();
   const picked = new Set();
   items.forEach((r, i) => {
-    const k = `${r.host}|${r.channel}`;
+    const k = channelOf(r); // a channel that moved is still one channel
     if (picked.size < n && (seen.get(k) || 0) < per) {
       seen.set(k, (seen.get(k) || 0) + 1);
       picked.add(i);

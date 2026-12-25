@@ -214,7 +214,7 @@ describe('result page', () => {
   });
   test('filters are form buttons, not links a crawler can follow, and keep the query', async () => {
     const h = await (await run('/search/ljubljana/archive/short')).text();
-    const button = (path, on, label) => `<form class="go" action="${path}" method="get"><button class="pill${on ? ' on' : ''}" type="submit">${label}</button></form>`;
+    const button = (path, on, label) => `<form class="go" action="${path}" method="get"><button class="pill${on ? ' on' : ''}" type="submit"${on ? ' aria-current="true"' : ''}>${label}</button></form>`;
     expect(h).toContain(button('/search/ljubljana/archive', false, 'Any length')); // keeps the source
     expect(h).toContain(button('/search/ljubljana/archive/long', false, 'Long (over 20 min)'));
     expect(h).toContain(button('/search/ljubljana/short', false, 'Our videos')); // "All" is the default, so it is left out
@@ -329,7 +329,11 @@ describe('methods and routes', () => {
     expect(head.status).toBe(200);
     expect(await head.text()).toBe('');
     expect(head.headers.get('content-security-policy')).toBe(get.headers.get('content-security-policy'));
-    expect((await run('/nope')).status).toBe(404);
+    const none = await run('/nope');
+    expect(none.status).toBe(404);
+    expect(await none.text()).toContain('<a href="/">'); // a page with a way on, not two bare words
+    const api = await run('/api/nope');
+    expect([api.status, (await api.json()).error]).toEqual([404, 'not found, the API is /api/search?q=']);
   });
 });
 

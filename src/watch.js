@@ -1,7 +1,8 @@
 // What the watch page shows about one video: title, description, channel. One request to the video's own source, kept
 // 10 minutes in the Cache API.
 //   peertube: GET https://<host>/api/v1/videos/<id>   (the host was validated as a plain public hostname, the path is fixed,
-//             redirects are not followed, so the request cannot be steered anywhere else)
+//             redirects are not followed, so the request cannot be steered anywhere else). When it does not answer, what the
+//             catalogue says, if the video is there
 //   picks:    a film from src/picks.js needs no request, and a Vimeo id that is not there is not found: this site does not
 //             play any Vimeo video that somebody puts in the address
 //   youtube:  what the catalogue says (src/catalogue.js), and an id that is not there is not found either
@@ -55,11 +56,12 @@ export function parseArchiveDetails(j) {
 // { status: 'ok', video } | { status: 'notfound' } | { status: 'unavailable' } (the source did not answer: the player may still work)
 export async function videoDetails({ src, host, id }, { fetch = globalThis.fetch, cache = globalThis.caches?.default, catalogue = async () => [] } = {}) {
   const pick = findPick(src, id);
-  if (pick) return { status: 'ok', video: { title: pick.title, description: pick.snippet, channel: pick.channel, duration: pick.duration, views: null, published: pick.published, badge: pick.badge, similar: pick.topics.split(' ')[0] } };
-  if (src === 'youtube') {
-    const v = (await catalogue()).find((x) => x.src === src && x.id === id);
-    return v ? { status: 'ok', video: { title: v.title, description: v.snippet, channel: v.channel, duration: v.duration, views: null, published: v.published, similar: v.topics.split(' ').find((t) => t !== 'documentary') } } : { status: 'notfound' };
-  }
+  if (pick) return { status: 'ok', video: { title: pick.title, description: pick.snippet, channel: pick.channel, duration: pick.duration, views: null, published: pick.published, badge: pick.badge } };
+  const collected = async () => {
+    const v = (await catalogue()).find((x) => x.src === src && x.id === id && (src !== 'peertube' || x.host === host));
+    return v ? { status: 'ok', video: { title: v.title, description: v.snippet, channel: v.channel, duration: v.duration, views: null, published: v.published } } : null;
+  };
+  if (src === 'youtube') return (await collected()) ?? { status: 'notfound' };
   if (src === 'peertube') {
     const hit = await cached(cache, 'watch', { src, host, id }, async () => {
       const { status, data } = await getJson(fetch, `https://${host}/api/v1/videos/${id}`, { redirect: 'manual' });
@@ -67,7 +69,11 @@ export async function videoDetails({ src, host, id }, { fetch = globalThis.fetch
       const video = parsePeerTube(data);
       return video ? { video } : null;
     });
-    return !hit ? { status: 'unavailable' } : hit.notFound ? { status: 'notfound' } : { status: 'ok', video: hit.video };
+    if (!hit) { // a video we follow has its title also when its server is down, and the page still says that it did not answer
+      const known = await collected();
+      return known ? { ...known, silent: true } : { status: 'unavailable' };
+    }
+    return hit.notFound ? { status: 'notfound' } : { status: 'ok', video: hit.video };
   }
   if (src === 'archive' && validId('archive', id)) {
     const hit = await cached(cache, 'watch', { src, id }, async () => {

@@ -1,6 +1,6 @@
 # 0002. A film gets in by hand, and is checked first
 
-- Status: proposed
+- Status: accepted, live since 2026-12-25
 - Date: 2026-12-25
 
 ## Context

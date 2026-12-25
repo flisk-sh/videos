@@ -129,8 +129,8 @@ describe('the pages', () => {
     const h = await (await run(watchPath(film))).text();
     expect(h).toContain(`<img src="${film.thumbnail}" alt="" referrerpolicy="no-referrer"><iframe`);
     const id = '11111111-2222-4333-8444-555555555555';
-    const path = `/watch/peertube/x/tube.example.org/${id}`;
     const entry = { ...entries(1, 1)[0], id, src: 'peertube', host: 'tube.example.org', thumbnail: 'https://pictures.example.org/a.jpg' };
+    const path = watchPath(entry);
     const ours = await run(path, [entry]);
     expect(await ours.text()).toContain('<img src="https://pictures.example.org/a.jpg" alt="" referrerpolicy="no-referrer"><iframe');
     expect(ours.headers.get('content-security-policy')).toMatch(/img-src [^;]*https:\/\/pictures\.example\.org/);
