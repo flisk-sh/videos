@@ -1,7 +1,9 @@
 import { describe, expect, test } from 'bun:test';
 import { handle } from '../src/index.js';
-import { mixOfTheDay, NEXT_CARDS, watchNext } from '../src/recommend.js';
+import { homeRows, NEXT_CARDS, watchNext } from '../src/recommend.js';
 import { PICKS } from '../src/picks.js';
+import { parseCatalogue } from '../src/catalogue.js';
+import { forHome } from '../src/quality.js';
 import { watchPath } from '../src/paths.js';
 import { fakeFetch } from './fakes.js';
 
@@ -56,14 +58,53 @@ describe('watchNext', () => {
   });
 });
 
-test('mixOfTheDay is the same all day, another one tomorrow, and spreads the channels', () => {
-  const videos = entries(10, 10);
-  const today = mixOfTheDay(videos, NOW, 12);
-  expect(today).toHaveLength(12);
-  expect(perChannel(today)).toBeLessThanOrEqual(2);
-  expect(ids(mixOfTheDay(videos, NOW + 3600000, 12))).toEqual(ids(today));
-  expect(ids(mixOfTheDay(videos, NOW + DAY, 12))).not.toEqual(ids(today));
-  expect(mixOfTheDay([], NOW, 12)).toEqual([]);
+describe('homeRows', () => {
+  const video = (id, channel, days, over = {}) => ({ id, src: 'peertube', host: 'a.example.org', channel, title: `Film ${id}`, published: new Date(NOW - days * DAY).toISOString(), about: 'What it is about.', ...over });
+
+  test('the mix is the same all day, another one tomorrow, and at most two of a channel are in a row', () => {
+    const videos = entries(10, 10);
+    const { fresh, recommended } = homeRows(videos, NOW);
+    expect([fresh.length, recommended.length]).toEqual([12, 12]);
+    expect(perChannel(fresh)).toBeLessThanOrEqual(2);
+    expect(perChannel(recommended)).toBeLessThanOrEqual(2);
+    expect(recommended.filter((v) => fresh.includes(v))).toEqual([]);
+    expect(ids(homeRows(videos, NOW + 3600000).recommended)).toEqual(ids(recommended));
+    expect(ids(homeRows(videos, NOW + DAY).recommended)).not.toEqual(ids(recommended));
+    expect(homeRows([], NOW)).toEqual({ fresh: [], recommended: [] });
+  });
+  test('"Latest" has nothing older than a year, and a row stays short before it shows a third video of a channel', () => {
+    const { fresh, recommended } = homeRows([video('a', 'A', 1), video('b', 'A', 2), video('c', 'A', 3), video('d', 'B', 364), video('e', 'B', 366)], NOW);
+    expect(ids(fresh)).toEqual(['a', 'b', 'd']);
+    expect(ids(recommended).sort()).toEqual(['c', 'e']);
+  });
+  test('every channel shows one before any shows a second, and first the ones that say what they are about', () => {
+    const old = (id, channel, about) => video(id, channel, 500, { about });
+    const videos = [old('a1', 'A', ''), old('a2', 'A', ''), old('a3', 'A', 'Yes.'), old('b1', 'B', 'Yes.'), old('b2', 'B', 'Yes.'), old('c1', 'C', '')];
+    for (let day = 0; day < 9; day++) {
+      const row = homeRows(videos, NOW + day * DAY).recommended;
+      expect(row.map((v) => v.channel).slice(0, 3).sort()).toEqual(['A', 'B', 'C']);
+      expect(row[2].id).toBe('c1');
+      expect(ids(row)).toContain('a3');
+      expect(row).toHaveLength(5);
+    }
+  });
+  test('a channel that moved is one channel', () => {
+    const videos = ['veronica-explains-makertube', 'veronica-explains'].flatMap((feed, i) => [1, 2].map((n) => video(`${feed}${n}`, `Name ${i}`, i * 2 + n, { feed })));
+    expect(homeRows(videos, NOW).fresh).toHaveLength(2);
+  });
+  test('what is for people who already use the software stays off, and is still in the catalogue', () => {
+    const of = (feed, title) => forHome({ feed, title });
+    for (const [feed, title] of [
+      ['linux-experiment', 'Is Firefox getting GOOD again?'], ['blender-studio', 'cowboi_featurette'], ['veronica-explains', 'Learn the "ls" command!'],
+      ['veronica-explains-makertube', "Linux on a Mac (it's not going back)"], ['blender-open-movies', 'Making of CHARGE - Blender Open Movie'], ['blender-open-movies', 'Big Buck Bunny 60fps 4K'],
+    ]) expect([title, of(feed, title)]).toEqual([title, false]);
+    for (const [feed, title] of [
+      ['veronica-explains', 'Someone trashed this Bondi Blue iMac G3... can I fix it?'], ['blender-open-movies', 'Big Buck Bunny'], ['vpro-documentary', 'California Dreaming'], [undefined, 'Making of a city'],
+    ]) expect([title, of(feed, title)]).toEqual([title, true]);
+    const parsed = parseCatalogue({ videos: [{ ...entries(1, 1)[0], feed: 'linux-experiment', title: 'Is Firefox getting GOOD again?' }] });
+    expect(parsed).toHaveLength(1);
+    expect(homeRows(parsed, NOW)).toEqual({ fresh: [], recommended: [] });
+  });
 });
 
 describe('the pages', () => {

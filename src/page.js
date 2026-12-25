@@ -178,7 +178,7 @@ const adCard = (c) =>
 const pickSections = (rows) => rows.map((r) => rowSection(r.title, r.note, r.results)).join('');
 
 // `fresh` are the newest videos of the catalogue that grows by itself (src/catalogue.js), empty when it could not be read.
-// `recommended` is a daily mix of the rest of that catalogue (src/recommend.js).
+// `recommended` is a daily mix of the rest of that catalogue. homeRows() in src/recommend.js chooses both.
 // `picks` are our own rows (src/picks.js), always there. `topics` are the chips. `random` is injected so a test can pin the "Surprise me" link.
 export const homePage = ({ picks = [], fresh = [], recommended = [], featured = null, topics = TOPICS, ad = null, random = Math.random } = {}) =>
   shell(
