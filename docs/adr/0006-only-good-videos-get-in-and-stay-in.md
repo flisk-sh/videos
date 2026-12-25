@@ -67,7 +67,7 @@ Scored by impact, confidence and ease, 1 to 10 each, and multiplied. The six dec
 
 - Whoever adds a channel decides whether all of it is for the home page. A new video of a channel without `offHome` gets there by itself.
 
-- A search finds less until the catalogue is larger, above all until the YouTube key exists (ADR 0005). Topics with no match have no chip on the home page.
+- A search finds less until the catalogue is larger, above all until the YouTube key exists (ADR 0005). A topic with fewer than four videos has no chip on the home page (since 2026-12-25; before, one was enough, and "Cooking" opened a page with one film). It comes back by itself when there are four.
 - Title rules are blunt. They miss a weak video with a good title, and could skip a good film with an unlucky one. Both are fixed with one line.
 - "Most watched" favours what is old and popular. The new videos of every channel still come in first.
 - A pick that Vimeo takes down can show a dead player until the next monthly round. A film that is blocked only in some countries is found only by somebody there.

@@ -228,7 +228,7 @@ const card = (r, event = '') => {
   return `<article class="v"><a class="th" href="${esc(watchPath(r))}"${tag} aria-label="Watch ${esc(r.title)}">${r.thumbnail ? `<img src="${esc(r.thumbnail)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ''}${r.duration != null ? `<span class="dur">${esc(fmtDuration(r.duration))}</span>` : ''}${badge(r)}</a><h3><a href="${esc(watchPath(r))}"${tag}>${esc(r.title)}</a></h3>${r.about ? `<p class="about">${esc(r.about)}</p>` : ''}${r.channel ? `<p>${esc(r.channel)}</p>` : ''}<p>${esc([fmtViews(r.views, r.src === 'archive' ? 'download' : 'view'), fmtDate(r.published)].filter(Boolean).join(' · '))}</p><span class="srcb ${esc(r.src)}">${esc(siteName(r))}</span></article>`;
 };
 
-export function resultsPage({ q, src, dur, page, results, sources, hasMore, youtube = false }) {
+export function resultsPage({ q, src, dur, page, results, sources, hasMore, close = false, youtube = false }) {
   const f = { q, src, dur };
   const pill = (on, search, label) => searchButton(`pill${on ? ' on' : ''}`, search, esc(label), '', on);
   const filters = `<div class="filters"><div role="group" aria-label="Length"><span class="of" aria-hidden="true">Length</span>${DUR_FILTERS.map(([k, label]) => pill((dur || null) === k, { q, src, dur: k }, label)).join('')}</div><div role="group" aria-label="Source"><span class="of" aria-hidden="true">Source</span>${SRC_FILTERS.filter(([k]) => k !== 'youtube' || youtube || src === k).map(([k, label]) => pill(src === k, { q, src: k, dur }, label)).join('')}</div></div>`;
@@ -238,7 +238,7 @@ export function resultsPage({ q, src, dur, page, results, sources, hasMore, yout
   if (failed.length && alive.length) note = `<p class="note">${esc(failed.map((s) => SOURCE_NAMES[s]).join(' and '))} did not answer, so these are ${esc(alive.map((s) => SOURCE_NAMES[s]).join(' and '))} results only. Try again in a minute.</p>`;
   else if (failed.length) note = `<p class="note">${esc(failed.map((s) => SOURCE_NAMES[s]).join(' and '))} did not answer. Try again in a minute.</p>`;
   const body = results.length
-    ? `<p class="meta">${esc(countOf(results.length, 'video'))}${page > 1 ? `, page ${page}` : ''}</p><div class="grid">${results.map((r) => card(r)).join('')}</div>`
+    ? `<p class="meta">${esc(countOf(results.length, 'video'))}${page > 1 ? `, page ${page}` : ''}</p>${close ? '<p class="empty">Nothing here has all of these words. These come close.</p>' : ''}<div class="grid">${results.map((r) => card(r)).join('')}</div>`
     : failed.length && !alive.length
       ? ''
       : `<p class="empty"><b>No videos for “${esc(q)}”.</b> Try other words${dur || src !== 'all' ? ', or <a href="' + esc(searchPath({ q })) + '">clear the filters</a>' : ''}.</p>`;
