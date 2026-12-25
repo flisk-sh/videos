@@ -4,6 +4,7 @@ import { ICON_SVG } from './icon.js';
 import { SEARCH_LINK } from './opensearch.js';
 import { SOURCE_NAMES } from './sources.js';
 import { embedUrl, originalUrl } from './watch.js';
+import { GROUPS } from './feeds.js';
 import { latestPath, searchPath, watchPath } from './paths.js';
 
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -153,7 +154,7 @@ const rowSection = (title, note, results, more = '') =>
 
 const howItWorks = () =>
   `<section class="how" aria-labelledby="how"><h2 id="how">How it works</h2><div class="cols">` +
-  `<div><h3>Where results come from</h3><p>The documentaries at the top are chosen by hand from publishers such as The New York Times Op-Docs, The New Yorker and Aeon, and play in their own ${ext('https://vimeo.com', 'Vimeo')} player. Search results also come from ${ext('https://joinpeertube.org', 'PeerTube')}, found through ${ext('https://sepiasearch.org', 'SepiaSearch')}, and from the ${ext('https://archive.org/details/movies', 'Internet Archive')}. The latest videos are collected every hour from YouTube and PeerTube channels we chose.</p></div>` +
+  `<div><h3>Where results come from</h3><p>The documentaries at the top are chosen by hand from publishers such as The New York Times Op-Docs, The New Yorker and Aeon, and play in their own ${ext('https://vimeo.com', 'Vimeo')} player. Search results also come from ${ext('https://joinpeertube.org', 'PeerTube')}, found through ${ext('https://sepiasearch.org', 'SepiaSearch')}, and from the ${ext('https://archive.org/details/movies', 'Internet Archive')}. The latest videos are collected through the day from YouTube and PeerTube channels we chose.</p></div>` +
   `<div><h3>Add it as a search engine</h3><p>In Dia, Chrome or Edge: Settings, Search engine, Manage search engines, Add. Name <code>flisk videos</code>, shortcut <code>v</code>, URL <code>${esc(`${ORIGIN}/?q=%s`)}</code>. Then type <code>v</code>, a space and your search in the address bar.</p></div>` +
   `<div><h3>Use the API</h3><p>Public JSON, no key, CORS open.</p><pre><code>${esc(`curl '${ORIGIN}/api/search?q=ljubljana'`)}</code></pre></div>` +
   `</div></section>`;
@@ -171,7 +172,7 @@ export const homePage = ({ picks = [], fresh = [], featured = null, popular = nu
   shell(
     'videos.flisk.si: search and watch open videos',
     `<div class="home">${logo(44)}${searchBox('', {}, true)}<p class="tag">Documentaries worth your time, picked by hand, new ones every day from channels we trust, and one box to search them all with PeerTube and the Internet Archive.</p><nav class="chips" aria-label="Topics">${TOPICS.map((t) => `<a class="chip" href="${esc(topicPath(t))}">${esc(t)}</a>`).join('')}</nav><p class="surprise"><a href="${esc(topicPath(TOPICS[Math.floor(random() * TOPICS.length)]))}">Surprise me</a></p></div>` +
-      `<main>${featuredCard(featured)}${pickSections(picks.slice(0, 1))}${rowSection('Latest from channels we follow', 'updated every hour', fresh, latestPath())}${pickSections(picks.slice(1))}${rowSection('Popular on PeerTube', 'most watched documentaries this month', popular)}${rowSection('Classic films and shorts', 'from the Internet Archive', classics)}${howItWorks()}</main><footer class="f">${YOUTUBE_TERMS}</footer>`,
+      `<main>${featuredCard(featured)}${pickSections(picks.slice(0, 1))}${rowSection('Latest from channels we follow', 'updated through the day', fresh, latestPath())}${pickSections(picks.slice(1))}${rowSection('Popular on PeerTube', 'most watched documentaries this month', popular)}${rowSection('Classic films and shorts', 'from the Internet Archive', classics)}${howItWorks()}</main><footer class="f">${YOUTUBE_TERMS}</footer>`,
   );
 
 const DUR_FILTERS = [[null, 'Any length'], ['short', 'Short (under 4 min)'], ['medium', 'Medium (4 to 20 min)'], ['long', 'Long (over 20 min)']];
@@ -200,13 +201,15 @@ export function resultsPage({ q, src, dur, page, results, sources, hasMore }) {
 }
 
 // Everything in the catalogue, newest first, a page at a time. The pager is buttons, for the reason given at searchButton().
-export function latestVideosPage({ results, hasMore, page }) {
-  const to = (n, text) => `<form class="go" action="${esc(latestPath(n))}" method="get"><button type="submit">${text}</button></form>`;
+export function latestVideosPage({ results, hasMore, group, page }) {
+  const kinds = `<nav class="filters" aria-label="Kinds of videos"><div>${[[null, 'Everything'], ...Object.entries(GROUPS)].map(([k, name]) => `<a class="pill${group === k ? ' on' : ''}"${group === k ? ' aria-current="page"' : ''} href="${esc(latestPath({ group: k }))}">${esc(name)}</a>`).join('')}</div></nav>`;
+  const title = group ? GROUPS[group] : 'Latest from channels we follow';
+  const to = (n, text) => `<form class="go" action="${esc(latestPath({ group, page: n }))}" method="get"><button type="submit">${text}</button></form>`;
   const pager = page > 1 || hasMore ? `<nav class="pager" aria-label="Pages">${page > 1 ? to(page - 1, 'Newer videos') : ''}${hasMore ? to(page + 1, 'Older videos') : ''}</nav>` : '';
   const body = results.length ? `<div class="grid">${results.map(card).join('')}</div>` : '<p class="empty"><b>Nothing to show here right now.</b> Try again in a few minutes.</p>';
   return shell(
-    'Latest videos - videos.flisk.si',
-    `<header class="top">${logo(30)}${searchBox('')}</header><main><section class="rowsec"><h2>Latest from channels we follow<small>new videos are added every hour</small></h2></section>${body}${pager}</main><footer class="f">These videos come from YouTube and PeerTube channels we chose, and play in their own players. ${YOUTUBE_TERMS}</footer>`,
+    `${group ? `${GROUPS[group]}: latest videos` : 'Latest videos'} - videos.flisk.si`,
+    `<header class="top">${logo(30)}${searchBox('')}</header>${kinds}<main><section class="rowsec"><h2>${esc(title)}<small>new videos are added every day</small></h2></section>${body}${pager}</main><footer class="f">These videos come from YouTube and PeerTube channels we chose, and play in their own players. ${YOUTUBE_TERMS}</footer>`,
   );
 }
 

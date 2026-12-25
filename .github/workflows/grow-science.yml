@@ -1,0 +1,21 @@
+# New videos for the group "science" in src/feeds.js, four times a day. The times are apart from those of the other groups, because
+# all of them write one branch. The schedule of every group, and why: docs/adr/0008
+name: 'Grow: science'
+
+on:
+  schedule:
+    - cron: '41 1,7,13,19 * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  grow:
+    name: Grow
+    permissions:
+      contents: write
+    uses: ./.github/workflows/collect.yml
+    with:
+      group: science
+    secrets:
+      YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}

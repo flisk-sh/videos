@@ -3,7 +3,7 @@ import { describe, expect, test } from 'bun:test';
 import { collect, isoSeconds, LIMITS, summary } from '../scripts/collect.js';
 import { handle } from '../src/index.js';
 import { parseLatestPath } from '../src/paths.js';
-import { FEEDS } from '../src/feeds.js';
+import { FEEDS, GROUPS } from '../src/feeds.js';
 import { validHost } from '../src/validate.js';
 import { fakeFetch } from './fakes.js';
 
@@ -43,7 +43,7 @@ function world({ pt = [], yt = [], edit = {}, down = () => false } = {}) {
   };
   return w;
 }
-const run = (w, before, { feeds = [PT, YT], now = NOW, key = 'k' } = {}) => collect({ ...before, feeds, now, key, fetch: w.fetch });
+const run = (w, before, { feeds = [PT, YT], group, now = NOW, key = 'k' } = {}) => collect({ ...before, feeds, group, now, key, fetch: w.fetch });
 const titles = (r) => r.catalogue.videos.map((v) => v.title);
 const range = (a, b) => Array.from({ length: b - a }, (_, i) => a + i);
 
@@ -55,7 +55,7 @@ describe('the collector', () => {
     expect(r.report.added.length).toBeGreaterThan(20);
     for (let h = 1; h < 80; h++) {
       const next = await run(w, r, { now: NOW + h * HOUR });
-      expect(next.report.added.length).toBeLessThanOrEqual(2); // one older video per channel
+      expect(next.report.added.length).toBeLessThanOrEqual(2 * LIMITS.olderPerFeed);
       r = next;
     }
     expect(titles(r)).toHaveLength(120);
@@ -141,6 +141,47 @@ describe('the collector', () => {
     expect(titles(await run(w, await run(w, {}), { feeds: [PT] }))).toEqual(['Film 1']);
   });
 
+  test('a run for one group asks only its channels, and leaves the videos of the others alone', async () => {
+    const feeds = [{ ...PT, group: 'science' }, { ...YT, group: 'music' }];
+    const w = world({ pt: range(0, 5), yt: range(100, 105) });
+    let r = await run(w, {}, { feeds, group: 'science' });
+    expect(titles(r)).toHaveLength(5);
+    expect(w.calls.some((c) => c.url.includes('googleapis'))).toBe(false);
+    r = await run(w, r, { feeds, group: 'music', now: NOW + HOUR });
+    expect(r.report.added).toHaveLength(5); // a new group starts with a shelf too
+    expect(titles(r)).toHaveLength(10);
+    expect(Object.keys(r.state.older).sort()).toEqual(['pt', 'yt']);
+  });
+
+  test('a group that is full drops its own oldest, never another group’s', async () => {
+    const feeds = [{ ...PT, group: 'science' }, { ...YT, group: 'music' }];
+    const w = world({ pt: [1], yt: range(100, 100 + LIMITS.perGroup) });
+    const old = (n) => ({ feed: 'yt', src: 'youtube', id: ytId(n), host: 'www.youtube.com', title: `Doc ${n}`, channel: 'Docs', thumbnail: '', duration: 900, published: day(n), topics: 't', text: '', checked: new Date(NOW).toISOString() });
+    let r = await run(w, { catalogue: { videos: w.yt.map(old) } }, { feeds, group: 'science' });
+    expect(titles(r)).toHaveLength(LIMITS.perGroup + 1);
+    w.yt.push(900);
+    r = await run(w, r, { feeds, group: 'music', now: NOW + HOUR });
+    expect(titles(r)).toHaveLength(LIMITS.perGroup + 1);
+    expect(titles(r)).toContain('Doc 900');
+    expect(titles(r)).toContain('Film 1');
+    expect(titles(r)).not.toContain('Doc 100');
+  });
+
+  test('every group has channels and a workflow that names it, at a minute of its own', async () => {
+    const crons = [];
+    for (const g of Object.keys(GROUPS)) {
+      expect(FEEDS.some((f) => f.group === g)).toBe(true);
+      const yml = await Bun.file(`${import.meta.dir}/../.github/workflows/grow-${g}.yml`).text();
+      expect(yml).toContain(`group: ${g}\n`);
+      const [minute, hours] = /cron: '(\d+) (\S+) /.exec(yml).slice(1);
+      const list = hours.startsWith('*/') ? range(0, 24).filter((h) => h % +hours.slice(2) === 0) : hours.split(',').map(Number);
+      crons.push(...list.map((h) => h * 60 + +minute));
+    }
+    expect(new Set(crons).size).toBe(crons.length);
+    expect(crons.length).toBeLessThanOrEqual(24); // runs a day
+    expect(FEEDS.every((f) => Object.hasOwn(GROUPS, f.group))).toBe(true);
+  });
+
   test('isoSeconds', () => expect(['PT1H2M3S', 'PT45S', 'P1DT1H', 'P0D', 'x', null].map(isoSeconds)).toEqual([3723, 45, 90000, 0, 0, 0]));
 
   test('the list of channels is well-formed', () => {
@@ -194,7 +235,20 @@ describe('the pages', () => {
     expect(two).not.toContain('Doc 144');
     expect(two).toContain('action="/latest"');
     for (const bad of ['/latest/', '/latest/page-1', '/latest/page-02', '/latest/page-99', '/latest/x']) expect((await s.get(bad)).status).toBe(404);
-    expect(parseLatestPath('/latest/page-50')).toBe(50);
+    expect(parseLatestPath('/latest/page-50')).toEqual({ group: null, page: 50 });
+    expect(parseLatestPath('/latest/music/page-2')).toEqual({ group: 'music', page: 2 });
+    for (const bad of ['/latest/music/page-1', '/latest/constructor', '/latest/music/x']) expect(parseLatestPath(bad)).toBe(null);
+  });
+
+  test('/latest/<group> shows one kind, and names it', async () => {
+    const v = (feed, n) => ({ feed, src: 'youtube', id: ytId(n), host: 'www.youtube.com', title: `Doc ${n}`, channel: 'c', thumbnail: '', duration: 900, published: day(n), topics: 't', text: '' });
+    const s = await site({ videos: [v('kexp', 1), v('nova', 2)] });
+    const h = await (await s.get('/latest/music')).text();
+    expect(h).toContain('<h2>Live music');
+    expect(h).toContain('Doc 1');
+    expect(h).not.toContain('Doc 2');
+    expect(h).toContain('class="pill on" aria-current="page" href="/latest/music"');
+    expect((await s.get('/latest/nope')).status).toBe(404);
   });
 
   test('a YouTube video of the catalogue plays in the cookie-free player, which gets the referrer it asks for', async () => {

@@ -3,8 +3,9 @@
 //   /watch/<source>/<title-slug>/<id>             /watch/archive/from-the-ground-up/FromtheG1954
 //   /watch/peertube/<title-slug>/<host>/<id>      a PeerTube id only means something on its own host
 //   /search/<words>[/<source>][/<length>][/page-<n>]   /search/world+war/archive/long/page-2
-//   /latest[/page-<n>]                            videos from the channels we follow, newest first
+//   /latest[/<group>][/page-<n>]                  videos from the channels we follow, newest first
 // Nothing here touches the network, and nothing parsed here is trusted: the caller validates src, host and id.
+import { GROUPS } from './feeds.js';
 import { cleanQuery, pageNumber, DURATIONS, SOURCES } from './validate.js';
 
 // Analytics keeps the first 200 characters of a path. A slug of at most 80 (as encoded) leaves room for the id after it.
@@ -28,12 +29,13 @@ export function slug(title) {
 export const watchPath = (r) =>
   `/watch/${[r.src, slug(r.title), ...(r.src === 'peertube' ? [r.host] : []), r.id].map(encodeURIComponent).join('/')}`;
 
-export const latestPath = (page = 1) => (page > 1 ? `/latest/page-${page}` : '/latest');
-// The page number in such an address, or null when it is not one (page 1 has only the short address).
-export const parseLatestPath = (pathname) => {
-  const page = pageNumber(/^\/latest\/page-(\d+)$/.exec(pathname)?.[1] ?? '');
-  return page && latestPath(page) === pathname ? page : null;
-};
+export const latestPath = ({ group = null, page = 1 } = {}) => `/latest${group ? `/${group}` : ''}${page > 1 ? `/page-${page}` : ''}`;
+// { group, page } in such an address, or null when it is not one (page 1 has only the short address).
+export function parseLatestPath(pathname) {
+  const m = /^\/latest(?:\/([a-z]+))?(?:\/page-(\d+))?$/.exec(pathname);
+  const asked = m && { group: m[1] ?? null, page: pageNumber(m[2]) };
+  return asked?.page && (!asked.group || Object.hasOwn(GROUPS, asked.group)) && latestPath(asked) === pathname ? asked : null;
+}
 
 const segments = (pathname) => {
   try {
