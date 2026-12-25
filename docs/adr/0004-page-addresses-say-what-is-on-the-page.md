@@ -23,7 +23,7 @@ What a page shows is in its path.
 - **One address per video.** A missing or different title redirects to the current one, so views of a video are not spread over several rows. If the source does not answer, the address is left as it is.
 - **Titles are cut to 80 encoded characters.** Analytics keeps the first 200 characters of a path, and the id has to be among them.
 - **Search words are lowercase**, so "Space" and "space" are one row. The sources do not tell them apart.
-- **Old addresses keep working** and redirect: `/watch?src=&host=&id=`, `/?q=`, and the search box itself, because an HTML form can only write a query. The browser search engine entry stays `/?q=%s` for the people who already added it.
+- **Old addresses keep working** and redirect: `/watch?src=&host=&id=`, `/?q=`, and the search box itself, because an HTML form can only write a query. The browser search engine entry is `/search?q=%s`, like the search box (Dec 25, 2026). It was `/?q=%s`, which still works for the people who already added it, but a scraper comes in through that address, so it may get a browser check.
 - **302, not 301.** Titles change, and a browser keeps a 301 for good. These pages are `noindex`, so there is no ranking to pass on.
 - **Other parameters go along** in a redirect, so `utm_source` still names where a visit came from.
 - `/api/search` keeps its query: it is not a page and nobody's visit.
