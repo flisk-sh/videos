@@ -1,6 +1,5 @@
 // The pages of videos.flisk.si: home, results, watch. Server-rendered HTML, no framework, no build step. Every remote
 // string (titles, channels, descriptions, hosts) goes through esc(); nothing remote is ever put in as markup.
-import { ICON_SVG } from './icon.js';
 import { SEARCH_LINK } from './opensearch.js';
 import { SOURCE_NAMES } from './sources.js';
 import { embedUrl, originalUrl } from './watch.js';
@@ -53,7 +52,6 @@ export const WATCHED_JS = '/watched.js'; // public/watched.js
 // Before ANALYTICS: both wait for the page and then run in this order, and ours has to see a click first.
 const SCRIPT = `<script type="module" src="${WATCHED_JS}"></script>`;
 const ANALYTICS = '<script defer data-domain="videos.flisk.si" src="https://flisk.sh/a.js"></script>';
-const FAVICON = `data:image/svg+xml,${encodeURIComponent(ICON_SVG)}`;
 
 const CSS = `
 *{box-sizing:border-box}html,body{margin:0}h1,h2,h3{font-weight:450;letter-spacing:-.016em}body{font:15px/1.5 'Flisk Sans',system-ui,-apple-system,Segoe UI,sans-serif;color:#1f2328;background:#fff}
@@ -156,7 +154,7 @@ const oneLine = (text) => {
 };
 
 // `share` is what a shared link shows: { title, about, image, path }, each with a fallback.
-const shell = (title, body, { bar = true, noindex = false, script = false, share = {} } = {}) => `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title><meta name="description" content="${esc(share.about || ABOUT_US)}">${shareTags({ title, ...share, about: share.about || ABOUT_US })}${noindex ? '<meta name="robots" content="noindex">' : ''}<link rel="icon" href="${FAVICON}"><link rel="apple-touch-icon" href="/icon-512.png">${bar ? SEARCH_LINK : ''}${FONTS}<style>${CSS}</style>${script ? SCRIPT : ''}${ANALYTICS}</head><body>${BAR}${body}</body></html>`;
+const shell = (title, body, { bar = true, noindex = false, script = false, share = {} } = {}) => `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title><meta name="description" content="${esc(share.about || ABOUT_US)}">${shareTags({ title, ...share, about: share.about || ABOUT_US })}${noindex ? '<meta name="robots" content="noindex">' : ''}<link rel="icon" href="/icon.svg"><link rel="apple-touch-icon" href="/icon-512.png">${bar ? SEARCH_LINK : ''}${FONTS}<style>${CSS}</style>${script ? SCRIPT : ''}${ANALYTICS}</head><body>${BAR}${body}</body></html>`;
 
 const logo = (size) => `<a class="logo" href="/"><img src="/icon.svg" width="${size}" height="${size}" alt=""><b>videos<span>.</span>flisk</b></a>`;
 

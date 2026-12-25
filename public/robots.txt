@@ -1,0 +1,7 @@
+User-agent: *
+Allow: /$
+Disallow: /?
+Disallow: /search
+Disallow: /watch
+Disallow: /cards
+Disallow: /api/

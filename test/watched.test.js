@@ -76,7 +76,7 @@ describe('the pages', () => {
     expect(body.match(/data-key="/g)).toHaveLength(PICKS.length);
     expect(body).toContain('data-flisk-event="because_you_watched"');
     expect(body).toBe(await (await get('/cards')).text());
-    expect(await (await get('/robots.txt')).text()).toContain('Disallow: /cards');
+    expect(await Bun.file(new URL('../public/robots.txt', import.meta.url)).text()).toContain('Disallow: /cards');
   });
   test('the home page has the row empty and hidden, and may show every picture it can get', async () => {
     const res = await get('/');
