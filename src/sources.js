@@ -6,7 +6,8 @@
 // Each source gets at most one request per page view, its answer
 // is kept 10 minutes in the Cache API, and a source that fails never fails the page: the other one is shown.
 import { cleanQuery, validHost, validId, httpsImage, inBucket, DURATIONS, MAX_PAGE } from './validate.js';
-import { searchPicks } from './picks.js';
+import { PICKS } from './picks.js';
+import { searchOurs } from './search.js';
 import { isBlocked } from './quality.js';
 import { channelOf } from './feeds.js';
 
@@ -200,25 +201,29 @@ export const FOLLOWED_FIRST = 6;
 // { results, sources: { peertube, archive, vimeo, youtube } each 'ok' | 'failed' | 'skipped', hasMore, page }
 // src 'all' is everything of ours: the picks and the catalogue, no request to a live source. 'open' adds PeerTube and the
 // Internet Archive, where anybody can upload anything (docs/adr/0006).
-// `followed(q)` finds videos in the catalogue (PeerTube and YouTube).
+// `catalogue()` gives the videos of the channels we follow (PeerTube and YouTube). `close` is true when no video of ours has every
+// word and the results are those that have some of them (src/search.js). Only a search of ours alone does that.
 // vimeo is 'skipped' when no pick matches, and youtube when nothing in the catalogue does, so "every source failed" keeps its meaning.
-export async function searchVideos({ q, src = 'all', page = 1, dur = null }, { fetch = globalThis.fetch, cache = globalThis.caches?.default, followed = async () => [] } = {}) {
+export async function searchVideos({ q, src = 'all', page = 1, dur = null }, { fetch = globalThis.fetch, cache = globalThis.caches?.default, catalogue = async () => [] } = {}) {
   q = cleanQuery(q);
-  const matches = ['all', 'open', 'vimeo'].includes(src) ? searchPicks(q).filter((r) => inBucket(r.duration, dur)) : [];
+  const inLength = (r) => inBucket(r.duration, dur);
   if (src === 'vimeo') {
+    const { videos, close } = searchOurs(q, PICKS.filter(inLength));
     const from = (page - 1) * PAGE_SIZE;
-    return { results: matches.slice(from, from + PAGE_SIZE), sources: { peertube: 'skipped', archive: 'skipped', vimeo: 'ok', youtube: 'skipped' }, hasMore: matches.length > from + PAGE_SIZE, page };
+    return { results: videos.slice(from, from + PAGE_SIZE), sources: { peertube: 'skipped', archive: 'skipped', vimeo: 'ok', youtube: 'skipped' }, hasMore: videos.length > from + PAGE_SIZE, page, close };
   }
-  const ours = async () => (await followed(q)).filter((r) => (src === 'all' || src === 'open' || r.src === src) && inBucket(r.duration, dur));
+  const collected = async () => (await catalogue()).filter((r) => (src === 'all' || src === 'open' || r.src === src) && inLength(r));
   if (src === 'all' || src === 'youtube') {
-    const found = interleave([[...matches, ...(await ours())]]); // for one list: only drops repeats
+    const { videos, close } = searchOurs(q, [...(src === 'all' ? PICKS.filter(inLength) : []), ...(await collected())]);
+    const found = interleave([videos]); // for one list: only drops repeats
     const from = (page - 1) * PAGE_SIZE;
-    return { results: found.slice(from, from + PAGE_SIZE), sources: { peertube: 'skipped', archive: 'skipped', vimeo: src === 'all' ? 'ok' : 'skipped', youtube: 'ok' }, hasMore: found.length > from + PAGE_SIZE, page };
+    return { results: found.slice(from, from + PAGE_SIZE), sources: { peertube: 'skipped', archive: 'skipped', vimeo: src === 'all' ? 'ok' : 'skipped', youtube: 'ok' }, hasMore: found.length > from + PAGE_SIZE, page, close };
   }
-  const picks = page === 1 ? matches.slice(0, PICKS_FIRST) : [];
+  const exact = (videos) => { const r = searchOurs(q, videos); return r.close ? [] : r.videos; };
+  const picks = page === 1 && src === 'open' ? exact(PICKS.filter(inLength)).slice(0, PICKS_FIRST) : [];
   const wanted = src === 'open' ? Object.keys(FETCHERS) : [src].filter((s) => FETCHERS[s]);
   const per = wanted.length > 1 ? PAGE_SIZE / 2 : PAGE_SIZE;
-  const first = page === 1 && src !== 'archive' ? ours() : [];
+  const first = page === 1 && src !== 'archive' ? collected().then(exact) : [];
   const answers = await Promise.all(wanted.map((s) => FETCHERS[s]({ q, page, dur, per }, { fetch, cache }).catch(() => null)));
   const sources = { peertube: 'skipped', archive: 'skipped', vimeo: picks.length ? 'ok' : 'skipped', youtube: 'skipped' };
   wanted.forEach((s, i) => (sources[s] = answers[i] ? 'ok' : 'failed'));
