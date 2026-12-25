@@ -1,6 +1,6 @@
 // The catalogue that grows by itself: the collector (scripts/collect.js) and the pages that show what it found.
 import { describe, expect, test } from 'bun:test';
-import { collect, isoSeconds, LIMITS, summary } from '../scripts/collect.js';
+import { collect, collectDue, dueGroups, EVERY, isoSeconds, LIMITS, summary } from '../scripts/collect.js';
 import { handle } from '../src/index.js';
 import { parseLatestPath } from '../src/paths.js';
 import { FEEDS, GROUPS } from '../src/feeds.js';
@@ -233,12 +233,51 @@ describe('the collector', () => {
       expect(yml).toContain(`group: ${g}\n`);
       const [minute, hours] = /cron: '(\d+) (\S+) /.exec(yml).slice(1);
       const list = hours.startsWith('*/') ? range(0, 24).filter((h) => h % +hours.slice(2) === 0) : hours.split(',').map(Number);
+      expect(list).toHaveLength(24 / EVERY[g]);
       crons.push(...list.map((h) => h * 60 + +minute));
     }
     expect(new Set(crons).size).toBe(crons.length);
     expect(crons.length).toBeLessThanOrEqual(24); // runs a day
     expect(crons.length * LIMITS.searches).toBeLessThan(100); // YouTube's limit for `popular`
     expect(FEEDS.every((f) => Object.hasOwn(GROUPS, f.group))).toBe(true);
+  });
+
+  test('a run does every group that is behind, because GitHub starts only some of the schedules', async () => {
+    const feeds = [{ ...PT, group: 'science' }, { ...YT, group: 'music' }];
+    const w = world({ pt: range(0, 5), yt: range(100, 105) });
+    const go = (before, now, more) => collectDue({ ...before, feeds, picks: [], now, key: 'k', fetch: w.fetch, ...more });
+    let r = await go({}, NOW);
+    expect(r.reports.map(([g]) => g)).toEqual(Object.keys(EVERY));
+    expect(titles(r)).toHaveLength(10);
+    r = await go(r, NOW + 5 * HOUR);
+    expect(r.reports.map(([g]) => g)).toEqual(['documentaries', 'science']);
+    r = await go(r, NOW + 5 * HOUR + 60000);
+    expect(r.reports).toEqual([]);
+    expect(r.ok).toBe(true);
+    expect(titles(r)).toHaveLength(10);
+    r = await go(r, NOW + 5 * HOUR + 60000, { force: 'music' });
+    expect(r.reports.map(([g]) => g)).toEqual(['music']);
+  });
+
+  test('several groups in one run give a video that is gone one strike, and a group nobody answered for stays due', async () => {
+    const feeds = [{ ...PT, group: 'documentaries' }, { ...YT, group: 'science' }];
+    const w = world({ pt: range(0, 5), yt: range(100, 105) });
+    const go = (before, now) => collectDue({ ...before, feeds, picks: [], now, key: 'k', fetch: w.fetch });
+    let r = await go({}, NOW);
+    w.pt = w.pt.filter((n) => n !== 2);
+    r = await go(r, NOW + 24 * HOUR);
+    expect(titles(r)).toContain('Film 2');
+    w.down = () => true;
+    r = await go(r, NOW + 48 * HOUR);
+    expect(r.ok).toBe(false); // the groups with no channels here do not count
+    expect(dueGroups(r.state.ran, NOW + 48 * HOUR)).toEqual(['documentaries', 'science']);
+  });
+
+  test('the most runs that can be due in a day stay under YouTube’s 100 searches', () => {
+    let ran = {}, runs = 0;
+    for (let m = 0; m < 1440; m += 5) for (const g of dueGroups(ran, NOW + m * 60000)) { ran = { ...ran, [g]: new Date(NOW + m * 60000).toISOString() }; runs++; }
+    expect(runs * LIMITS.searches).toBeLessThan(100);
+    expect(Object.keys(EVERY)).toEqual(Object.keys(GROUPS));
   });
 
   test('isoSeconds', () => expect(['PT1H2M3S', 'PT45S', 'P1DT1H', 'P0D', 'x', null].map(isoSeconds)).toEqual([3723, 45, 90000, 0, 0, 0]));

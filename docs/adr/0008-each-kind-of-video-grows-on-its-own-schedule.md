@@ -23,12 +23,13 @@ Each channel in `src/feeds.js` belongs to a group. Each group has a small workfl
 | How things are made | `grow-making.yml` | 2 | Practical Engineering, Primitive Technology, The B1M and others |
 
 - **Minutes.** 22 runs a day, where the single hourly job had 24. The first run took 35 seconds. A test fails if the schedules add up to more than 24 or two start in the same minute.
+- **Runs that GitHub does not start.** The table is what we ask for, not what we get. On 2026-12-25 GitHub started none of these schedules in their first seven hours, and in flisk-sh/ranker an hourly schedule really runs about every six hours. So `catalogue`'s `state.json` notes when each group last ran, and any run that does start also does every group that is behind (`dueGroups` in `scripts/collect.js`). One start is enough to bring all five up to date. A run that finds nothing due ends at once; one started by hand always does its own group.
 - **One writer at a time.** All groups write the one `catalogue` branch, so they share a concurrency lock, and the push is refused if the branch changed meanwhile.
 - **Fair room.** A group holds 400 videos. When it is full, its own oldest make room, so daily documentaries cannot push out the music. Five full groups are 2,000 videos, the size that ADR 0005 found safe for one file.
 - **Steady growth.** A run adds at most 10 videos. Which older ones, and how many per channel, is in ADR 0006. Only the first run of a group adds more (48), so that its page does not start bare.
 - **Quality comes first from the list.** Each channel was opened by hand, for who runs it, what it published last and how long its videos are. A channel that also publishes clips gets a `skip` rule: from KEXP only full performances come in. The rules that judge a single video are ADR 0006, and they hold for every group, because every video passes the same check in the collector.
-- **YouTube's search limit.** Looking up a channel's most watched videos is limited to 100 calls a day for all groups together. 22 runs with 3 each make 66, and the same test guards that.
-- The films we picked by hand are checked in the documentary runs only, one every two hours.
+- **YouTube's search limit.** Looking up a channel's most watched videos is limited to 100 calls a day for all groups together. 22 runs with 3 each make 66, and at the shortest distance between runs that the rule allows, still under 100. Tests guard both.
+- The films we picked by hand are checked in the runs of `grow-documentaries.yml` only, one each time.
 - `/latest/<group>` shows one kind. It is in the path, so analytics can tell which kinds people open (ADR 0004).
 
 ## Left out
@@ -44,5 +45,5 @@ Add it to `GROUPS` in `src/feeds.js`, give it channels, and copy a `grow-*.yml` 
 
 ## Consequences
 
-- Something new in documentaries can take two hours to appear, where it took one.
+- Something new in documentaries takes two hours to appear at best, and about six when GitHub skips runs. An exact clock would need a trigger from outside GitHub, such as a Cloudflare cron with a GitHub token. We have no secrets in the Worker and keep it that way for now.
 - Music has no channel outside YouTube, so it stays empty until the repository secret `YOUTUBE_API_KEY` exists. The runs without the key are green and say what they left out.

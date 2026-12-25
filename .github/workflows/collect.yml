@@ -1,4 +1,4 @@
-# One run of the collector, for one group of channels in src/feeds.js: add their new videos and a few older ones, take out what
+# One run of the collector, for the group it is called with and every other group that is behind: add their new videos and a few older ones, take out what
 # is gone, and commit the result to the `catalogue` branch, which videos.flisk.si reads (src/catalogue.js). No deploy, no
 # database. The grow-*.yml workflows call it, each on its own schedule. Why: docs/adr/0005 and docs/adr/0008
 name: Collect videos
@@ -61,6 +61,7 @@ jobs:
         env:
           YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
           GROUP: ${{ inputs.group }}
+          FORCE: ${{ github.event_name == 'workflow_dispatch' }} # started by hand: run the group even if it is not due
         run: |
           bun scripts/collect.js data "$GROUP" | tee "$RUNNER_TEMP/summary.txt"
           end="end-$(openssl rand -hex 16)"
@@ -70,7 +71,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
-          GROUP: ${{ inputs.group }}
         run: |
           cat "$RUNNER_TEMP/summary.txt" >> "$GITHUB_STEP_SUMMARY"
           cd data
@@ -80,5 +80,5 @@ jobs:
           # Always one commit, replaced each time: the branch stays small, and what YouTube told us is not kept in history
           # for longer than its rules allow. The lease stops the push if somebody else changed the branch meanwhile.
           before="$(git rev-parse --verify --quiet HEAD || true)"
-          git commit --quiet ${before:+--amend --reset-author} -m "catalogue: ${GROUP}, $(head -1 "$RUNNER_TEMP/summary.txt")"
+          git commit --quiet ${before:+--amend --reset-author} -m "catalogue: $(head -1 "$RUNNER_TEMP/summary.txt")"
           git push --quiet --force-with-lease="catalogue:${before}" "https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git" catalogue
