@@ -29,7 +29,7 @@ What the rules skip is mostly weekly news, production logs and clips under five 
 
 **PeerTube.** Of 926 channels with English videos in our scan we read the lists of the 180 with the most likes and views, and chose three that make their own videos and that we would recommend whole:
 
-- Veronica Explains at makertube.net. She moved there; we were following the address she left. The same video from both addresses gets in once.
+- Veronica Explains at makertube.net. She moved there; we were following the address she left. A video that both addresses have is shown once, from the new one.
 - Oh The Urbanity!, about cities, 24 of its newest 25 videos from the last 12 months.
 - Ancient, who builds displays and optical machines, 10 videos.
 

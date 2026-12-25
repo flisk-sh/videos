@@ -5,6 +5,7 @@
 //   group   the kind of video. Each group has its own schedule (.github/workflows/grow-<group>.yml) and its own room
 //   topics  extra search words for every video of the channel
 //   skip    a weak series of this channel, by title (optional). Trailers, Q&As and the like are left out for all: src/quality.js
+//   movedTo the key of the same channel at its new address: a video that both have is shown from there
 //   length  YouTube only: which of its older videos to look for, 'long' (over 20 minutes, the default) or 'medium' (4 to 20)
 
 export const GROUPS = { documentaries: 'Documentaries', science: 'Science and ideas', films: 'Short films', music: 'Music', making: 'How things are made' };
@@ -33,7 +34,7 @@ export const FEEDS = [
   { key: 'oh-the-urbanity', group: 'science', type: 'peertube', host: 'video.canadiancivil.com', channel: 'urbanism', topics: 'city travel society' },
   // Veronica moved from the second address to the first; the older videos are still at the second.
   { key: 'veronica-explains-makertube', group: 'science', type: 'peertube', host: 'makertube.net', channel: 'veronicaexplains', topics: 'technology linux computers history' },
-  { key: 'veronica-explains', group: 'science', type: 'peertube', host: 'tilvids.com', channel: 'veronicaexplains_channel', topics: 'technology linux computers history' },
+  { key: 'veronica-explains', movedTo: 'veronica-explains-makertube', group: 'science', type: 'peertube', host: 'tilvids.com', channel: 'veronicaexplains_channel', topics: 'technology linux computers history' },
   { key: 'ted-ed', group: 'science', type: 'youtube', channel: 'UCsooa4yRKGN_zEE8iknghZA', topics: 'science education history animation', length: 'medium' },
   { key: 'royal-institution', group: 'science', type: 'youtube', channel: 'UCYeF244yNGuFefuFKqxIAXw', topics: 'science talk lecture physics' },
   { key: 'smarter-every-day', group: 'science', type: 'youtube', channel: 'UC6107grRI4m0o2-emgoDnAA', topics: 'science engineering technology' },

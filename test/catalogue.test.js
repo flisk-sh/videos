@@ -154,15 +154,24 @@ describe('the collector', () => {
     } finally { BLOCKED.pop(); }
   });
 
-  test('a channel that moved to another server brings no video twice', async () => {
-    const moved = { ...PT, key: 'moved', host: 'new.example.org' };
+  test('a channel that moved is shown from its new address, once, and a blocked video does not return from there', async () => {
+    const [old, moved] = [{ ...PT, movedTo: 'moved' }, { ...PT, key: 'moved', host: 'new.example.org' }];
     const w = world({ pt: range(0, 8) });
-    const before = await run(w, {}, { feeds: [PT] });
     const other = w.fetch; // the new server gives the same videos ids of its own
     w.fetch = async (u, o) => (String(u).includes(moved.host) ? new Response((await (await other(String(u).replace(moved.host, PT.host), o)).text()).replace(/"uuid":"./g, '"uuid":"f')) : other(u, o));
-    const r = await run(w, before, { feeds: [PT, moved], now: NOW + HOUR });
-    expect(r.report.failed).toEqual([]);
-    expect(new Set(titles(r)).size).toBe(titles(r).length);
+    let r = await run(w, {}, { feeds: [old] });
+    expect(titles(r)).toHaveLength(8);
+    BLOCKED.push({ src: 'peertube', id: r.catalogue.videos.find((v) => v.title === 'Film 3').id, why: 'test' });
+    try {
+      for (let h = 1; h < 12; h++) {
+        r = await run(w, r, { feeds: [old, moved], now: NOW + h * HOUR });
+        expect(r.report.failed).toEqual([]);
+        expect(new Set(titles(r)).size).toBe(titles(r).length);
+      }
+    } finally { BLOCKED.pop(); }
+    expect(titles(r)).toHaveLength(7);
+    expect(titles(r)).not.toContain('Film 3');
+    expect(new Set(r.catalogue.videos.map((v) => v.feed))).toEqual(new Set(['moved'])); // so nothing is lost when the old address closes
   });
 
   test('a pick of ours that is gone is reported once, after three times, and a refusal does not count', async () => {
