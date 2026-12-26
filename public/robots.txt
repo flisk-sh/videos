@@ -1,6 +1,6 @@
 User-agent: *
 Allow: /$
-Disallow: /watch/vimeo/
+Allow: /watch/vimeo/
 Disallow: /?
 Disallow: /search
 Disallow: /watch

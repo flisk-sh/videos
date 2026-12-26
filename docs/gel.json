@@ -46,6 +46,7 @@
     "model-deprecation": "report",
     "llm-surface": "report"
   },
+  "crawl_trap": { "allow": ["/watch/vimeo/"] },
   "status": "active",
   "owner": "@odykyi"
 }
