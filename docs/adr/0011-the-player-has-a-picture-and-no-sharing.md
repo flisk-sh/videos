@@ -2,6 +2,7 @@
 
 - Status: accepted, live since 2026-12-25
 - Date: 2026-12-25
+- Changed by: [ADR 0019](0019-a-calmer-home-page.md): the picture is dark and out of focus
 
 ## Context
 
