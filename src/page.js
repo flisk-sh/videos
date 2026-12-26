@@ -230,13 +230,15 @@ const becauseSection = `<section class="rowsec" id="because" hidden><h2>Because 
 // Also empty and hidden until there is something in it (public/saved.js).
 const savedSection = '<section class="rowsec" id="saved" hidden><h2>Saved for later</h2><p class="mine">Only this browser knows what you saved. <button type="button" class="plain more" hidden></button> <span role="status"></span> <button type="button" class="plain undo" hidden>Undo</button></p><div class="row"></div></section>';
 
-export const homePage = ({ picks = [], fresh = [], recommended = [], yours = [], featured = null, topics = TOPICS, ad = null, random = Math.random } = {}) =>
-  shell(
+export const homePage = ({ picks = [], fresh = [], recommended = [], yours = [], featured = null, topics = TOPICS, ad = null, random = Math.random } = {}) => {
+  const rows = picks.map((r) => ({ ...r, results: r.results.filter((v) => v.id !== featured?.id) })); // the film of the day is above them
+  return shell(
     'videos.flisk.si: search and watch open videos',
     `<div class="home"><h1 class="sr">Documentaries, short films and music worth your time</h1>${logo(44)}${searchBox('', {}, true)}<p class="tag">Hand-picked documentaries and short films, and new videos from channels we trust.</p><nav class="chips" aria-label="Topics">${topics.map((t) => `<a class="chip" href="${esc(topicPath(t))}">${esc(t)}</a>`).join('')}<a href="${esc(topicPath(topics[Math.floor(random() * topics.length)]))}">Surprise me</a></nav></div>` +
-      `<main>${featuredCard(featured)}${savedSection}${becauseSection}${pickSections(picks.slice(0, 1).map((r) => ({ ...r, results: r.results.filter((v) => v.id !== featured?.id) })))}${rowSection('Latest from channels we follow', 'updated through the day', fresh, { more: latestPath() })}${rowSection('Recommended today', 'a new mix every day', recommended, { event: 'recommended', more: fresh.length ? '' : latestPath() })}${adCard(ad)}${pickSections(picks.slice(1))}${howItWorks()}</main>${[...fresh, ...recommended, ...yours].some(isYouTube) ? `<footer class="f">${YOUTUBE_TERMS}</footer>` : ''}`,
+      `<main>${featuredCard(featured)}${savedSection}${becauseSection}${pickSections(rows.slice(0, 1))}${rowSection('Latest from channels we follow', 'updated through the day', fresh, { more: latestPath() })}${rowSection('Recommended today', 'a new mix every day', recommended, { event: 'recommended', more: fresh.length ? '' : latestPath() })}${adCard(ad)}${pickSections(rows.slice(1))}${howItWorks()}</main>${[...fresh, ...recommended, ...yours].some(isYouTube) ? `<footer class="f">${YOUTUBE_TERMS}</footer>` : ''}`,
     { scripts: [WATCHED_JS, SAVED_JS], share: { image: featured?.thumbnail, path: '/' } },
   );
+};
 
 const DUR_FILTERS = [[null, 'Any length'], ['short', 'Short (under 4 min)'], ['medium', 'Medium (4 to 20 min)'], ['long', 'Long (over 20 min)']];
 const SRC_FILTERS = [['all', 'Our videos'], ['vimeo', 'Our picks'], ['youtube', 'YouTube'], ['peertube', 'PeerTube'], ['archive', 'Internet Archive'], ['open', 'Everything']];

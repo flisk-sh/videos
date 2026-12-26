@@ -12,7 +12,7 @@ The owner said that the site looks somehow off. On the live site, on 2026-12-26:
 - A card had up to seven lines of text under the picture, and each part had its own line. Cards next to each other ended at different heights. The coloured "Vimeo" or "PeerTube · server" label was the brightest thing in the text and says nothing to somebody who chooses a film.
 - The logo, a sentence in two lines, topics in two lines (three on a phone) and "Surprise me" on its own line pushed the first film half off the screen.
 - Behind the player was the sharp picture of the film. ADR 0011 expected the player to cover it. The Vimeo player is see-through where the film does not fill the frame, so a film that is not 16:9 showed its picture twice, in two sizes.
-- The documentary of the day was in the row under it again.
+- The documentary of the day was in one of the rows under it again.
 
 ## Decision
 
@@ -21,7 +21,7 @@ The owner said that the site looks somehow off. On the live site, on 2026-12-26:
 3. An award is light text on dark, like the length, not a yellow block on the picture.
 4. The top is smaller: one sentence, and the topics in one line with "Surprise me" at its end.
 5. The picture behind the player is blurred and dark. It still fills the frame while the player loads, and around a film of another shape it is a quiet edge.
-6. The documentary of the day is left out of the row under it.
+6. The documentary of the day is left out of the rows under it.
 
 ## Consequences
 

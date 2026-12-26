@@ -60,9 +60,12 @@ describe('home page', () => {
     for (const [random, topic] of [[() => 0, 'science'], [() => 0.999, 'travel']]) expect(homePage({ random })).toContain(`<a href="/search/${topic}">Surprise me</a>`);
   });
   test('the film of the day is not in the rows again, and only a list of results names where a video plays', async () => {
-    const h = await (await run('/')).text();
-    const [, path] = /<section class="feat"[^>]*><a class="th" href="([^"]+)"/.exec(h);
-    expect(h).not.toContain(`<h3><a href="${path}"`);
+    let h;
+    for (const day of ['2026-12-26', '2027-01-03']) { // one from "New documentaries", one from "Nature and science"
+      h = await (await handle(new Request('https://videos.flisk.si/'), {}, { fetch: fakeFetch(), cache: null, now: () => Date.parse(day) })).text();
+      const [, path] = /<section class="feat"[^>]*><a class="th" href="([^"]+)"/.exec(h);
+      expect(h).not.toContain(`<h3><a href="${path}"`);
+    }
     expect(h).not.toContain('class="srcb');
     expect(await (await run('/search/history')).text()).toContain('<span class="srcb vimeo">Vimeo</span>');
   });
