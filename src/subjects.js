@@ -28,8 +28,9 @@ const MOST = 3;
 export function subjectsOf({ title, text = '', topics = '', own = false }) {
   const said = own ? [...found(wordsOf(topics)), ...found(wordsOf(title))] : (found(wordsOf(title)).length ? found(wordsOf(title)) : found(wordsOf(text)));
   if (said.length) return [...new Set(said)].slice(0, MOST);
-  const general = topics.split(' ').flatMap((t) => GENERAL[t] ?? []);
-  return [...new Set([...general, ...found(wordsOf(topics)).map((id) => id.split('/')[0])])].slice(0, MOST);
+  // Only the first one: a channel about science that also mentions space did not make every film about space.
+  const general = topics.split(' ').map((t) => GENERAL[t] ?? found(wordsOf(t))[0]?.split('/')[0]).find(Boolean);
+  return general ? [general] : [];
 }
 
 // "space/moon" -> "Space: The Moon"

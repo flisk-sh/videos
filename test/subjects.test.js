@@ -19,6 +19,7 @@ describe('subjects', () => {
 
   test('a video that says nothing gets only the general subject of its channel', () => {
     expect(subjectsOf({ title: 'Episode 00', topics: 'history' })).toEqual(['history']);
+    expect(subjectsOf({ title: 'Michel Poulain', topics: channel })).toEqual(['science']);
     expect(subjectsOf({ title: 'Episode 00', topics: '' })).toEqual([]);
   });
 
