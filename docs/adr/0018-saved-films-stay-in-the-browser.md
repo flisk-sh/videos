@@ -1,6 +1,6 @@
-# 0017. Films saved for later stay in the visitor's browser
+# 0018. Films saved for later stay in the visitor's browser
 
-- Status: proposed
+- Status: accepted by the owner on 2026-12-26
 - Date: 2026-12-26
 - Changes: [ADR 0007](0007-what-to-watch-next.md): the pages now have two scripts of our own
 

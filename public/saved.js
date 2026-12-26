@@ -1,4 +1,4 @@
-// "Saved for later" (docs/adr/0017): the button that saves a video, on every card and under the player, and the row on the
+// "Saved for later" (docs/adr/0018): the button that saves a video, on every card and under the player, and the row on the
 // home page. The list lives in this browser only and is never sent anywhere. All that a card shows is kept in it, so the row
 // needs no request to our server.
 

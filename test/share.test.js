@@ -26,6 +26,15 @@ describe('a shared link', () => {
     expect(tag(h, 'og:image')).toBe('https://videos.flisk.si/icon-512.png');
     expect(tag(h, 'twitter:card')).toBe('summary');
   });
+  test('names its own address for search engines, unless they may not keep the page', async () => {
+    const canonical = async (path) => /<link rel="canonical" href="([^"]*)">/.exec(await run(path))?.[1];
+    const film = findPick('vimeo', '1242476309');
+    expect(await canonical('/')).toBe('https://videos.flisk.si/');
+    expect(await canonical('/latest/music')).toBe('https://videos.flisk.si/latest/music');
+    expect(await canonical(watchPath(film))).toBe(`https://videos.flisk.si${watchPath(film)}`);
+    expect(await canonical('/search/space')).toBeUndefined();
+    expect(await canonical('/nope')).toBeUndefined();
+  });
   test('to the home page or to new videos has a picture', async () => {
     expect(tag(await run('/'), 'og:image')).toContain('https://i.vimeocdn.com/');
     const h = await run('/latest/music');

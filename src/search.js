@@ -1,5 +1,6 @@
 // The search of our own videos, the picks and the catalogue: in memory, no request (docs/adr/0015-a-search-that-forgives.md).
 import { PICKS } from './picks.js';
+import { subjectLabel, subjectsOf } from './subjects.js';
 
 const fold = (s) => (/^[\x00-\x7f]*$/.test(s) ? s : s.normalize('NFD').replace(/\p{M}+/gu, '')).toLowerCase();
 const wordsOf = (s) => fold(String(s ?? '')).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
@@ -28,10 +29,10 @@ function tests(w) {
 const IN_TITLE = 4;
 const IN_TOPICS = 2;
 const IN_TEXT = 1;
-// The folded text of each video, kept as long as the video is: the home page asks for twelve topics in a row.
+// The folded text of each video (a collected one with the names of its subjects; a pick has words of its own), kept as long as the video is: the home page asks for twelve topics in a row.
 const folded = new WeakMap();
 const textOf = (v) => {
-  if (!folded.has(v)) folded.set(v, { title: fold(v.title), topics: fold(`${v.channel} ${v.topics}`), text: fold(v.snippet ?? '') });
+  if (!folded.has(v)) folded.set(v, { title: fold(v.title), topics: fold(`${v.channel} ${v.topics} ${v.groups ? '' : subjectsOf({ ...v, text: v.snippet }).map(subjectLabel).join(' ')}`), text: fold(v.snippet ?? '') });
   return folded.get(v);
 };
 const isDocumentary = (v) => (v.groups ? v.groups[0] !== 'films' : /\bdocumentary\b/.test(v.topics));
