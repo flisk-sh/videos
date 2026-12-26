@@ -41,7 +41,7 @@ describe('cards', () => {
       expect(p.about.length, p.title).toBeGreaterThan(25);
     }
     expect(cardOf(html, 'Puffling')).toContain(`<p class="about">${Bun.escapeHTML(PICKS.find((p) => p.title === 'Puffling').about).replaceAll('&#x27;', '&#39;')}</p>`);
-    expect(html.split('<p class="about">').length - 1).toBe(PICKS.length);
+    expect(html.split('<p class="about">').length - 1).toBe(PICKS.length - 1); // the film of the day is above the rows, with its own text
   });
   test('a catalogue video says it too, as escaped text, and one with only advertising has no empty line', async () => {
     const videos = [video(1, 'How <b>glaciers</b> move & what they leave behind.'), video(2, 'Buy my shirt: https://shop.example.org')];

@@ -59,6 +59,13 @@ describe('home page', () => {
     expect(TOPICS.map((t) => t.toLowerCase())).toContain(m[1]);
     for (const [random, topic] of [[() => 0, 'science'], [() => 0.999, 'travel']]) expect(homePage({ random })).toContain(`<a href="/search/${topic}">Surprise me</a>`);
   });
+  test('the film of the day is not in the rows again, and only a list of results names where a video plays', async () => {
+    const h = await (await run('/')).text();
+    const [, path] = /<section class="feat"[^>]*><a class="th" href="([^"]+)"/.exec(h);
+    expect(h).not.toContain(`<h3><a href="${path}"`);
+    expect(h).not.toContain('class="srcb');
+    expect(await (await run('/search/history')).text()).toContain('<span class="srcb vimeo">Vimeo</span>');
+  });
   test('the home view asks no live source at all', async () => {
     const f = fakeFetch();
     await run('/', f);

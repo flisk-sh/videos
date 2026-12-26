@@ -65,10 +65,10 @@ a{color:#be123c;text-decoration:none}a:hover{text-decoration:underline}
 .ib:hover{background:#f1f3f4;text-decoration:none}.ib.go{color:#e11d48}
 .logo{font-weight:700;font-size:22px;letter-spacing:-.02em;color:#1f2328;display:inline-flex;align-items:center;gap:8px}.logo b{font-weight:inherit}.logo span{color:#e11d48}.logo:hover{text-decoration:none}
 .logo img{display:block}
-.home{display:flex;flex-direction:column;align-items:center;padding:44px 24px 8px}
-.home .logo{font-size:44px;margin-bottom:26px}.home form{width:min(620px,100%)}
-.home .tag{color:#4d5156;margin:16px 0 0;text-align:center;max-width:560px;font-size:14px}
-.chips{display:flex;gap:8px 10px;justify-content:center;margin-top:20px;flex-wrap:wrap;max-width:760px}
+.home{display:flex;flex-direction:column;align-items:center;padding:28px 24px 8px}
+.home .logo{font-size:36px;margin-bottom:18px}.home form{width:min(620px,100%)}
+.home .tag{color:#4d5156;margin:12px 0 0;text-align:center;max-width:680px;text-wrap:balance;font-size:14px}
+.chips{display:flex;gap:8px;align-items:center;justify-content:safe center;margin-top:16px;max-width:100%;overflow-x:auto;scrollbar-width:none}.chips a{flex:none}.chips a:not(.chip){padding:7px 8px;font-size:14px}
 .chip{display:inline-flex;align-items:center;gap:6px;padding:7px 14px;border-radius:18px;background:#f8f9fa;border:1px solid #f1f3f4;color:#3c4043;font-size:14px}.chip:hover{border-color:#dadce0;text-decoration:none}
 header.top{display:flex;align-items:center;gap:20px;padding:18px 24px 0;flex-wrap:wrap}header.top form{flex:1;max-width:690px;min-width:260px}
 .filters{display:flex;gap:6px 22px;flex-wrap:wrap;padding:14px 24px 0;align-items:center;font-size:14px}
@@ -84,7 +84,8 @@ main{padding:18px 24px 60px}.sr{position:absolute;width:1px;height:1px;margin:-1
 .v .dur{position:absolute;right:6px;bottom:6px;background:rgba(0,0,0,.78);color:#fff;font-size:12px;font-weight:500;padding:1px 6px;border-radius:5px}
 .v h3{margin:8px 0 2px;font-size:15px;font-weight:450;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
 .v h3 a{color:#1f2328}.v p{margin:0;color:#4d5156;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.v .about{color:#3c4043;margin:0 0 4px;line-height:1.4;white-space:normal;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow-wrap:anywhere}
+.v .about{color:#3c4043;margin:0 0 4px;line-height:1.4;white-space:normal;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow-wrap:anywhere}
+.v .by{display:flex}.v .by .ch{overflow:hidden;text-overflow:ellipsis}.v .by span+span{flex:none}.v .by .ch+span:not(:empty)::before{content:'·';margin:0 5px}
 .srcb{display:inline-block;margin-top:5px;padding:1px 8px;border-radius:10px;background:#f1f3f4;color:#4d5156;font-size:12px}
 .srcb.archive{background:#eff6ff;color:#1e40af}.srcb.peertube{background:#fff1f2;color:#9f1239}.srcb.vimeo{background:#ecfeff;color:#155e75}.srcb.youtube{background:#fef2f2;color:#991b1b}
 .pager{display:flex;gap:10px;margin-top:28px}.pager button{padding:8px 18px;border:1px solid #e1e3e6;border-radius:20px;color:#1f2328;font-weight:500}.pager button:hover{border-color:#c4c7cc}
@@ -94,7 +95,7 @@ form.go{display:contents}
 .empty{color:#4d5156}.empty b{color:#202124}
 footer.f{padding:0 24px 40px;color:#5a5f64;font-size:12px;max-width:720px}
 .watch{max-width:1080px;margin:0 auto}
-.player{position:relative;aspect-ratio:16/9;background:#000;border-radius:12px;overflow:hidden}.player iframe,.player img{position:absolute;inset:0;width:100%;height:100%;border:0}.player iframe{color-scheme:light}.player img{object-fit:cover}
+.player{position:relative;aspect-ratio:16/9;background:#000;border-radius:12px;overflow:hidden}.player iframe,.player img{position:absolute;inset:0;width:100%;height:100%;border:0}.player iframe{color-scheme:light}.player img{object-fit:cover;filter:blur(28px) brightness(.35);transform:scale(1.12)}
 .watch h1{font-size:22px;line-height:1.3;margin:16px 0 6px;overflow-wrap:anywhere}
 .watch section.rowsec{margin:28px 0 0}.watch .by{color:#4d5156;font-size:14px;margin:0 0 12px}.watch .by b{color:#1f2328;font-weight:600}
 .acts{display:flex;gap:10px;flex-wrap:wrap;margin:12px 0 18px}
@@ -109,7 +110,7 @@ section.feat{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);g
 .feat .th{position:relative;display:block;aspect-ratio:16/9;border-radius:16px;overflow:hidden;background:#111}.feat .th img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .feat .dur{position:absolute;right:10px;bottom:10px;background:rgba(0,0,0,.78);color:#fff;font-size:13px;font-weight:500;padding:2px 8px;border-radius:6px}
 .feat h2{font-size:30px;line-height:1.2;margin:0 0 10px;overflow-wrap:anywhere}.feat h2 a{color:inherit}.feat p{margin:0 0 12px}.feat .who{color:#5a5f64;font-size:14px;margin-bottom:18px}.feat .eyebrow{color:#be123c;font-size:13px;font-weight:600;margin-bottom:6px}
-.badge{display:inline-block;padding:2px 8px;border-radius:6px;background:#fde68a;color:#422006;font-size:12px;font-weight:600}.th .badge{position:absolute;left:6px;top:6px}.by .badge{margin-left:6px}
+.badge{display:inline-block;padding:2px 8px;border-radius:6px;background:#fde68a;color:#422006;font-size:12px;font-weight:600}.th .badge{position:absolute;left:6px;top:6px;background:rgba(0,0,0,.78);color:#fde68a;font-weight:500}.by .badge{margin-left:6px}
 section.rowsec{margin:0 0 30px}#because .last::after{content:attr(data-title)}.mine{margin:-6px 0 12px;color:#5a5f64;font-size:13px}.forget,.plain{border:0;padding:0;background:none;color:#be123c;font:inherit;font-size:13px;text-decoration:underline;cursor:pointer}section.rowsec h1,section.rowsec h2,.how h2{font-size:18px;line-height:1.3;margin:0 0 12px;letter-spacing:-.01em}section.rowsec h1 small,section.rowsec h2 small{font-weight:400;font-size:13px;color:#5a5f64;margin-left:6px}
 .ad{position:relative;display:grid;grid-template-columns:220px minmax(0,1fr);gap:18px;align-items:center;max-width:680px;margin:0 0 30px;padding:14px;border:1px solid #e1e3e6;border-radius:14px}
 .ad .th{display:block;aspect-ratio:16/9;border-radius:10px;overflow:hidden;background:#eceff1}.ad img{display:block;width:100%;height:100%;object-fit:cover}
@@ -118,15 +119,20 @@ section.rowsec{margin:0 0 30px}#because .last::after{content:attr(data-title)}.m
 .row{display:grid;grid-auto-flow:column;grid-auto-columns:min(78%,280px);gap:16px;overflow-x:auto;scroll-snap-type:x mandatory;scroll-padding:0 16px;margin:0 -16px;padding:0 16px 10px;overscroll-behavior-x:contain}
 .row>.v{scroll-snap-align:start;min-width:0}
 .how{border:1px solid #e1e3e6;border-radius:14px;padding:18px 20px;background:#f8f9fa;margin-top:8px}
-.how .cols{display:grid;grid-template-columns:repeat(3,1fr);gap:18px 28px}.how .cols>div{min-width:0}.how h3{font-size:15px;margin:0 0 6px}.how p{margin:0 0 8px;color:#3c4043;font-size:14px}
+.how .cols{display:grid;grid-template-columns:repeat(4,1fr);gap:18px 28px}.how .cols>div{min-width:0}.how h3{font-size:15px;margin:0 0 6px}.how p{margin:0 0 8px;color:#3c4043;font-size:14px}
 .how code{font:13px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace;background:#eceff1;border-radius:5px;padding:1px 5px;overflow-wrap:anywhere}
 .how pre{margin:6px 0 0;padding:10px 12px;border-radius:8px;background:#eceff1;overflow-x:auto;font-size:13px}.how pre code{background:none;padding:0;overflow-wrap:normal}
-.surprise{margin:14px 0 0;font-size:14px;text-align:center}
-@media (min-width:900px){.row{grid-auto-flow:row;grid-auto-columns:auto;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:22px 18px;overflow:visible;margin:0;padding:0;scroll-snap-type:none}}
+@media (min-width:900px){.row{grid-auto-columns:280px;gap:18px;margin:0 -24px;padding:0 24px 10px;scroll-padding:0 24px}}
+@media (min-width:900px) and (max-width:1199px){.how .cols{grid-template-columns:repeat(2,1fr)}}
+@media (hover:hover){@supports selector(::scroll-button(left)){.rowsec{position:relative}.row{scrollbar-width:none;anchor-name:--row;anchor-scope:--row}
+.row::scroll-button(*){position:absolute;position-anchor:--row;top:calc(anchor(top) + 58px);width:40px;height:40px;border:1px solid rgba(255,255,255,.35);border-radius:50%;background:rgba(0,0,0,.78);color:#fff;font:22px/1 system-ui;cursor:pointer}
+.row::scroll-button(left){content:'\\2039' / 'Back';left:8px}.row::scroll-button(right){content:'\\203A' / 'More';right:8px}
+.row::scroll-button(*):disabled{visibility:hidden}.row::scroll-button(*):focus-visible{outline:2px solid #fff;outline-offset:-4px}}}
+@media (prefers-reduced-motion:no-preference){.row{scroll-behavior:smooth}}
 @media (max-width:760px){section.feat{grid-template-columns:1fr;gap:16px}.feat h2{font-size:24px}}
 @media (max-width:520px){.ad{grid-template-columns:1fr;gap:10px}}
 @media (max-width:899px){.how .cols{grid-template-columns:1fr}}
-@media (max-width:700px){header.top,.filters,main,footer.f{padding-left:16px;padding-right:16px}header.top{padding-top:14px}.home{padding:28px 16px 4px}.home .logo{font-size:36px}}
+@media (max-width:700px){header.top,.filters,main,footer.f{padding-left:16px;padding-right:16px}header.top{padding-top:14px}.home{padding:20px 16px 4px}.home .logo{font-size:30px}.chips{justify-content:flex-start;align-self:stretch;margin-inline:-16px;padding:0 16px;max-width:none}.rowsec h2 small{display:none}}
 :root{color-scheme:light dark}
 @media (prefers-color-scheme:dark){
 body{color:#e6e8eb;background:#0f1115}a{color:#fb7185}
@@ -227,8 +233,8 @@ const savedSection = '<section class="rowsec" id="saved" hidden><h2>Saved for la
 export const homePage = ({ picks = [], fresh = [], recommended = [], yours = [], featured = null, topics = TOPICS, ad = null, random = Math.random } = {}) =>
   shell(
     'videos.flisk.si: search and watch open videos',
-    `<div class="home"><h1 class="sr">Documentaries, short films and music worth your time</h1>${logo(44)}${searchBox('', {}, true)}<p class="tag">Documentaries and short films worth your time, picked by hand, new videos from channels we trust, and one box to search them all.</p><nav class="chips" aria-label="Topics">${topics.map((t) => `<a class="chip" href="${esc(topicPath(t))}">${esc(t)}</a>`).join('')}</nav><p class="surprise"><a href="${esc(topicPath(topics[Math.floor(random() * topics.length)]))}">Surprise me</a></p></div>` +
-      `<main>${featuredCard(featured)}${savedSection}${becauseSection}${pickSections(picks.slice(0, 1))}${rowSection('Latest from channels we follow', 'updated through the day', fresh, { more: latestPath() })}${rowSection('Recommended today', 'a new mix every day', recommended, { event: 'recommended', more: fresh.length ? '' : latestPath() })}${adCard(ad)}${pickSections(picks.slice(1))}${howItWorks()}</main>${[...fresh, ...recommended, ...yours].some(isYouTube) ? `<footer class="f">${YOUTUBE_TERMS}</footer>` : ''}`,
+    `<div class="home"><h1 class="sr">Documentaries, short films and music worth your time</h1>${logo(44)}${searchBox('', {}, true)}<p class="tag">Hand-picked documentaries and short films, and new videos from channels we trust.</p><nav class="chips" aria-label="Topics">${topics.map((t) => `<a class="chip" href="${esc(topicPath(t))}">${esc(t)}</a>`).join('')}<a href="${esc(topicPath(topics[Math.floor(random() * topics.length)]))}">Surprise me</a></nav></div>` +
+      `<main>${featuredCard(featured)}${savedSection}${becauseSection}${pickSections(picks.slice(0, 1).map((r) => ({ ...r, results: r.results.filter((v) => v.id !== featured?.id) })))}${rowSection('Latest from channels we follow', 'updated through the day', fresh, { more: latestPath() })}${rowSection('Recommended today', 'a new mix every day', recommended, { event: 'recommended', more: fresh.length ? '' : latestPath() })}${adCard(ad)}${pickSections(picks.slice(1))}${howItWorks()}</main>${[...fresh, ...recommended, ...yours].some(isYouTube) ? `<footer class="f">${YOUTUBE_TERMS}</footer>` : ''}`,
     { scripts: [WATCHED_JS, SAVED_JS], share: { image: featured?.thumbnail, path: '/' } },
   );
 
@@ -238,9 +244,10 @@ const siteName = (r) => (r.src === 'peertube' ? `PeerTube · ${r.host}` : SOURCE
 const badge = (r) => (r?.badge ? `<span class="badge">${esc(r.badge)}</span>` : '');
 
 // `about` says what the video is about. Only our own videos have it (src/picks.js, aboutOf() in src/quality.js).
-const card = (r, event = '') => {
+// `site` names where it plays: in a list that can mix our videos with ones that nobody checked, not in our own rows.
+const card = (r, event = '', site = false) => {
   const tag = event ? ` data-flisk-event="${esc(event)}"` : '';
-  return `<article class="v"><a class="th" href="${esc(watchPath(r))}"${tag} aria-label="Watch ${esc(r.title)}">${r.thumbnail ? `<img src="${esc(r.thumbnail)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ''}${r.duration != null ? `<span class="dur">${esc(fmtDuration(r.duration))}</span>` : ''}${badge(r)}</a><h3><a href="${esc(watchPath(r))}"${tag}>${esc(r.title)}</a></h3>${r.about ? `<p class="about">${esc(r.about)}</p>` : ''}${r.channel ? `<p class="ch">${esc(r.channel)}</p>` : ''}<p>${esc([fmtViews(r.views, r.src === 'archive' ? 'download' : 'view'), fmtDate(r.published)].filter(Boolean).join(' · '))}</p><span class="srcb ${esc(r.src)}">${esc(siteName(r))}</span></article>`;
+  return `<article class="v"><a class="th" href="${esc(watchPath(r))}"${tag} aria-label="Watch ${esc(r.title)}">${r.thumbnail ? `<img src="${esc(r.thumbnail)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ''}${r.duration != null ? `<span class="dur">${esc(fmtDuration(r.duration))}</span>` : ''}${badge(r)}</a><h3><a href="${esc(watchPath(r))}"${tag}>${esc(r.title)}</a></h3>${r.about ? `<p class="about">${esc(r.about)}</p>` : ''}<p class="by">${[r.channel ? `<span class="ch">${esc(r.channel)}</span>` : '', `<span>${esc([fmtViews(r.views, r.src === 'archive' ? 'download' : 'view'), fmtDate(r.published)].filter(Boolean).join(' · '))}</span>`].join('')}</p>${site || r.src === 'youtube' ? `<span class="srcb ${esc(r.src)}">${esc(siteName(r))}</span>` : ''}</article>`;
 };
 
 export function resultsPage({ q, src, dur, page, results, sources, hasMore, close = false, youtube = false }) {
@@ -253,7 +260,7 @@ export function resultsPage({ q, src, dur, page, results, sources, hasMore, clos
   if (failed.length && alive.length) note = `<p class="note">${esc(failed.map((s) => SOURCE_NAMES[s]).join(' and '))} did not answer, so these are ${esc(alive.map((s) => SOURCE_NAMES[s]).join(' and '))} results only. Try again in a minute.</p>`;
   else if (failed.length) note = `<p class="note">${esc(failed.map((s) => SOURCE_NAMES[s]).join(' and '))} did not answer. Try again in a minute.</p>`;
   const body = results.length
-    ? `<p class="meta">${esc(countOf(results.length, 'video'))}${page > 1 ? `, page ${page}` : ''}</p>${close ? '<p class="empty">Nothing here has all of these words. These come close.</p>' : ''}<div class="grid">${results.map((r) => card(r)).join('')}</div>`
+    ? `<p class="meta">${esc(countOf(results.length, 'video'))}${page > 1 ? `, page ${page}` : ''}</p>${close ? '<p class="empty">Nothing here has all of these words. These come close.</p>' : ''}<div class="grid">${results.map((r) => card(r, '', true)).join('')}</div>`
     : failed.length && !alive.length
       ? ''
       : `<p class="empty"><b>No videos for “${esc(q)}”.</b> Try other words${dur || src !== 'all' ? ', or <a href="' + esc(searchPath({ q })) + '">clear the filters</a>' : ''}.</p>`;
@@ -268,7 +275,7 @@ export function latestVideosPage({ results, hasMore, group, page }) {
   const title = group ? GROUPS[group] : 'Latest videos';
   const to = (n, text) => `<form class="go" action="${esc(latestPath({ group, page: n }))}" method="get"><button type="submit">${text}</button></form>`;
   const pager = page > 1 || hasMore ? `<nav class="pager" aria-label="Pages">${page > 1 ? to(page - 1, 'Newer videos') : ''}${hasMore ? to(page + 1, 'Older videos') : ''}</nav>` : '';
-  const body = results.length ? `<div class="grid">${results.map((r) => card(r)).join('')}</div>` : '<p class="empty"><b>Nothing to show here right now.</b> Try again in a few minutes.</p>';
+  const body = results.length ? `<div class="grid">${results.map((r) => card(r, '', true)).join('')}</div>` : '<p class="empty"><b>Nothing to show here right now.</b> Try again in a few minutes.</p>';
   return shell(
     `${group ? `${GROUPS[group]}: latest videos` : 'Latest videos'} - videos.flisk.si`,
     `<header class="top">${logo(30)}${searchBox('')}</header>${kinds}<main><section class="rowsec"><h1>${esc(title)}<small>newest first</small></h1></section>${body}${pager}</main><footer class="f">These videos are our own picks and the channels we chose, and play in their own players.${results.some(isYouTube) ? ` ${YOUTUBE_TERMS}` : ''}</footer>`,

@@ -2,6 +2,7 @@
 
 - Status: accepted, live since 2026-12-25
 - Date: 2026-12-25
+- Changed by: [ADR 0019](0019-a-calmer-home-page.md): the text is at most three lines
 
 ## Context
 
