@@ -6,7 +6,7 @@
 //   GET /latest[/<group>][/page-N]  the newest videos of the channels we follow (src/feeds.js)
 //   GET /cards            the cards that "Because you watched" chooses from (public/watched.js)
 //   GET /api/search       { q, results: [...] } for ?q= (&src= &dur= &page=)
-//   The icons, robots.txt, opensearch.xml and watched.js are files in public/: Cloudflare answers those itself (docs/adr/0016)
+//   The icons, robots.txt, opensearch.xml, watched.js and saved.js are files in public/: Cloudflare answers those itself (docs/adr/0016)
 // Sources: SepiaSearch (the PeerTube network), the Internet Archive, and the documentaries in src/picks.js and the
 // catalogue that a scheduled job fills (scripts/collect.js). No database, no keys: free public
 // sources, answers kept 10 minutes in the Cache API.
@@ -18,7 +18,7 @@ import { PICKS, pickRows, pickOfTheDay } from './picks.js';
 import { searchOurs } from './search.js';
 import { homeRows, similarSearch, titleAndTopics, watchNext, yours } from './recommend.js';
 import { isBlocked } from './quality.js';
-import { TOPICS, WATCHED_JS, cardsPage, homePage, latestVideosPage, resultsPage, watchPage, messagePage } from './page.js';
+import { SAVED_JS, TOPICS, WATCHED_JS, cardsPage, homePage, latestVideosPage, resultsPage, watchPage, messagePage } from './page.js';
 import { parseLatestPath, searchPath, watchPath, parseSearchPath, parseWatchPath } from './paths.js';
 import { cleanQuery, validHost, validId, pageNumber, DURATIONS, SEARCH_FILTERS, SOURCES } from './validate.js';
 
@@ -28,16 +28,16 @@ const selfOrigin = (env) => String(env.PUBLIC_ORIGIN || 'https://videos.flisk.si
 //  - frame-src is 'none' everywhere except the watch page, where it is the one origin of the video's embed, never a wildcard.
 //  - img-src lists the exact hosts of the thumbnails that are on that very page (SepiaSearch's image proxy, archive.org),
 //    never https: in general. Thumbnails are loaded straight from those hosts, there is no image proxy of our own.
-//  - script-src has one script of our own, by its full address, on the two pages that use it (public/watched.js).
+//  - script-src has our own scripts, each by its full address, on the pages that use them (public/watched.js, public/saved.js).
 // All are re-checked here, so a bad value can never widen the policy.
-export const csp = ({ imgHosts = [], frameOrigin = null, script = null } = {}) => {
+export const csp = ({ imgHosts = [], frameOrigin = null, scripts = [] } = {}) => {
   const frame = typeof frameOrigin === 'string' && /^https:\/\/[^/]+$/.test(frameOrigin) && validHost(frameOrigin.slice(8)) ? frameOrigin : "'none'";
   const images = [...new Set(imgHosts.filter(validHost))].sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0)).map((h) => `https://${h}`);
   return [
     "default-src 'none'",
     "style-src 'self' 'unsafe-inline' https://flisk.si",
     "font-src https://raw.githubusercontent.com",
-    `script-src https://flisk.si https://flisk.sh${script && /^https?:\/\/[a-z0-9.:-]+\/[a-z]+\.js$/.test(script) ? ` ${script}` : ''}`,
+    `script-src https://flisk.si https://flisk.sh${scripts.filter((s) => /^https?:\/\/[a-z0-9.:-]+\/[a-z]+\.js$/.test(s)).map((s) => ` ${s}`).join('')}`,
     `img-src ${["'self'", 'data:', 'https://flisk.si', ...images].join(' ')}`,
     "connect-src 'self' https://analytics.flisk.si https://flisk.sh",
     `frame-src ${frame}`,
@@ -49,10 +49,10 @@ export const csp = ({ imgHosts = [], frameOrigin = null, script = null } = {}) =
 
 const BASE_HEADERS = { 'x-content-type-options': 'nosniff', 'referrer-policy': 'strict-origin-when-cross-origin' };
 
-export const html = (body, { status = 200, imgHosts, frameOrigin, script, cacheSeconds = 0 } = {}) =>
+export const html = (body, { status = 200, imgHosts, frameOrigin, scripts, cacheSeconds = 0 } = {}) =>
   new Response(body, {
     status,
-    headers: { ...BASE_HEADERS, 'content-type': 'text/html; charset=utf-8', 'content-security-policy': csp({ imgHosts, frameOrigin, script }), 'cache-control': cacheSeconds ? `public, max-age=${cacheSeconds}` : 'no-store' },
+    headers: { ...BASE_HEADERS, 'content-type': 'text/html; charset=utf-8', 'content-security-policy': csp({ imgHosts, frameOrigin, scripts }), 'cache-control': cacheSeconds ? `public, max-age=${cacheSeconds}` : 'no-store' },
   });
 
 // Public data and no cookies, so any page may read it.
@@ -119,7 +119,7 @@ async function watch(url, self, deps) {
   const catalogue = await ours;
   const next = watchNext(target, catalogue, { title: video?.title, now: (deps.now ?? Date.now)() });
   const known = titleAndTopics(target, catalogue, video?.title);
-  return html(watchPage({ ...target, video, next, known, silent: !video || !!d.silent, similar: similarSearch(target, catalogue, video?.title) }), { imgHosts: thumbHosts([known, ...next]), frameOrigin: embedOrigin(target), script: self + WATCHED_JS });
+  return html(watchPage({ ...target, video, next, known, silent: !video || !!d.silent, similar: similarSearch(target, catalogue, video?.title) }), { imgHosts: thumbHosts([known, ...next]), frameOrigin: embedOrigin(target), scripts: [self + WATCHED_JS, self + SAVED_JS] });
 }
 
 const TOPIC_LEAST = 4; // a chip that opens one or two videos is a disappointment (docs/adr/0006)
@@ -132,13 +132,13 @@ const searchInQuery = (p) => {
   return q ? { q, src: SRC_VALUES.includes(src) ? src : 'all', dur: Object.hasOwn(DURATIONS, dur ?? '') ? dur : null, page: pageNumber(p.get('page')) ?? 1 } : null;
 };
 
-async function results(asked, deps) {
+async function results(asked, self, deps) {
   const ours = loadCatalogue(deps); // never rejects
   const [r, catalogue] = await Promise.all([searchVideos(asked, { ...deps, catalogue: () => ours }), ours]);
-  return html(resultsPage({ ...asked, ...r, youtube: catalogue.some((v) => v.src === 'youtube') }), { imgHosts: thumbHosts(r.results) });
+  return html(resultsPage({ ...asked, ...r, youtube: catalogue.some((v) => v.src === 'youtube') }), { imgHosts: thumbHosts(r.results), scripts: [self + SAVED_JS] });
 }
 
-async function latest(url, deps) {
+async function latest(url, self, deps) {
   const asked = parseLatestPath(url.pathname);
   // The first page has one address, and a slash at the end is not another page.
   const short = url.pathname.replace(/\/$/, '').replace(/\/page-1$/, '');
@@ -147,7 +147,7 @@ async function latest(url, deps) {
   // With our picks, so that a kind that no channel feeds is not an empty page.
   const catalogue = await loadCatalogue(deps);
   const r = latestPage([...catalogue, ...PICKS].sort((a, b) => b.published.localeCompare(a.published)), asked);
-  return html(latestVideosPage(r), { imgHosts: thumbHosts(r.results), cacheSeconds: catalogue.length ? 300 : 0 });
+  return html(latestVideosPage(r), { imgHosts: thumbHosts(r.results), scripts: [self + SAVED_JS], cacheSeconds: catalogue.length ? 300 : 0 });
 }
 
 async function route(request, env, deps) {
@@ -158,16 +158,16 @@ async function route(request, env, deps) {
   if (url.pathname.startsWith('/search/')) {
     const asked = parseSearchPath(url.pathname);
     const path = searchPath(asked ?? {});
-    return path === url.pathname ? results(asked, deps) : redirect(path, url);
+    return path === url.pathname ? results(asked, self, deps) : redirect(path, url);
   }
-  if (url.pathname === '/latest' || url.pathname.startsWith('/latest/')) return latest(url, deps);
+  if (url.pathname === '/latest' || url.pathname.startsWith('/latest/')) return latest(url, self, deps);
   switch (url.pathname) {
     case '/':
     case '/search': {
       const asked = searchInQuery(url.searchParams);
       if (asked) {
         const path = searchPath(asked);
-        return path.startsWith('/search/') ? redirect(path, url, SEARCH_PARAMS) : results(asked, deps);
+        return path.startsWith('/search/') ? redirect(path, url, SEARCH_PARAMS) : results(asked, self, deps);
       }
       if (url.pathname === '/search') return redirect('/', url, SEARCH_PARAMS);
       // Only our own videos: no request to a live source, and one each for the catalogue and the partner's card, kept 10 minutes. Without it the row of
@@ -178,8 +178,10 @@ async function route(request, env, deps) {
       const { fresh, recommended } = homeRows(catalogue, now);
       const mine = yours(catalogue, now); // the script may show any of these, so the page has to allow their pictures
       const ours = [...PICKS, ...catalogue];
+      // What somebody saved can also come from a wider search. Its pictures are on one of these two hosts.
+      const saved = ['sepiasearch.org', 'archive.org'];
       const topics = TOPICS.filter((t) => searchOurs(t, ours).videos.length >= TOPIC_LEAST);
-      return html(homePage({ picks: pickRows, fresh, recommended, yours: mine, featured, topics, ad }), { imgHosts: thumbHosts([...mine, ...fresh, ...recommended, ...(ad ? [{ thumbnail: ad.image }] : [])]), script: self + WATCHED_JS, cacheSeconds: catalogue.length ? 300 : 0 });
+      return html(homePage({ picks: pickRows, fresh, recommended, yours: mine, featured, topics, ad }), { imgHosts: [...saved, ...thumbHosts([...mine, ...fresh, ...recommended, ...(ad ? [{ thumbnail: ad.image }] : [])])], scripts: [self + WATCHED_JS, self + SAVED_JS], cacheSeconds: catalogue.length ? 300 : 0 });
     }
     case '/cards': { // what "Because you watched" chooses from, in the visitor's browser: the same for everybody
       const catalogue = await loadCatalogue(deps);

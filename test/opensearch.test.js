@@ -20,7 +20,7 @@ const png = async (name) => {
 
 describe('fixed files', () => {
   test('the Worker answers none of them, so Cloudflare does not count them', async () => {
-    for (const name of ['icon.svg', 'icon-512.png', 'icon-16.png', 'favicon.ico', 'opensearch.xml', 'robots.txt', 'sitemap.xml', 'watched.js']) {
+    for (const name of ['icon.svg', 'icon-512.png', 'icon-16.png', 'favicon.ico', 'opensearch.xml', 'robots.txt', 'sitemap.xml', 'watched.js', 'saved.js']) {
       expect([name, await file(name).exists()]).toEqual([name, true]);
       expect([name, (await get(`/${name}`)).status]).toEqual([name, 404]);
     }

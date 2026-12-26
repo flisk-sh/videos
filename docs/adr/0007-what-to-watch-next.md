@@ -2,7 +2,7 @@
 
 - Status: accepted (steps 1 to 3 approved by the owner on 2026-12-25)
 - Date: 2026-12-25
-- Changed by: [ADR 0006](0006-only-good-videos-get-in-and-stay-in.md), decision 7: which videos "Recommended today" takes, and in what order
+- Changed by: [ADR 0006](0006-only-good-videos-get-in-and-stay-in.md), decision 7: which videos "Recommended today" takes, and in what order. [ADR 0018](0018-saved-films-stay-in-the-browser.md): there is a second script of our own, on more pages
 
 ## Context
 

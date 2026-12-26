@@ -4,7 +4,10 @@ This page says what this site stores and who it talks to. It started as a page t
 
 ## What is stored
 
-We have no database. Your browser keeps one list for this site, under the name `videos:watched` in `localStorage`: the last 50 videos you pressed play on, for 30 days, to suggest others like them on the home page. It stays in your browser and is never sent to us or to Flisk Analytics. "Clear history" on the home page deletes it.
+We have no database. Your browser keeps two lists for this site, in `localStorage`. Both stay in your browser and are never sent to us or to Flisk Analytics.
+
+- `videos:watched`: the last 50 videos you pressed play on, for 30 days, to suggest others like them on the home page. "Clear history" on the home page deletes it.
+- `videos:saved`: the videos you saved for later, at most 500, with their address, title, channel, length and the address of their picture. A video stays in it until you press its button again, or clear this site's data in your browser.
 
 Flisk Analytics keeps a random number in `sessionStorage` (`_fa`), to know that two page views belong to one visit. It is gone when you close the tab.
 
@@ -43,4 +46,4 @@ Nothing about you. The videos and the search are public, also through `/api/sear
 
 Questions or a request to remove your data: open an issue at https://github.com/flisk-sh/videos/issues.
 
-Last changed: 2026-12-25
+Last changed: 2026-12-26

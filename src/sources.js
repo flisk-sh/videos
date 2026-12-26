@@ -85,6 +85,8 @@ export function parseSepia(j) {
   return out;
 }
 
+export const archiveImage = (id) => `https://archive.org/services/img/${id}`;
+
 export function parseArchive(j) {
   const docs = j?.response?.docs;
   if (!Array.isArray(docs)) return null;
@@ -100,7 +102,7 @@ export function parseArchive(j) {
       host: 'archive.org',
       title,
       channel: clean(creators.join(', '), 100),
-      thumbnail: `https://archive.org/services/img/${x.identifier}`,
+      thumbnail: archiveImage(x.identifier),
       duration: seconds(x.runtime),
       views: count(x.downloads), // the Archive has no view counter: downloads is the nearest number
       published: isoDate(x.date),
