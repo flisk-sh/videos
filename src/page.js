@@ -110,7 +110,7 @@ section.feat{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);g
 .feat .dur{position:absolute;right:10px;bottom:10px;background:rgba(0,0,0,.78);color:#fff;font-size:13px;font-weight:500;padding:2px 8px;border-radius:6px}
 .feat h2{font-size:30px;line-height:1.2;margin:0 0 10px;overflow-wrap:anywhere}.feat h2 a{color:inherit}.feat p{margin:0 0 12px}.feat .who{color:#5a5f64;font-size:14px;margin-bottom:18px}.feat .eyebrow{color:#be123c;font-size:13px;font-weight:600;margin-bottom:6px}
 .badge{display:inline-block;padding:2px 8px;border-radius:6px;background:#fde68a;color:#422006;font-size:12px;font-weight:600}.th .badge{position:absolute;left:6px;top:6px}.by .badge{margin-left:6px}
-section.rowsec{margin:0 0 30px}#because .last::after{content:attr(data-title)}.mine{margin:-6px 0 12px;color:#5a5f64;font-size:13px}.forget{border:0;padding:0;background:none;color:#be123c;font:inherit;font-size:13px;text-decoration:underline;cursor:pointer}section.rowsec h1,section.rowsec h2,.how h2{font-size:18px;line-height:1.3;margin:0 0 12px;letter-spacing:-.01em}section.rowsec h1 small,section.rowsec h2 small{font-weight:400;font-size:13px;color:#5a5f64;margin-left:6px}
+section.rowsec{margin:0 0 30px}#because .last::after{content:attr(data-title)}.mine{margin:-6px 0 12px;color:#5a5f64;font-size:13px}.forget,.plain{border:0;padding:0;background:none;color:#be123c;font:inherit;font-size:13px;text-decoration:underline;cursor:pointer}section.rowsec h1,section.rowsec h2,.how h2{font-size:18px;line-height:1.3;margin:0 0 12px;letter-spacing:-.01em}section.rowsec h1 small,section.rowsec h2 small{font-weight:400;font-size:13px;color:#5a5f64;margin-left:6px}
 .ad{display:grid;grid-template-columns:220px minmax(0,1fr);gap:18px;align-items:center;max-width:680px;margin:0 0 30px;padding:14px;border:1px solid #e1e3e6;border-radius:14px}
 .ad .th{display:block;aspect-ratio:16/9;border-radius:10px;overflow:hidden;background:#eceff1}.ad img{display:block;width:100%;height:100%;object-fit:cover}
 .ad h3{font-size:17px;line-height:1.3;margin:0 0 4px;overflow-wrap:anywhere}.ad h3 a{color:#1f2328}.ad p{margin:0 0 6px;color:#3c4043;font-size:14px}.ad .who{margin:0;color:#5a5f64;font-size:13px}.ad .who a{color:inherit;text-decoration:underline}
@@ -137,7 +137,7 @@ body{color:#e6e8eb;background:#0f1115}a{color:#fb7185}
 .chip{background:#171a20;border-color:#2a2e35;color:#d2d5d9}.chip:hover{border-color:#4a4f58}
 .pill{border-color:#2a2e35;color:#d2d5d9}.pill:hover{border-color:#4a4f58}.pill.on{background:#3b1220;border-color:#9f1239;color:#fecdd3}
 .note{background:#2a1a0c;border-color:#7c3a12;color:#fdba74}
-.mine{color:#b4bac0}.forget{color:#fb7185}.v .about{color:#d2d5d9}.v .th,.ad .th{background-color:#23272e}.ad{border-color:#2a2e35}.ad h3 a{color:#e6e8eb}.ad p{color:#c4c8cd}.ad .who{color:#b4bac0}
+.mine{color:#b4bac0}.forget,.plain{color:#fb7185}.v .about{color:#d2d5d9}.v .th,.ad .th{background-color:#23272e}.ad{border-color:#2a2e35}.ad h3 a{color:#e6e8eb}.ad p{color:#c4c8cd}.ad .who{color:#b4bac0}
 .srcb{background:#23272e;color:#c0c5ca}.srcb.archive{background:#13233f;color:#93c5fd}.srcb.peertube{background:#3b1220;color:#fda4af}.srcb.vimeo{background:#0c2f3a;color:#a5e4f3}.srcb.youtube{background:#3f1515;color:#fca5a5}.feat .eyebrow{color:#fb7185}.feat .who{color:#b4bac0}
 .pager button,.btn{border-color:#2a2e35}.pager button:hover,.btn:hover{border-color:#4a4f58}
 .btn.main{background:#e11d48;border-color:#e11d48;color:#fff}.btn.main:hover{background:#be123c}
@@ -221,7 +221,7 @@ const forget = '<button type="button" class="forget" hidden>Clear history</butto
 const becauseSection = `<section class="rowsec" id="because" hidden><h2>Because you watched <span class="last"></span></h2><p class="mine">Only this browser knows what you watched, for 30 days. ${forget}</p><div class="row"></div></section>`;
 
 // Also empty and hidden until there is something in it (public/saved.js).
-const savedSection = '<section class="rowsec" id="saved" hidden><h2>Saved for later</h2><p class="mine">Only this browser knows what you saved. <button type="button" class="forget more" hidden></button> <span role="status"></span> <button type="button" class="forget undo" hidden>Undo</button></p><div class="row"></div></section>';
+const savedSection = '<section class="rowsec" id="saved" hidden><h2>Saved for later</h2><p class="mine">Only this browser knows what you saved. <button type="button" class="plain more" hidden></button> <span role="status"></span> <button type="button" class="plain undo" hidden>Undo</button></p><div class="row"></div></section>';
 
 export const homePage = ({ picks = [], fresh = [], recommended = [], yours = [], featured = null, topics = TOPICS, ad = null, random = Math.random } = {}) =>
   shell(

@@ -51,6 +51,8 @@ describe('the pages', () => {
   test('the home page has the row empty and hidden, and may show the pictures of a wider search', async () => {
     const res = await get('/');
     expect(await htmlOf(res, expect)).toMatch(/<section class="rowsec" id="saved" hidden>.*<div class="row"><\/div><\/section>/);
+    // public/watched.js takes every .forget on the page for a "Clear history" button.
+    expect((await (await get('/')).text()).match(/<section[^>]* id="saved".*?<\/section>/)[0]).not.toContain('forget');
     for (const host of ['https://sepiasearch.org', 'https://archive.org']) expect(res.headers.get('content-security-policy')).toContain(host);
   });
   test('a watch page has a hidden button that says which video it is', async () => {
