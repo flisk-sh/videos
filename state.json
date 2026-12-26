@@ -1,0 +1,99 @@
+{
+ "since": {
+  "mind-of-the-universe": "2021-07-25T21:25:37.768Z",
+  "vpro-documentary": "2021-07-25T22:00:06.183Z",
+  "blender-open-movies": "2026-06-08T08:48:49.818Z",
+  "blender-studio": "",
+  "linux-experiment": "2026-12-15T11:28:17.105Z",
+  "veronica-explains": "2023-09-24T18:31:41.139Z",
+  "oh-the-urbanity": "2026-10-05T22:05:43.325Z",
+  "veronica-explains-makertube": "2026-06-03T00:48:14.555Z",
+  "ancient": "2026-02-07T18:08:07.508Z",
+  "nham": "2026-07-16T20:34:00.000Z",
+  "graham-dunning": "2026-12-08T10:36:43.085Z",
+  "shifter": "2026-10-15T15:32:40.050Z",
+  "premodernist": "2024-06-27T15:43:11.867Z",
+  "vecinos": "2026-10-18T19:07:00.965Z",
+  "nasa-films": "2026-11-28T07:19:04.517Z",
+  "belgian-diecast": "2026-08-23T06:26:57.712Z"
+ },
+ "top": {
+  "mind-of-the-universe": {
+   "page": "",
+   "at": 18,
+   "n": 1
+  },
+  "vpro-documentary": "done",
+  "blender-open-movies": "done",
+  "blender-studio": {
+   "page": "25",
+   "at": 2,
+   "n": 2
+  },
+  "linux-experiment": {
+   "page": "",
+   "at": 10,
+   "n": 1
+  },
+  "veronica-explains": {
+   "page": "",
+   "at": 16,
+   "n": 1
+  },
+  "oh-the-urbanity": {
+   "page": "",
+   "at": 5,
+   "n": 1
+  },
+  "veronica-explains-makertube": {
+   "page": "",
+   "at": 8,
+   "n": 1
+  },
+  "ancient": {
+   "page": "",
+   "at": 8,
+   "n": 1
+  },
+  "graham-dunning": "done",
+  "nham": {
+   "page": "25",
+   "at": 5,
+   "n": 2
+  },
+  "nasa-films": {
+   "page": "",
+   "at": 19,
+   "n": 1
+  },
+  "belgian-diecast": {
+   "page": "",
+   "at": 3,
+   "n": 1
+  },
+  "vecinos": {
+   "page": "",
+   "at": 4,
+   "n": 1
+  },
+  "shifter": {
+   "page": "",
+   "at": 5,
+   "n": 1
+  },
+  "premodernist": {
+   "page": "",
+   "at": 7,
+   "n": 1
+  }
+ },
+ "strikes": {},
+ "blocked": [],
+ "ran": {
+  "documentaries": "2026-12-26T14:18:12.767Z",
+  "science": "2026-12-26T12:20:14.468Z",
+  "films": "2026-12-26T07:48:28.162Z",
+  "music": "2026-12-26T11:19:29.690Z",
+  "making": "2026-12-26T11:19:29.690Z"
+ }
+}
