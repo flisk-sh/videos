@@ -1,4 +1,5 @@
 // The catalogue that grows by itself: the collector (scripts/collect.js) and the pages that show what it found.
+import { LATEST_PAGE_SIZE } from '../src/catalogue.js';
 import { describe, expect, test } from 'bun:test';
 import { collect, collectDue, dueGroups, EVERY, isoSeconds, LIMITS, peertubePicture, summary } from '../scripts/collect.js';
 import { handle } from '../src/index.js';
@@ -427,7 +428,8 @@ describe('the pages', () => {
 
   test('a search leads with them, and one over YouTube looks only there', async () => {
     const s = await filled();
-    expect(await (await s.get('/search/history')).text()).toContain('Doc 144');
+    // Our own picks about history fill the first page, the newest of the collected ones come right after them.
+    expect(await (await s.get('/search/history/page-2')).text()).toContain('Doc 144');
     s.f.calls.length = 0;
     const h = await (await s.get('/search/history/youtube')).text();
     expect(h).toContain('Doc 144');
@@ -457,7 +459,9 @@ describe('the pages', () => {
   test('a poisoned file cannot put a bad address or markup on a page', async () => {
     const good = { src: 'youtube', id: ytId(1), host: 'www.youtube.com', title: '<script>x</script>', channel: 'c', thumbnail: 'javascript:1', duration: 900, published: day(1), topics: 't', text: '' };
     const s = await site({ videos: [good, { ...good, id: '../../x' }, { ...good, src: 'evil' }, { ...good, src: 'peertube', id: uuid(1), host: '127.0.0.1' }, null] });
-    const h = await (await s.get('/latest')).text();
+    const pages = Math.ceil((PICKS.length + 1) / LATEST_PAGE_SIZE);
+    let h = await (await s.get('/latest')).text();
+    for (let page = 2; page <= pages; page++) h += await (await s.get(`/latest/page-${page}`)).text();
     expect(h.match(/<article/g)).toHaveLength(PICKS.length + 1);
     expect(h).toContain('&lt;script&gt;x');
     expect(h).not.toContain('javascript:1');

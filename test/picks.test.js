@@ -72,8 +72,9 @@ describe('search', () => {
     const j = await (await run('/api/search?q=film&src=vimeo', f)).json();
     expect(f.calls).toHaveLength(0);
     expect([j.results.length, j.hasMore]).toEqual([20, true]);
-    const rest = await searchVideos({ q: 'film', src: 'vimeo', page: 3 }, { fetch: f });
-    expect([rest.results.length, rest.hasMore]).toEqual([PICKS.length - 40, false]);
+    const page = Math.ceil(PICKS.length / 20);
+    const rest = await searchVideos({ q: 'film', src: 'vimeo', page }, { fetch: f });
+    expect([rest.results.length, rest.hasMore]).toEqual([PICKS.length - (page - 1) * 20, false]);
     const long = await searchVideos({ q: 'documentary', src: 'vimeo', dur: 'long' }, { fetch: f });
     expect(long.results.every((r) => r.duration > 1200)).toBe(true);
   });

@@ -51,3 +51,9 @@ Vimeo's Staff Picks channel has an RSS feed, and it would be the best source we 
 
 - The best part of the site grows when somebody does a round, about once a month. The channels add a few videos a day between rounds.
 - Some picks are now fiction. They have the topic `fiction`, and a search for "documentary" leaves them out.
+
+## Rounds since then
+
+**26 December 2026.** 17 films added, all played in a real browser with the settings of our player. They come from the makers on Vimeo's 2026 list of breakout creators, from Aeon and from the 2026 awards of Short of the Week. The 58 films that were already here still play. "Sandcastles" is over a year old and moved from "New documentaries" to "Nature and science". Looked at and left out: "Medusa" (Vimeo shows it only to members who sign in), "The Veiled City" (its owner does not let other sites see it), "Psycho Killer" (shorter than five minutes), and "Without Kelly" and "A Kind of Testament" (we could not tell from what the makers wrote whether they suit everybody).
+
+A made-up story is now left out of a search for "documentary" in the music row too: until this round, that row had no made-up story.
