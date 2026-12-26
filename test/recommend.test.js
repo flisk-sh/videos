@@ -113,7 +113,7 @@ describe('homeRows', () => {
 
 describe('the pages', () => {
   test('the watch page of a pick has eight cards with a counted click, and its only request is for the catalogue', async () => {
-    const f = fakeFetch({ over: (u) => (u === URL_OF_FILE ? Response.json({ videos: entries(4, 5, 'music') }) : null) });
+    const f = fakeFetch({ over: (u) => (u === URL_OF_FILE ? Response.json({ videos: entries(4, 5, 'music education craft') }) : null) });
     const res = await run(watchPath(pick('The Last Repair Shop')), [], f);
     const row = section(await res.text(), 'Watch next');
     expect(cards(row)).toBe(NEXT_CARDS);
@@ -143,7 +143,7 @@ describe('the pages', () => {
   });
   test('YouTube cards bring the YouTube terms along, also on the page of another video', async () => {
     const path = watchPath(pick('The Last Repair Shop'));
-    expect(await (await run(path, entries(4, 5, 'music'))).text()).toContain('YouTube API Services');
+    expect(await (await run(path, entries(4, 5, 'music education craft'))).text()).toContain('YouTube API Services');
     expect(await (await run(path)).text()).not.toContain('YouTube API Services');
   });
   test('the home row shows only what "Latest" does not, and is left out when there is no more', async () => {
