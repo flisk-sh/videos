@@ -35,7 +35,8 @@ const textOf = (v) => {
   if (!folded.has(v)) folded.set(v, { title: fold(v.title), topics: fold(`${v.channel} ${v.topics} ${v.groups ? '' : subjectsOf({ ...v, text: v.snippet }).map(subjectLabel).join(' ')}`), text: fold(v.snippet ?? '') });
   return folded.get(v);
 };
-const isDocumentary = (v) => (v.groups ? v.groups[0] !== 'films' : /\bdocumentary\b/.test(v.topics));
+// A made-up story is no documentary, in the music row either.
+const isDocumentary = (v) => (v.groups ? v.groups[0] !== 'films' && !v.topics.split(' ').includes('fiction') : /\bdocumentary\b/.test(v.topics));
 
 // { videos, close } for the words of `q`, best first: a word in the title counts for more than one in the topics or the name of
 // the channel, and that for more than one in the description. Equal ones stay in the order of `all`. When no video has every
