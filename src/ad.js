@@ -6,9 +6,12 @@ import { SUBJECTS, subjectsOf } from './subjects.js';
 
 const WAIT = 1000;
 
+// Films about these are held back, as in Trends (flisk-sh/trends scripts/subjects.ts): no topic is sent for them.
+const HOLD_BACK = /\b(health|politic\w*|relig\w*|justice|war|horror|iran|sex\w*|suicide|murder\w*)\b/i;
+
 /** The topic of a film for the exchange ("space/moon" -> "watch:space-moon"): its first subject, nothing of the visitor. Null when it has none. */
 export function aboutOf(film) {
-  if (!film) return null;
+  if (!film || HOLD_BACK.test(`${film.title} ${film.topics}`)) return null;
   const [top, part] = (subjectsOf({ title: film.title, text: film.snippet, topics: film.topics, own: true })[0] ?? '').split('/');
   return SUBJECTS[top]?.parts[part] ? `watch:${top}-${part}` : null;
 }

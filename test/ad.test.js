@@ -83,6 +83,8 @@ describe('the subject of the film on screen', () => {
     expect(aboutOf({ title: 'Animation tests', topics: '' })).toBe('watch:art-animation');
     expect(aboutOf({ title: 'Hello', topics: '' })).toBeNull();
     expect(aboutOf(null)).toBeNull();
+    expect(aboutOf({ title: 'Apollo and the Moon', topics: 'space war' })).toBeNull();
+    expect(aboutOf({ title: 'Murder on the Moon', topics: 'space' })).toBeNull();
   });
   test('the home page asks once, with only that id, and the answer is kept per topic', async () => {
     const f = sources({ cards: [card('koi')], own });
