@@ -78,6 +78,13 @@ describe('the card from the ad exchange', () => {
   });
 });
 
+test('the whole card is the link, and Report stays above it', async () => {
+  const html = await (await handle(new Request('https://videos.flisk.si/'), { ADS_URL }, { fetch: sources({ cards: [card('a')], own }), cache: null })).text();
+  expect(html).toContain('.ad{position:relative;');
+  expect(html).toContain('.ad h3 a::after{content:"";position:absolute;inset:0}');
+  expect(html).toContain('.ad .who a{position:relative;z-index:1;');
+});
+
 describe('the partner that fits the film on screen', () => {
   test('a film gives its subjects and the shared ones, and a held-back or unknown film gives none', () => {
     expect(topicsOf({ title: 'Apollo and the Moon', topics: 'space' })).toEqual(['watch:space-moon', 'about:space']);
