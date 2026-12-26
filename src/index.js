@@ -12,7 +12,7 @@
 // sources, answers kept 10 minutes in the Cache API.
 import { searchVideos } from './sources.js';
 import { latestPage, loadCatalogue } from './catalogue.js';
-import { loadAd, aboutOf } from './ad.js';
+import { loadAd } from './ad.js';
 import { videoDetails, embedOrigin } from './watch.js';
 import { PICKS, pickRows, pickOfTheDay } from './picks.js';
 import { searchOurs } from './search.js';
@@ -172,10 +172,10 @@ async function route(request, env, deps) {
       if (url.pathname === '/search') return redirect('/', url, SEARCH_PARAMS);
       // Only our own videos: no request to a live source, and one each for the catalogue and the partner's card, kept 10 minutes. Without it the row of
       // new videos is left out. A topic with fewer than TOPIC_LEAST videos has no chip.
-      // The card is asked for the subject of the film on screen (the pick of the day, the same for everybody), never for anything of the visitor.
+      // The partner whose topics fit the film on screen (the pick of the day, the same for everybody) goes first; nothing is sent about it.
       const now = (deps.now ?? Date.now)();
       const featured = pickOfTheDay(now);
-      const [catalogue, ad] = await Promise.all([loadCatalogue(deps), loadAd({ ...deps, about: aboutOf(featured) })]);
+      const [catalogue, ad] = await Promise.all([loadCatalogue(deps), loadAd({ ...deps, film: featured })]);
       const { fresh, recommended } = homeRows(catalogue, now);
       const mine = yours(catalogue, now); // the script may show any of these, so the page has to allow their pictures
       const ours = [...PICKS, ...catalogue];

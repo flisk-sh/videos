@@ -6,27 +6,39 @@ import { SUBJECTS, subjectsOf } from './subjects.js';
 
 const WAIT = 1000;
 
-// Films about these are held back, as in Trends (flisk-sh/trends scripts/subjects.ts): no topic is sent for them.
+// Films about these are held back, as in Trends (flisk-sh/trends scripts/subjects.ts): they match no keyword.
 const HOLD_BACK = /\b(health|politic\w*|relig\w*|justice|war|horror|iran|sex\w*|suicide|murder\w*)\b/i;
 
-/** The topic of a film for the exchange ("space/moon" -> "watch:space-moon"): its first subject, nothing of the visitor. Null when it has none. */
-export function aboutOf(film) {
-  if (!film || HOLD_BACK.test(`${film.title} ${film.topics}`)) return null;
-  const [top, part] = (subjectsOf({ title: film.title, text: film.snippet, topics: film.topics, own: true })[0] ?? '').split('/');
-  return SUBJECTS[top]?.parts[part] ? `watch:${top}-${part}` : null;
+// The shared subjects of Trends and Ads: a whole subject, or one part of it.
+const SHARED = { space: 'about:space', computers: 'about:computers', cities: 'about:city', history: 'about:history', nature: 'about:nature', 'nature/animals': 'about:animals', 'nature/sea': 'about:sea', 'life/food': 'about:food' };
+
+/** The topics of the film on screen: `watch:<top>-<part>` for each subject and the shared one where there is one. Only the film is read, nothing of the visitor, and nothing is sent anywhere. [] for a held-back film. */
+export function topicsOf(film) {
+  if (!film || HOLD_BACK.test(`${film.title} ${film.topics}`)) return [];
+  const ids = subjectsOf({ title: film.title, text: film.snippet, topics: film.topics, own: true });
+  const out = new Set();
+  for (const id of ids) {
+    const [top, part] = id.split('/');
+    if (part && SUBJECTS[top]?.parts[part]) out.add(`watch:${top}-${part}`);
+    for (const k of [id, top]) if (SHARED[k]) out.add(SHARED[k]);
+  }
+  return [...out];
 }
 
 // The answer comes from another server, so each card is checked again before it can reach a page. The picture must come from
 // the exchange itself, which keeps a copy: a partner's own server never sees our visitors.
+// What the partner chose, as Ads says it: at most 3 short strings, else none.
+const topicList = (t) => (Array.isArray(t) && t.length <= 3 && t.every((x) => typeof x === 'string' && x.length <= 40) ? t : []);
+
 function parseCard(c, origin) {
   const image = httpsImage(c?.image);
-  const card = { title: clean(c?.title, 60), text: clean(c?.text, 140), by: clean(c?.by, 100), label: clean(c?.label, 20), link: httpsImage(c?.link), image, report: httpsImage(c?.report) };
+  const card = { title: clean(c?.title, 60), text: clean(c?.text, 140), by: clean(c?.by, 100), label: clean(c?.label, 20), link: httpsImage(c?.link), image, report: httpsImage(c?.report), topics: topicList(c?.topics) };
   return card.title && card.text && card.by && card.label && card.link && image && new URL(image).origin === origin ? card : null;
 }
 
-async function ask(adsUrl, fetch, about) {
+async function ask(adsUrl, fetch) {
   try {
-    const r = await fetch(about ? `${adsUrl}?about=${encodeURIComponent(about)}` : adsUrl, { headers: { 'user-agent': UA, accept: 'application/json' }, signal: AbortSignal.timeout(WAIT) });
+    const r = await fetch(adsUrl, { headers: { 'user-agent': UA, accept: 'application/json' }, signal: AbortSignal.timeout(WAIT) });
     const { cards, own } = r.ok ? await r.json() : {};
     const { origin } = new URL(adsUrl);
     return { cards: (Array.isArray(cards) ? cards : []).slice(0, 20).map((c) => parseCard(c, origin)).filter(Boolean), own: parseCard(own, origin) };
@@ -35,9 +47,12 @@ async function ask(adsUrl, fetch, about) {
   }
 }
 
-/** `about`: the topic of the film on screen, see aboutOf(). Every partner has the same chance. Null: no card. */
-export async function loadAd({ adsUrl, fetch = globalThis.fetch, cache = globalThis.caches?.default, random = Math.random, about = null } = {}) {
+/** `film`: the film on screen. A card that shares a topic with it wins, else every partner has the same chance; with no partner, ours. Null: no card. The order of the cards counts for nothing. */
+export async function loadAd({ adsUrl, fetch = globalThis.fetch, cache = globalThis.caches?.default, random = Math.random, film = null } = {}) {
   if (!adsUrl) return null;
-  const { cards, own } = await cached(cache, 'ad', about ? { about } : {}, () => ask(adsUrl, fetch, about));
-  return cards[Math.floor(random() * cards.length)] ?? own;
+  const { cards, own } = await cached(cache, 'ad', {}, () => ask(adsUrl, fetch));
+  const topics = topicsOf(film);
+  const match = cards.filter((c) => c.topics?.some((t) => topics.includes(t)));
+  const from = match.length ? match : cards;
+  return from[Math.floor(random() * from.length)] ?? own;
 }
