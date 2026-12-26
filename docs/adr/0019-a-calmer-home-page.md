@@ -1,6 +1,6 @@
 # 0019. A calmer home page, and one picture in the player
 
-- Status: proposed, waits for the owner
+- Status: accepted by the owner, live since 2026-12-26
 - Date: 2026-12-26
 - Changes: [ADR 0009](0009-a-card-says-what-the-video-is-about.md) and [ADR 0011](0011-the-player-has-a-picture-and-no-sharing.md)
 
