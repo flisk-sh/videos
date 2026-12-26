@@ -30,7 +30,7 @@ The pictures and players of videos come from the sites that host them, and each 
 - Vimeo: pictures from i.vimeocdn.com, players from player.vimeo.com, with its "do not track" setting on.
 - PeerTube servers: the server of the video that you open or whose card is on the page. Pictures in wider searches come through sepiasearch.org. Players run with peer-to-peer sharing off, so other viewers do not see your IP address.
 - The Internet Archive (archive.org): pictures and players.
-- ads.flisk.si: the picture of the partner's card on the home page.
+- ads.flisk.si: the picture of the partner's card on the home page. Our server asks it for the card with the subject of the film shown at the top of the home page (for example `watch:space-moon`). That is the same for everybody and says nothing about you; your IP address is not passed on.
 
 What you search for is sent to SepiaSearch and the Internet Archive only when you choose "Everything", "PeerTube" or "Internet Archive", or press "More like this" under a video that is not ours. Our server asks them, so they do not see your IP address in that request. The words are also part of the page's address, which Flisk Analytics counts.
 

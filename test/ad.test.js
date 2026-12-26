@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { handle } from '../src/index.js';
-import { loadAd } from '../src/ad.js';
+import { loadAd, aboutOf } from '../src/ad.js';
 import { fakeCache, fakeFetch } from './fakes.js';
 
 const ADS_URL = 'https://ads.flisk.si/api/place/videos-home';
@@ -11,12 +11,14 @@ const own = card('own', { label: 'From Flisk', report: undefined });
 function sources(body, init) {
   const other = fakeFetch();
   const f = async (url, options) => {
-    if (String(url) !== ADS_URL) return other(url, options);
+    if (String(url).split('?')[0] !== ADS_URL) return other(url, options);
     f.asked++;
+    f.urls.push(String(url));
     if (body instanceof Error) throw body;
     return Response.json(body, init);
   };
   f.asked = 0;
+  f.urls = [];
   return f;
 }
 const page = async (path, fetch, cache = null) => {
@@ -72,5 +74,28 @@ describe('the card from the ad exchange', () => {
     const fetch = sources({ cards: ['a', 'b', 'c'].map((n) => card(n)), own });
     const by = async (r) => (await loadAd({ adsUrl: ADS_URL, cache: null, fetch, random: () => r })).by;
     expect([await by(0), await by(0.4), await by(0.99)]).toEqual(['a.example.org', 'b.example.org', 'c.example.org']);
+  });
+});
+
+describe('the subject of the film on screen', () => {
+  test('a film becomes its first subject as a topic id, and a film without one gives none', () => {
+    expect(aboutOf({ title: 'Apollo and the Moon', topics: 'space' })).toBe('watch:space-moon');
+    expect(aboutOf({ title: 'Animation tests', topics: '' })).toBe('watch:art-animation');
+    expect(aboutOf({ title: 'Hello', topics: '' })).toBeNull();
+    expect(aboutOf(null)).toBeNull();
+  });
+  test('the home page asks once, with only that id, and the answer is kept per topic', async () => {
+    const f = sources({ cards: [card('koi')], own });
+    const cache = fakeCache();
+    await page('/', f, cache);
+    await page('/', f, cache);
+    expect(f.asked).toBe(1);
+    expect(f.urls[0]).toMatch(/^https:\/\/ads\.flisk\.si\/api\/place\/videos-home(\?about=watch%3A[a-z-]+-[a-z-]+)?$/);
+  });
+  test('loadAd sends about and nothing else, and without it the address is the plain one', async () => {
+    const f = sources({ cards: [], own });
+    await loadAd({ adsUrl: ADS_URL, cache: null, fetch: f, about: 'watch:space-moon' });
+    await loadAd({ adsUrl: ADS_URL, cache: null, fetch: f });
+    expect(f.urls).toEqual([`${ADS_URL}?about=watch%3Aspace-moon`, ADS_URL]);
   });
 });
