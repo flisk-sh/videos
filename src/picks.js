@@ -8,7 +8,7 @@ export const PICK_ROWS = [
     title: 'New documentaries',
     note: 'recent releases, newest first',
     films: [
-      { id: "1253616377", title: "I Think About Birds", channel: "Johanna Gustin", duration: 763, published: "2026-12-08", thumb: "2235214844-032328c366c1601cd1351787eebe4e9965102733df2578189443c148f2efeddd", topics: "internet technology society", badge: "Vimeo Best of 2026", text: "A desktop documentary about an obsession with toxic online dating coaches, and the fear of loneliness underneath it." },
+      { id: "1253616377", title: "I Think About Birds", channel: "Johanna Gustin", duration: 763, published: "2026-12-08", thumb: "2235214844-032328c366c1601cd1351787eebe4e9965102733df2578189443c148f2efeddd", topics: "internet society", badge: "Vimeo Best of 2026", text: "A desktop documentary about an obsession with toxic online dating coaches, and the fear of loneliness underneath it." },
       { id: "1252536313", title: "The Boys and the Bees", channel: "Arielle Knight", duration: 1144, published: "2026-12-03", thumb: "2234091613-c909d35e200405535bd0c63c84664763d0d5342eb7e44dbde8394bb8ca400600", topics: "nature environment family animals", badge: "Vimeo Staff Pick", text: "On a farm in rural Georgia, two beekeepers teach their young sons about bees, love and looking after a home." },
       { id: "1252153244", title: "Some Kind of Refuge", channel: "Alexandra Kern", duration: 959, published: "2026-12-02", thumb: "2236734769-8dedc40cf0e991570efbf03d5ba863427039b644f2f47da18977f55577f7a3b2", topics: "society environment", badge: "Provincetown award", text: "A community of stilt houses on the edge of the Mississippi is fading, and its two oldest residents stay." },
       { id: "1251800528", title: "Listen", channel: "The New York Times Op-Docs", duration: 883, published: "2026-12-01", thumb: "2234095335-69b8e7a83ff118807dac704648ca0dd3768c347c65e09a49c67dcf730bc4f773", topics: "nature sound science", badge: "Vimeo Staff Pick", text: "A film for the ears: what happens when we stop looking at the world and start hearing it." },
@@ -125,7 +125,7 @@ export const PICK_ROWS = [
 // The kinds of videos (GROUPS in src/feeds.js) that a film is shown under: the one of its row, and those its topics name.
 const groupsOf = (row, topics) => {
   const has = new Set(topics.split(' '));
-  return [row === 'films' || row === 'music' ? row : 'documentaries', has.has('science') && 'science', has.has('music') && 'music', has.has('craft') && 'making'].filter((g, i, all) => g && all.indexOf(g) === i);
+  return [row === 'films' || row === 'music' ? row : 'documentaries', has.has('science') && 'science', has.has('technology') && (has.has('ai') || has.has('internet')) && 'technology', has.has('music') && 'music', has.has('craft') && 'making'].filter((g, i, all) => g && all.indexOf(g) === i);
 };
 
 const toResult = (row, { id, src = 'vimeo', title, channel, duration, published, thumb, topics, badge = null, text }) => ({

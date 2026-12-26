@@ -2,6 +2,7 @@
 
 - Status: accepted, live since 2026-12-25; the two live rows and the live search results were taken out by [ADR 0006](0006-only-good-videos-get-in-and-stay-in.md)
 - Date: 2026-12-25
+- Changed by: [ADR 0020](0020-technology-is-a-kind-of-its-own.md): the chips Technology and AI open a page of their own
 
 ## Context
 

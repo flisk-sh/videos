@@ -4,6 +4,7 @@
 - Date: 2026-12-25
 - Changed by: [ADR 0006](0006-only-good-videos-get-in-and-stay-in.md): older videos come most watched first, and weak titles are skipped
 - Changed by: [ADR 0008](0008-each-kind-of-video-grows-on-its-own-schedule.md) (groups, schedules and limits)
+- Changed by: [ADR 0022](0022-ai-talks-from-ai-engineers-own-list.md): YouTube videos also from a list that their organiser publishes, without asking YouTube
 - Changes: the "no YouTube" rule in ADR 0001, and "the catalogue only gets fresher by hand" in ADR 0002
 
 ## Context

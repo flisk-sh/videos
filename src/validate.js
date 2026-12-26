@@ -30,10 +30,13 @@ const VIMEO_ID = /^[1-9]\d{5,11}$/;
 // YouTube: 11 characters. /watch also wants the video in the catalogue.
 const YOUTUBE_ID = /^[\w-]{11}$/;
 
-export const SOURCES = ['peertube', 'archive', 'vimeo', 'youtube'];
+// media.ccc.de: the last part of a talk's address. /watch also wants it in the catalogue.
+const CCC_ID = /^[A-Za-z0-9][\w-]{0,199}$/;
+
+export const SOURCES = ['peertube', 'archive', 'vimeo', 'youtube', 'ccc'];
 // What a search can be narrowed or widened to: one source, or 'open', everything of ours plus the live sources.
 export const SEARCH_FILTERS = [...SOURCES, 'open'];
-const ID_PATTERNS = { peertube: PEERTUBE_ID, archive: ARCHIVE_ID, vimeo: VIMEO_ID, youtube: YOUTUBE_ID };
+const ID_PATTERNS = { peertube: PEERTUBE_ID, archive: ARCHIVE_ID, vimeo: VIMEO_ID, youtube: YOUTUBE_ID, ccc: CCC_ID };
 export const validId = (src, id) => typeof id === 'string' && Object.hasOwn(ID_PATTERNS, src) && ID_PATTERNS[src].test(id);
 
 // "short" under 4 minutes, "medium" 4 to 20 minutes, "long" over 20 minutes (seconds, inclusive bounds).

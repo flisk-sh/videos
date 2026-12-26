@@ -3,9 +3,9 @@
 //   /watch/<source>/<title-slug>/<id>             /watch/archive/from-the-ground-up/FromtheG1954
 //   /watch/peertube/<title-slug>/<host>/<id>      a PeerTube id only means something on its own host
 //   /search/<words>[/<source>|/open][/<length>][/page-<n>]   /search/world+war/archive/long/page-2
-//   /latest[/<group>][/page-<n>]                  videos from the channels we follow, newest first
+//   /latest[/<group>[/<about>][/popular]][/page-<n>]   videos from the channels we follow, newest first: /latest/technology/mcp/popular
 // Nothing here touches the network, and nothing parsed here is trusted: the caller validates src, host and id.
-import { GROUPS } from './feeds.js';
+import { GROUPS, NARROWER } from './feeds.js';
 import { cleanQuery, pageNumber, DURATIONS, SEARCH_FILTERS } from './validate.js';
 
 // Analytics keeps the first 200 characters of a path. A slug of at most 80 (as encoded) leaves room for the id after it.
@@ -29,12 +29,20 @@ export function slug(title) {
 export const watchPath = (r) =>
   `/watch/${[r.src, slug(r.title), ...(r.src === 'peertube' ? [r.host] : []), r.id].map(encodeURIComponent).join('/')}`;
 
-export const latestPath = ({ group = null, page = 1 } = {}) => `/latest${group ? `/${group}` : ''}${page > 1 ? `/page-${page}` : ''}`;
-// { group, page } in such an address, or null when it is not one (page 1 has only the short address).
+export const latestPath = ({ group = null, about = null, popular = false, page = 1 } = {}) =>
+  `/latest${[group, about, popular && 'popular', page > 1 && `page-${page}`].filter(Boolean).map((p) => `/${p}`).join('')}`;
+// { group, about, popular, page } in such an address, or null when it is not one (page 1 has only the short address). Only the
+// groups in NARROWER have `about` and `popular`.
 export function parseLatestPath(pathname) {
-  const m = /^\/latest(?:\/([a-z]+))?(?:\/page-(\d+))?$/.exec(pathname);
-  const asked = m && { group: m[1] ?? null, page: pageNumber(m[2]) };
-  return asked?.page && (!asked.group || Object.hasOwn(GROUPS, asked.group)) && latestPath(asked) === pathname ? asked : null;
+  const m = /^\/latest(?:\/([a-z]+))?(?:\/(?!popular)([a-z]+))?(\/popular)?(?:\/page-(\d+))?$/.exec(pathname);
+  if (!m) return null;
+  const [, group = null, about, popular, n] = m;
+  const page = pageNumber(n);
+  if (!page || (group && !Object.hasOwn(GROUPS, group))) return null;
+  if ((about || popular) && !Object.hasOwn(NARROWER, group ?? '')) return null;
+  if (about && !Object.hasOwn(NARROWER[group], about)) return null;
+  const asked = { group, ...(about && { about }), ...(popular && { popular: true }), page };
+  return latestPath(asked) === pathname ? asked : null;
 }
 
 const segments = (pathname) => {

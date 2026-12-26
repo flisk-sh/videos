@@ -2,17 +2,17 @@
 
 Hand-picked documentaries, short films and music, and a search of open video sources, from the browser's address bar. A Cloudflare Worker with no database, no keys and no dependencies.
 
-Nothing is scraped. YouTube is used only through its official API, for a list of channels we chose.
+Nothing is scraped. YouTube is used only through its official API, for a list of channels we chose, or for talks that their organiser lists itself.
 
 - **Our picks**: documentaries, short films and music films chosen by hand from publishers such as The New York Times Op-Docs, The New Yorker, Field of Vision and Aeon, in `src/picks.js`. They play in the publisher's own Vimeo player. Why these, and how a film gets in: [docs/adr](docs/adr).
-- **Channels we follow**: five small GitHub Actions (documentaries, science, short films, music, making) look at the PeerTube channels in `src/feeds.js` through the day, and add what is new and a little of what is older to `catalogue.json` on the `catalogue` branch, which the site reads. They fill the "Latest" row and `/latest`, and are in search results. [ADR 0005](docs/adr/0005-the-catalogue-grows-by-itself.md) says why and how to add a channel, [ADR 0008](docs/adr/0008-each-kind-of-video-grows-on-its-own-schedule.md) how the groups and schedules work.
+- **Channels we follow**: six small GitHub Actions (documentaries, science, technology, short films, music, making) look at the PeerTube channels, the conferences on [media.ccc.de](https://media.ccc.de) and [AI Engineer's list of talks](https://ai.engineer/data) in `src/feeds.js` through the day, and add what is new and a little of what is older to `catalogue.json` on the `catalogue` branch, which the site reads. They fill the "Latest" row and `/latest`, and are in search results. [ADR 0005](docs/adr/0005-the-catalogue-grows-by-itself.md) says why and how to add a channel, [ADR 0008](docs/adr/0008-each-kind-of-video-grows-on-its-own-schedule.md) how the groups and schedules work.
 - **One card from the ad exchange** ([flisk-sh/ads](https://github.com/flisk-sh/ads)) between two rows of the home page: a partner's, or ours. It is labelled and is never on a watch page. `src/ad.js`.
 - **PeerTube**, through [SepiaSearch](https://sepiasearch.org), the search engine of the federated PeerTube network.
 - **Internet Archive**, the `movies` collection, through its [advanced search](https://archive.org/advancedsearch.php).
 
 A search shows our own videos: the picks, then the channels we follow. It asks nobody else. "Everything" (`/search/<words>/open`) also asks PeerTube and the Internet Archive, in parallel, one request each per page view, with answers cached 10 minutes. Anybody can upload there, so those results are not checked. If one does not answer, the other one's results are shown with a small note. Results are interleaved and de-duplicated. Filters are part of the address: length (short under 4 minutes, medium, long over 20 minutes) and source. The Internet Archive cannot filter by length, so for it the filter is applied to the runtime it reports, and items with no runtime are left out of a length-filtered search.
 
-The home page (`/`) has something to watch right away: a documentary of the day, six rows of our picks (new, award winners, nature and science, people, short films, music), the newest videos of the channels we follow, topic chips (links to `/search/<topic>`, only topics with at least four videos, plus "Surprise me") and a "How it works" card. It makes no request to PeerTube or the Internet Archive.
+The home page (`/`) has something to watch right away: a documentary of the day, six rows of our picks (new, award winners, nature and science, people, short films, music), the newest videos of the channels we follow, topic chips (links to `/search/<topic>`, or for Technology and AI to their pages, only topics with at least four videos, plus "Surprise me") and a "How it works" card. It makes no request to PeerTube or the Internet Archive.
 
 What is not good enough is skipped, and leaves if it is already in: [ADR 0006](docs/adr/0006-only-good-videos-get-in-and-stay-in.md). To take one video off for good, add a line to `BLOCKED` in `src/quality.js`.
 
@@ -26,7 +26,9 @@ What is on a page is in the path of its address, because Flisk Analytics counts 
 
 - `/watch/archive/<title>/<identifier>`, `/watch/vimeo/<title>/<number>`, `/watch/peertube/<title>/<host>/<id>`
 - `/watch/youtube/<title>/<id>`, only for videos in the catalogue
+- `/watch/ccc/<title>/<id>`, a talk from media.ccc.de, only when it is in the catalogue
 - `/latest`, `/latest/music`, `/latest/music/page-2`
+- `/latest/technology`, narrower `/latest/technology/ai` (`agents`, `mcp`, `rag`), and by popularity `/latest/technology/ai/popular`
 - `/search/<words>`, then optionally the source (or `open`), the length and the page: `/search/world+war/archive/long/page-2`
 
 The older `/?q=`, `/watch?src=&id=` and a title that is missing or out of date redirect to these. `src/paths.js` is the only place that builds and reads them.
@@ -42,7 +44,7 @@ The older `/?q=`, `/watch?src=&id=` and a title that is missing or out of date r
                 "url": "https://video.example.org/videos/watch/...", "watch": "https://videos.flisk.si/watch/peertube/<title>/video.example.org/..." }] }
 ```
 
-`duration` is in seconds. For the Internet Archive `views` is its download count and `host` is `archive.org`. The API's `all` includes the live sources, as it always did; only the search page starts with our own videos. `src=vimeo` searches only our picks; their `views` is null. Videos from YouTube are not in the API. Public JSON, CORS open, no cookies. Errors are JSON: 400 for a bad parameter, 405 for anything but GET and HEAD, 502 when no source answers.
+`duration` is in seconds. For the Internet Archive `views` is its download count and `host` is `archive.org`. The API's `all` includes the live sources, as it always did; only the search page starts with our own videos. `src=vimeo` searches only our picks; their `views` is null. Videos from YouTube are not in the API. Talks from media.ccc.de are, with `src` `ccc`. Public JSON, CORS open, no cookies. Errors are JSON: 400 for a bad parameter, 405 for anything but GET and HEAD, 502 when no source answers.
 
 ## Make it a search engine in Dia/Chrome/Edge/Firefox
 

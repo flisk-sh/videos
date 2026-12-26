@@ -3,7 +3,7 @@
 import { SEARCH_LINK } from './opensearch.js';
 import { SOURCE_NAMES, archiveImage } from './sources.js';
 import { embedUrl, originalUrl } from './watch.js';
-import { GROUPS, channelOf } from './feeds.js';
+import { GROUPS, NARROWER, channelOf } from './feeds.js';
 import { latestPath, searchPath, watchPath } from './paths.js';
 
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -180,9 +180,11 @@ const logo = (size) => `<a class="logo" href="/"><img src="/icon.svg" width="${s
 // /search answers with a redirect to the address in the path.
 const searchBox = (q, { src, dur } = {}, autofocus = false) => `<form class="box" action="/search" method="get" role="search"><input name="q" value="${esc(q)}" aria-label="Search videos" placeholder="Search open videos" autocomplete="off" maxlength="200"${autofocus ? ' autofocus' : ''}>${src && src !== 'all' ? `<input type="hidden" name="src" value="${esc(src)}">` : ''}${dur ? `<input type="hidden" name="dur" value="${esc(dur)}">` : ''}<button class="ib go" type="submit" aria-label="Search">${ICON.search(20)}</button></form>`;
 
-// The topic chips on the home page, each a plain search link. "Surprise me" picks one of them.
-export const TOPICS = ['Science', 'Nature', 'Space', 'History', 'Music', 'Documentary', 'Education', 'Technology', 'Art', 'Cooking', 'Sport', 'Travel'];
-const topicPath = (t) => searchPath({ q: t.toLowerCase() });
+// The topic chips on the home page, each a plain search link, or a page of its own where a topic has one (docs/adr/0020).
+// "Surprise me" picks one of them.
+export const TOPICS = ['Science', 'Nature', 'Space', 'History', 'Music', 'Documentary', 'Education', 'Technology', 'AI', 'Art', 'Cooking', 'Sport', 'Travel'];
+export const TOPIC_PAGES = { Technology: { group: 'technology' }, AI: { group: 'technology', about: 'ai' } };
+const topicPath = (t) => (TOPIC_PAGES[t] ? latestPath(TOPIC_PAGES[t]) : searchPath({ q: t.toLowerCase() }));
 const ext = (href, text) => `<a href="${esc(href)}" rel="noopener noreferrer">${esc(text)}</a>`;
 
 // YouTube asks every site that uses its API to say so and to link these two. Only pages that show something of YouTube say it.
@@ -241,7 +243,7 @@ export const homePage = ({ picks = [], fresh = [], recommended = [], yours = [],
 };
 
 const DUR_FILTERS = [[null, 'Any length'], ['short', 'Short (under 4 min)'], ['medium', 'Medium (4 to 20 min)'], ['long', 'Long (over 20 min)']];
-const SRC_FILTERS = [['all', 'Our videos'], ['vimeo', 'Our picks'], ['youtube', 'YouTube'], ['peertube', 'PeerTube'], ['archive', 'Internet Archive'], ['open', 'Everything']];
+const SRC_FILTERS = [['all', 'Our videos'], ['vimeo', 'Our picks'], ['youtube', 'YouTube'], ['ccc', 'media.ccc.de'], ['peertube', 'PeerTube'], ['archive', 'Internet Archive'], ['open', 'Everything']];
 const siteName = (r) => (r.src === 'peertube' ? `PeerTube · ${r.host}` : SOURCE_NAMES[r.src]);
 const badge = (r) => (r?.badge ? `<span class="badge">${esc(r.badge)}</span>` : '');
 
@@ -252,10 +254,10 @@ const card = (r, event = '', site = false) => {
   return `<article class="v"><a class="th" href="${esc(watchPath(r))}"${tag} aria-label="Watch ${esc(r.title)}">${r.thumbnail ? `<img src="${esc(r.thumbnail)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ''}${r.duration != null ? `<span class="dur">${esc(fmtDuration(r.duration))}</span>` : ''}${badge(r)}</a><h3><a href="${esc(watchPath(r))}"${tag}>${esc(r.title)}</a></h3>${r.about ? `<p class="about">${esc(r.about)}</p>` : ''}<p class="by">${[r.channel ? `<span class="ch">${esc(r.channel)}</span>` : '', `<span>${esc([fmtViews(r.views, r.src === 'archive' ? 'download' : 'view'), fmtDate(r.published)].filter(Boolean).join(' · '))}</span>`].join('')}</p>${site || r.src === 'youtube' ? `<span class="srcb ${esc(r.src)}">${esc(siteName(r))}</span>` : ''}</article>`;
 };
 
-export function resultsPage({ q, src, dur, page, results, sources, hasMore, close = false, youtube = false }) {
+export function resultsPage({ q, src, dur, page, results, sources, hasMore, close = false, followed = new Set() }) {
   const f = { q, src, dur };
   const pill = (on, search, label) => searchButton(`pill${on ? ' on' : ''}`, search, esc(label), '', on);
-  const filters = `<div class="filters"><div role="group" aria-label="Length"><span class="of" aria-hidden="true">Length</span>${DUR_FILTERS.map(([k, label]) => pill((dur || null) === k, { q, src, dur: k }, label)).join('')}</div><div role="group" aria-label="Source"><span class="of" aria-hidden="true">Source</span>${SRC_FILTERS.filter(([k]) => k !== 'youtube' || youtube || src === k).map(([k, label]) => pill(src === k, { q, src: k, dur }, label)).join('')}</div></div>`;
+  const filters = `<div class="filters"><div role="group" aria-label="Length"><span class="of" aria-hidden="true">Length</span>${DUR_FILTERS.map(([k, label]) => pill((dur || null) === k, { q, src, dur: k }, label)).join('')}</div><div role="group" aria-label="Source"><span class="of" aria-hidden="true">Source</span>${SRC_FILTERS.filter(([k]) => !['youtube', 'ccc'].includes(k) || followed.has(k) || src === k).map(([k, label]) => pill(src === k, { q, src: k, dur }, label)).join('')}</div></div>`;
   const failed = Object.keys(sources).filter((s) => sources[s] === 'failed');
   const alive = Object.keys(sources).filter((s) => sources[s] === 'ok');
   let note = '';
@@ -272,16 +274,23 @@ export function resultsPage({ q, src, dur, page, results, sources, hasMore, clos
 }
 
 // Everything in the catalogue, newest first, a page at a time. The pager is buttons, for the reason given at searchButton().
-export function latestVideosPage({ results, hasMore, group, page }) {
-  const kinds = `<nav class="filters" aria-label="Kinds of videos"><div>${[[null, 'Everything'], ...Object.entries(GROUPS)].map(([k, name]) => `<a class="pill${group === k ? ' on' : ''}"${group === k ? ' aria-current="page"' : ''} href="${esc(latestPath({ group: k }))}">${esc(name)}</a>`).join('')}</div></nav>`;
-  const title = group ? GROUPS[group] : 'Latest videos';
-  const to = (n, text) => `<form class="go" action="${esc(latestPath({ group, page: n }))}" method="get"><button type="submit">${text}</button></form>`;
-  const pager = page > 1 || hasMore ? `<nav class="pager" aria-label="Pages">${page > 1 ? to(page - 1, 'Newer videos') : ''}${hasMore ? to(page + 1, 'Older videos') : ''}</nav>` : '';
+// A group in NARROWER has a second line: what to narrow it to (`narrower`) and the order, each only when enough videos are behind it.
+export function latestVideosPage({ results, hasMore, group, about = null, popular = false, page, narrower = [], hasPopular = false }) {
+  const link = (on, to, name) => `<a class="pill${on ? ' on' : ''}"${on ? ' aria-current="page"' : ''} href="${esc(latestPath(to))}">${esc(name)}</a>`;
+  const parts = NARROWER[group];
+  const more = parts
+    ? `<nav class="filters" aria-label="${esc(GROUPS[group])}">${narrower.length ? `<div><span class="of" aria-hidden="true">About</span>${link(!about, { group, popular }, 'All')}${narrower.map((k) => link(about === k, { group, about: k, popular }, parts[k])).join('')}</div>` : ''}${hasPopular || popular ? `<div><span class="of" aria-hidden="true">Order</span>${link(!popular, { group, about }, 'Newest')}${link(popular, { group, about, popular: true }, 'Popular')}</div>` : ''}</nav>`
+    : '';
+  const kinds = `<nav class="filters" aria-label="Kinds of videos"><div>${[[null, 'Everything'], ...Object.entries(GROUPS)].map(([k, name]) => link(group === k, { group: k }, name)).join('')}</div></nav>${more}`;
+  const name = about ? parts[about] : group ? GROUPS[group] : '';
+  const to = (n, text) => `<form class="go" action="${esc(latestPath({ group, about, popular, page: n }))}" method="get"><button type="submit">${text}</button></form>`;
+  const pager = page > 1 || hasMore ? `<nav class="pager" aria-label="Pages">${page > 1 ? to(page - 1, popular ? 'Previous' : 'Newer videos') : ''}${hasMore ? to(page + 1, popular ? 'More videos' : 'Older videos') : ''}</nav>` : '';
   const body = results.length ? `<div class="grid">${results.map((r) => card(r, '', true)).join('')}</div>` : '<p class="empty"><b>Nothing to show here right now.</b> Try again in a few minutes.</p>';
+  const how = popular ? '<p class="meta">Popular where they come from, in the last 12 months. Each site has its own order, and the sites take turns.</p>' : '';
   return shell(
-    `${group ? `${GROUPS[group]}: latest videos` : 'Latest videos'} - videos.flisk.si`,
-    `<header class="top">${logo(30)}${searchBox('')}</header>${kinds}<main><section class="rowsec"><h1>${esc(title)}<small>newest first</small></h1></section>${body}${pager}</main><footer class="f">These videos are our own picks and the channels we chose, and play in their own players.${results.some(isYouTube) ? ` ${YOUTUBE_TERMS}` : ''}</footer>`,
-    { share: { about: `The newest videos of the channels we chose, and our own picks${group ? `: ${GROUPS[group].toLowerCase()}` : ''}.`, image: results.find((r) => r.thumbnail)?.thumbnail, path: latestPath({ group, page }) }, scripts: [SAVED_JS] },
+    `${name ? `${name}: ${popular ? 'popular' : 'latest'} videos` : 'Latest videos'} - videos.flisk.si`,
+    `<header class="top">${logo(30)}${searchBox('')}</header>${kinds}<main><section class="rowsec"><h1>${esc(name || 'Latest videos')}<small>${popular ? 'most popular first' : 'newest first'}</small></h1></section>${how}${body}${pager}</main><footer class="f">These videos are our own picks and the channels we chose, and play in their own players.${results.some(isYouTube) ? ` ${YOUTUBE_TERMS}` : ''}</footer>`,
+    { share: { about: `The ${popular ? 'most popular' : 'newest'} videos of the channels we chose${popular ? '' : ', and our own picks'}${name ? `: ${about ? name : name.toLowerCase()}` : ''}.`, image: results.find((r) => r.thumbnail)?.thumbnail, path: latestPath({ group, about, popular, page }) }, scripts: [SAVED_JS] },
   );
 }
 
@@ -297,7 +306,7 @@ export function watchPage({ src, host, id, video, next = [], known = { title: ''
   const meta = video ? [video.views != null ? fmtViews(video.views, src === 'archive' ? 'download' : 'view') : '', fmtDate(video.published), video.duration != null ? fmtDuration(video.duration) : ''].filter(Boolean).join(' · ') : '';
   return shell(
     `${title} - videos.flisk.si`,
-    `${film ? filmData(target, video, known.thumbnail) : ''}<header class="top">${logo(30)}${searchBox('')}</header><main><div class="watch"><div class="player" data-key="${esc(videoKey(target))}" data-title="${esc(known.title)}" data-topics="${esc(known.topics)}">${known.thumbnail ? `<img src="${esc(known.thumbnail)}" alt="" referrerpolicy="no-referrer">` : ''}<iframe src="${esc(embedUrl(target))}" title="${esc(title)}" sandbox="allow-scripts allow-same-origin allow-popups allow-presentation" referrerpolicy="${src === 'youtube' ? 'strict-origin-when-cross-origin' : 'no-referrer'}" allow="fullscreen" loading="lazy"></iframe></div><h1>${esc(title)}</h1><p class="by">${video?.channel ? `<b>${esc(video.channel)}</b> · ` : ''}${esc(meta ? `${meta} · ` : '')}<span class="srcb ${esc(src)}">${esc(siteName(target))}</span>${badge(video)}</p><div class="acts"><a class="btn main" href="${esc(originalUrl(target))}" rel="noopener noreferrer" target="_blank">${ICON.external(16)}Open on ${esc(site)}</a>${similar ? searchButton('btn', similar, `${ICON.similar(16)}More like this`, 'more_like_this') : ''}${video ? saveButton({ ...target, title: video.title, channel: video.channel, duration: video.duration, thumbnail: known.thumbnail ?? (src === 'archive' ? archiveImage(id) : '') }) : ''}</div>${video?.description ? `<div class="desc">${esc(video.description)}</div>` : ''}${silent ? `<p class="note">${esc(site)} did not answer, so the player may not work right now. Try again in a minute.</p>` : ''}${rowSection('Watch next', '', next, { event: 'watch_next' })}</div></main><footer class="f">The player is embedded from ${esc(site)} and runs in a sandbox.${[src, ...next.map((r) => r.src)].includes('youtube') ? ` ${YOUTUBE_TERMS}` : ''}</footer>`,
+    `${film ? filmData(target, video, known.thumbnail) : ''}<header class="top">${logo(30)}${searchBox('')}</header><main><div class="watch"><div class="player" data-key="${esc(videoKey(target))}" data-title="${esc(known.title)}" data-topics="${esc(known.topics)}">${known.thumbnail ? `<img src="${esc(known.thumbnail)}" alt="" referrerpolicy="no-referrer">` : ''}<iframe src="${esc(embedUrl(target))}" title="${esc(title)}" sandbox="allow-scripts allow-same-origin allow-popups allow-presentation" referrerpolicy="${src === 'youtube' ? 'strict-origin-when-cross-origin' : 'no-referrer'}" allow="fullscreen" loading="lazy"></iframe></div><h1>${esc(title)}</h1><p class="by">${video?.channel ? `<b>${esc(video.channel)}</b> · ` : ''}${esc(meta ? `${meta} · ` : '')}<span class="srcb ${esc(src)}">${esc(siteName(target))}</span>${badge(video)}</p><div class="acts"><a class="btn main" href="${esc(originalUrl(target))}" rel="noopener noreferrer" target="_blank">${ICON.external(16)}Open on ${esc(site)}</a>${video?.talk ? `<a class="btn" href="${esc(video.talk.url)}" rel="noopener noreferrer" target="_blank">${ICON.external(16)}More on ${esc(video.talk.name)}</a>` : ''}${similar ? searchButton('btn', similar, `${ICON.similar(16)}More like this`, 'more_like_this') : ''}${video ? saveButton({ ...target, title: video.title, channel: video.channel, duration: video.duration, thumbnail: known.thumbnail ?? (src === 'archive' ? archiveImage(id) : '') }) : ''}</div>${video?.description ? `<div class="desc">${esc(video.description)}</div>` : ''}${silent ? `<p class="note">${esc(site)} did not answer, so the player may not work right now. Try again in a minute.</p>` : ''}${rowSection('Watch next', '', next, { event: 'watch_next' })}</div></main><footer class="f">The player is embedded from ${esc(site)} and runs in a sandbox.${[src, ...next.map((r) => r.src)].includes('youtube') ? ` ${YOUTUBE_TERMS}` : ''}</footer>`,
     { noindex: !film, scripts: [WATCHED_JS, SAVED_JS], share: { title, about: oneLine(video?.description), image: known.thumbnail, path: watchPath({ ...target, title: video?.title }) } },
   );
 }

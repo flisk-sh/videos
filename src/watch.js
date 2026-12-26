@@ -5,7 +5,7 @@
 //             catalogue says, if the video is there
 //   picks:    a film from src/picks.js needs no request, and a Vimeo id that is not there is not found: this site does not
 //             play any Vimeo video that somebody puts in the address
-//   youtube:  what the catalogue says (src/catalogue.js), and an id that is not there is not found either
+//   youtube and ccc: what the catalogue says (src/catalogue.js), and an id that is not there is not found either
 //   archive:  the Archive's advanced search for that one identifier (the metadata endpoint can be megabytes for big items)
 import { getJson, cached, clean, plain, lines, parseArchive, seconds, archiveUrl } from './sources.js';
 import { validId } from './validate.js';
@@ -20,6 +20,8 @@ const PLACES = {
   vimeo: { embed: ({ id }) => `https://player.vimeo.com/video/${id}?dnt=1`, page: ({ id }) => `https://vimeo.com/${id}`, origin: () => 'https://player.vimeo.com' },
   // youtube-nocookie.com is YouTube's own address for a player that sets no cookies before somebody presses play.
   youtube: { embed: ({ id }) => `https://www.youtube-nocookie.com/embed/${id}`, page: ({ id }) => `https://www.youtube.com/watch?v=${id}`, origin: () => 'https://www.youtube-nocookie.com' },
+  // Its player loads the film from one of several mirrors, so those see the viewer too (PRIVACY.md).
+  ccc: { embed: ({ id }) => `https://media.ccc.de/v/${id}/oembed`, page: ({ id }) => `https://media.ccc.de/v/${id}`, origin: () => 'https://media.ccc.de' },
 };
 export const embedUrl = (t) => PLACES[t.src].embed(t);
 export const originalUrl = (t) => PLACES[t.src].page(t);
@@ -59,9 +61,9 @@ export async function videoDetails({ src, host, id }, { fetch = globalThis.fetch
   if (pick) return { status: 'ok', video: { title: pick.title, description: pick.snippet, channel: pick.channel, duration: pick.duration, views: null, published: pick.published, badge: pick.badge } };
   const collected = async () => {
     const v = (await catalogue()).find((x) => x.src === src && x.id === id && (src !== 'peertube' || x.host === host));
-    return v ? { status: 'ok', video: { title: v.title, description: v.snippet, channel: v.channel, duration: v.duration, views: null, published: v.published } } : null;
+    return v ? { status: 'ok', video: { title: v.title, description: v.snippet, channel: v.channel, duration: v.duration, views: null, published: v.published, talk: v.talk } } : null;
   };
-  if (src === 'youtube') return (await collected()) ?? { status: 'notfound' };
+  if (src === 'youtube' || src === 'ccc') return (await collected()) ?? { status: 'notfound' };
   if (src === 'peertube') {
     const hit = await cached(cache, 'watch', { src, host, id }, async () => {
       const { status, data } = await getJson(fetch, `https://${host}/api/v1/videos/${id}`, { redirect: 'manual' });
