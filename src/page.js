@@ -158,8 +158,9 @@ const oneLine = (text) => {
 const filmData = (target, video, image) =>
   `<script type="application/ld+json">${JSON.stringify({ '@context': 'https://schema.org', '@type': 'VideoObject', name: video.title, description: oneLine(video.description), thumbnailUrl: largeImage(image), uploadDate: video.published, duration: `PT${video.duration}S`, embedUrl: embedUrl(target) }).replace(/</g, '\\u003c')}</script>`;
 
-// `share` is what a shared link shows: { title, about, image, path }, each with a fallback.
-const shell = (title, body, { bar = true, noindex = false, script = false, share = {} } = {}) => `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title><meta name="description" content="${esc(share.about || ABOUT_US)}">${shareTags({ title, ...share, about: share.about || ABOUT_US })}${noindex ? '<meta name="robots" content="noindex">' : ''}<link rel="icon" href="/icon.svg"><link rel="apple-touch-icon" href="/icon-512.png">${bar ? SEARCH_LINK : ''}${FONTS}<style>${CSS}</style>${script ? SCRIPT : ''}${ANALYTICS}</head><body>${BAR}${body}</body></html>`;
+// `share` is what a shared link shows: { title, about, image, path }, each with a fallback. `path` is also the page's own address
+// for search engines, on the pages they may keep.
+const shell = (title, body, { bar = true, noindex = false, script = false, share = {} } = {}) => `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title><meta name="description" content="${esc(share.about || ABOUT_US)}">${shareTags({ title, ...share, about: share.about || ABOUT_US })}${noindex ? '<meta name="robots" content="noindex">' : share.path ? `<link rel="canonical" href="${esc(ORIGIN + share.path)}">` : ''}<link rel="icon" href="/icon.svg"><link rel="apple-touch-icon" href="/icon-512.png">${bar ? SEARCH_LINK : ''}${FONTS}<style>${CSS}</style>${script ? SCRIPT : ''}${ANALYTICS}</head><body>${BAR}${body}</body></html>`;
 
 const logo = (size) => `<a class="logo" href="/"><img src="/icon.svg" width="${size}" height="${size}" alt=""><b>videos<span>.</span>flisk</b></a>`;
 
