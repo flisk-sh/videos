@@ -77,6 +77,6 @@ export function watchNext(target, catalogue, { title = '', now = Date.now(), n =
   const near = closeness(topicsOf(titleAndTopics(target, catalogue, title).topics), pool.map((v) => v.topics));
   const others = pool.filter((v) => !same(v, target));
   const related = shuffled(others.filter((v) => near.get(v.topics) > 0), target.id).sort((a, b) => near.get(b.topics) - near.get(a.topics));
-  const rest = shuffled(others.filter((v) => !near.get(v.topics)), Math.floor(now / DAY_MS));
+  const rest = shuffled(others.filter((v) => !near.get(v.topics) && forHome(v)), Math.floor(now / DAY_MS));
   return spread([...related, ...rest], n);
 }

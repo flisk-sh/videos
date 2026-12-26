@@ -29,7 +29,7 @@ describe('home page', () => {
     expect(h).toContain('https://flisk.si/assets/footer.js');
     expect(r.headers.get('content-security-policy')).toContain("frame-src 'none'");
     for (const t of ['Science', 'History', 'Art']) expect(h).toContain(`<a class="chip" href="/search/${t.toLowerCase()}">${t}</a>`);
-    expect(TOPICS).toEqual(['Science', 'Nature', 'Space', 'History', 'Music', 'Documentary', 'Education', 'Technology', 'Art', 'Cooking', 'Sport', 'Travel']);
+    expect(TOPICS).toEqual(['Science', 'Nature', 'Space', 'History', 'Music', 'Documentary', 'Education', 'Technology', 'AI', 'Art', 'Cooking', 'Sport', 'Travel']);
     expect(h).not.toContain('/search/space'); // none of our own films matches it, so the chip would open an empty page
     expect(h).not.toContain('Popular on PeerTube');
     expect(h).not.toContain('Classic films and shorts');
@@ -55,8 +55,7 @@ describe('home page', () => {
   });
   test('"Surprise me" is a search for one of the topics', async () => {
     const h = await (await run('/')).text();
-    const m = /<a href="\/search\/([a-z]+)">Surprise me<\/a>/.exec(h);
-    expect(TOPICS.map((t) => t.toLowerCase())).toContain(m[1]);
+    expect(h).toMatch(/<a href="\/(search|latest\/technology)[a-z/]*">Surprise me<\/a>/);
     for (const [random, topic] of [[() => 0, 'science'], [() => 0.999, 'travel']]) expect(homePage({ random })).toContain(`<a href="/search/${topic}">Surprise me</a>`);
   });
   test('the film of the day is not in the rows again, and only a list of results names where a video plays', async () => {

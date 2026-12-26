@@ -4,7 +4,7 @@
 export const SUBJECTS = {
   space: { label: 'Space', parts: { moon: ['The Moon', 'moon lunar apollo artemis'], planets: ['Planets and life out there', 'mars planet planets planetary exoplanet exoplanets asteroid asteroids astronomer'], flight: ['Space flight', 'shuttle spacewalk spacewalks spacecraft astronaut astronauts colonizing splashdown'] } },
   art: { label: 'Art and film', parts: { animation: ['Animation', 'animation movie painterly'], painting: ['Painting and design', 'art paintings advertising brushstroke'], fiction: ['Fiction', 'fiction folklore'], comedy: ['Comedy', 'comedy'] } },
-  computers: { label: 'Computers', parts: { linux: ['Linux', 'linux debian distro distros ubuntu mint qemu kvm wayland pop!_os trindleos foss'], retro: ['Old computers', 'amiga commodore vintage imac 90s aim'], 'open-web': ['The open web', 'mastodon peertube pixelfed rss firefox internet podcasting nextcloud guestbooks self-hosted'], privacy: ['Privacy', 'privacy grapheneos'], ai: ['Artificial intelligence', 'ai intelligent artificial-intelligence'], blender: ['3D and Blender', 'blender vfx 3d procedural'] } },
+  computers: { label: 'Computers', parts: { linux: ['Linux', 'linux debian distro distros ubuntu mint qemu kvm wayland pop!_os trindleos foss'], retro: ['Old computers', 'amiga commodore vintage imac 90s aim'], 'open-web': ['The open web', 'mastodon peertube pixelfed rss firefox internet podcasting nextcloud guestbooks self-hosted'], privacy: ['Privacy', 'privacy grapheneos'], agents: ['AI agents', 'agentic ai-agents'], mcp: ['MCP, the Model Context Protocol', 'mcp'], rag: ['RAG and search', 'rag graphrag retrieval embeddings'], ai: ['Artificial intelligence', 'ai llm llms chatgpt intelligent artificial-intelligence'], blender: ['3D and Blender', 'blender vfx 3d procedural'] } },
   cities: { label: 'Cities', parts: { cycling: ['Cycling', 'bike bikes e-bikes cyclists cycling'], streets: ['Streets and suburbs', 'suburbs suburb sprawl anti-car streets speed-cameras lane'], places: ['Life in a city', 'city gurgaon metropolis johannesburg'] } },
   history: { label: 'History', parts: { 'middle-ages': ['The Middle Ages', 'medieval mongol'], americas: ['The Americas', '1776 panama lima brazil electoral'], people: ['People and their past', 'history archive'] } },
   science: { label: 'Science', parts: { physics: ['Physics', 'physicist physics quantum'], chemistry: ['Chemistry', 'chemist chemistry biochemist'], life: ['Living things', 'biology dna geneticist'], mind: ['The mind', 'mind psychologist cognitive'], maths: ['Mathematics', 'math mathematician mathematics'], earth: ['The Earth', 'geophysicist glaciers volcano'] } },
@@ -38,3 +38,14 @@ export const subjectLabel = (id) => {
   const [top, part] = id.split('/');
   return part ? `${SUBJECTS[top].label}: ${SUBJECTS[top].parts[part][0]}` : SUBJECTS[top].label;
 };
+
+// The narrower pages of Technology (NARROWER in src/feeds.js, docs/adr/0020). A video is on one when its own title says so, or
+// when its organiser filed it there: then its topics have the name of the page. What a description mentions does not count.
+const IN_TITLE = {
+  ai: /\b(ai|llms?|gen-?ai|gpt|chatgpt|artificial intelligence|machine learning|deep learning|neural net(work)?s?|language models?)\b/i,
+  agents: /\b(agentic|(ai|llm|coding|multi)[- ]agents?)\b/i,
+  mcp: /\b(mcp|model context protocol)\b/i,
+  rag: /\b(RAG|GraphRAG|[Rr]etrieval|[Ee]mbeddings|[Vv]ector ([Ss]earch|[Dd]atabases?))\b/,
+};
+export const isAbout = (v, part) =>
+  v.topics.split(' ').includes(part) || IN_TITLE[part].test(v.title) || (part === 'ai' && ['agents', 'mcp', 'rag'].some((p) => isAbout(v, p)));

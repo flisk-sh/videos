@@ -273,7 +273,6 @@ describe('the collector', () => {
     }
     expect(new Set(crons).size).toBe(crons.length);
     expect(crons.length).toBeLessThanOrEqual(24); // runs a day
-    expect(crons.length * LIMITS.searches).toBeLessThan(100); // YouTube's limit for `popular`
     expect(FEEDS.every((f) => Object.hasOwn(GROUPS, f.group))).toBe(true);
   });
 
@@ -285,7 +284,7 @@ describe('the collector', () => {
     expect(r.reports.map(([g]) => g)).toEqual(Object.keys(EVERY));
     expect(titles(r)).toHaveLength(10);
     r = await go(r, NOW + 5 * HOUR);
-    expect(r.reports.map(([g]) => g)).toEqual(['documentaries', 'science']);
+    expect(r.reports.map(([g]) => g)).toEqual(['documentaries', 'technology']);
     r = await go(r, NOW + 5 * HOUR + 60000);
     expect(r.reports).toEqual([]);
     expect(r.ok).toBe(true);
@@ -310,7 +309,10 @@ describe('the collector', () => {
 
   test('the most runs that can be due in a day stay under YouTube’s 100 searches', () => {
     let ran = {}, runs = 0;
-    for (let m = 0; m < 1440; m += 5) for (const g of dueGroups(ran, NOW + m * 60000)) { ran = { ...ran, [g]: new Date(NOW + m * 60000).toISOString() }; runs++; }
+    for (let m = 0; m < 1440; m += 5) for (const g of dueGroups(ran, NOW + m * 60000)) {
+      ran = { ...ran, [g]: new Date(NOW + m * 60000).toISOString() };
+      if (FEEDS.some((f) => f.group === g && f.type === 'youtube')) runs++; // the others do not search YouTube
+    }
     expect(runs * LIMITS.searches).toBeLessThan(100);
     expect(Object.keys(EVERY)).toEqual(Object.keys(GROUPS));
   });
@@ -342,7 +344,8 @@ describe('the collector', () => {
     for (const f of FEEDS) {
       expect(f.topics).toMatch(/^[a-z ]+$/);
       if (f.type === 'youtube') expect(f.channel).toMatch(/^UC[\w-]{22}$/);
-      else expect(f.type === 'peertube' && validHost(f.host)).toBe(true);
+      else if (f.type === 'ccc') expect(f.channel.source).toMatch(/^\^.+\$$/); // the whole name, or another conference could match
+      else if (f.type !== 'ai-engineer') expect(f.type === 'peertube' && validHost(f.host)).toBe(true);
     }
   });
 });

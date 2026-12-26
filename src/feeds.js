@@ -8,11 +8,17 @@
 //   offHome what is for people who already use the software or know the film: `true` for the whole channel, or by title.
 //           It stays in /latest, in search and under "Watch next", but not on the home page (docs/adr/0006, decision 7)
 //   movedTo the key of the same channel at its new address: a video that both have is shown from there
+//   channel its name on a PeerTube server or its id on YouTube. For media.ccc.de: which conferences, by their short name there. Next
+//           year's edition fits too
+//   page    where the source has a page of its own for each video: the start of that address (optional)
 //   length  YouTube only: which of its older videos to look for, 'long' (over 20 minutes, the default) or 'medium' (4 to 20)
 
 const LINUX_HELP = /\b(linux|debian|ubuntu|fedora|red hat|pop!_os|distros?|grapheneos|qemu|kvm|(from|in|using) the terminal|commands?)\b/i;
 
-export const GROUPS = { documentaries: 'Documentaries', science: 'Science and ideas', films: 'Short films', music: 'Music', making: 'How things are made' };
+export const GROUPS = { documentaries: 'Documentaries', science: 'Science and ideas', technology: 'Technology', films: 'Short films', music: 'Music', making: 'How things are made' };
+// What the page of one group can be narrowed to, and in which other order it can be shown (docs/adr/0020). isAbout() in
+// src/subjects.js says which videos are about it.
+export const NARROWER = { technology: { ai: 'AI', agents: 'AI agents', mcp: 'MCP', rag: 'RAG and search' } };
 
 // YouTube channels are named by their id, which stays the same when a channel renames itself. Each was looked up by hand.
 export const FEEDS = [
@@ -36,20 +42,30 @@ export const FEEDS = [
   { key: 'kurzgesagt', group: 'science', type: 'youtube', channel: 'UCsXVk37bltHxD1rDPwtNM8Q', topics: 'science animation space', length: 'medium' },
   { key: 'veritasium', group: 'science', type: 'youtube', channel: 'UCHnyfMqiRRG1u-2MsSQLbXA', topics: 'science education technology', length: 'medium' },
   { key: 'mind-of-the-universe', group: 'science', type: 'peertube', host: 'peertube.beeldengeluid.nl', channel: 'themindoftheuniverse', topics: 'science space physics biology documentary interview' },
-  { key: 'linux-experiment', group: 'science', type: 'peertube', host: 'tilvids.com', channel: 'thelinuxexperiment_channel', topics: 'technology linux software news', skip: /\bnews$/i, offHome: true },
   { key: 'oh-the-urbanity', group: 'science', type: 'peertube', host: 'video.canadiancivil.com', channel: 'urbanism', topics: 'city travel society' },
   { key: 'shifter', group: 'science', type: 'peertube', host: 'video.canadiancivil.com', channel: 'shifter_cycling', topics: 'city travel society cycling', offHome: /\b(gifts?|buy(ing)?|choosing|mirrors?|sweat)\b/i },
   { key: 'premodernist', group: 'science', type: 'peertube', host: 'tube.kockatoo.org', channel: 'premodernist_history', topics: 'history society education' },
   { key: 'vecinos', group: 'science', type: 'peertube', host: 'tilvids.com', channel: 'vecinoshistory_channel', topics: 'history society culture education' },
-  // Veronica moved from the second address to the first; the older videos are still at the second.
-  { key: 'veronica-explains-makertube', group: 'science', type: 'peertube', host: 'makertube.net', channel: 'veronicaexplains', topics: 'technology linux computers history', offHome: LINUX_HELP },
-  { key: 'veronica-explains', movedTo: 'veronica-explains-makertube', group: 'science', type: 'peertube', host: 'tilvids.com', channel: 'veronicaexplains_channel', topics: 'technology linux computers history', offHome: LINUX_HELP },
   { key: 'ted-ed', group: 'science', type: 'youtube', channel: 'UCsooa4yRKGN_zEE8iknghZA', topics: 'science education history animation', length: 'medium' },
   { key: 'royal-institution', group: 'science', type: 'youtube', channel: 'UCYeF244yNGuFefuFKqxIAXw', topics: 'science talk lecture physics' },
   { key: 'smarter-every-day', group: 'science', type: 'youtube', channel: 'UC6107grRI4m0o2-emgoDnAA', topics: 'science engineering technology' },
   { key: '3blue1brown', group: 'science', type: 'youtube', channel: 'UCYO_jab_esuFRV4b17AJtAw', topics: 'mathematics science education animation' },
   { key: 'numberphile', group: 'science', type: 'youtube', channel: 'UCoxcjq-8xIDTYp3uz647V5A', topics: 'mathematics science education', length: 'medium' },
   { key: 'great-art-explained', group: 'science', type: 'youtube', channel: 'UCePDFpCr78_qmVtpoB1Axaw', topics: 'art history painting education', length: 'medium' },
+
+  { key: 'linux-experiment', group: 'technology', type: 'peertube', host: 'tilvids.com', channel: 'thelinuxexperiment_channel', topics: 'technology linux software news', skip: /\bnews$/i, offHome: true },
+  // Veronica moved from the second address to the first; the older videos are still at the second.
+  { key: 'veronica-explains-makertube', group: 'technology', type: 'peertube', host: 'makertube.net', channel: 'veronicaexplains', topics: 'technology linux computers history', offHome: LINUX_HELP },
+  { key: 'veronica-explains', movedTo: 'veronica-explains-makertube', group: 'technology', type: 'peertube', host: 'tilvids.com', channel: 'veronicaexplains_channel', topics: 'technology linux computers history', offHome: LINUX_HELP },
+  // Talks from media.ccc.de, one line for each conference (docs/adr/0021).
+  { key: 'ccc-congress', group: 'technology', type: 'ccc', channel: /^\d\dc3$/, topics: 'security hacking technology society' },
+  { key: 'ccc-emf', group: 'technology', type: 'ccc', channel: /^emf\d{4}$/, topics: 'hacking making technology science' },
+  { key: 'ccc-owasp', group: 'technology', type: 'ccc', channel: /^god\d{4}$/, topics: 'security software technology', offHome: true },
+  { key: 'ccc-qubes', group: 'technology', type: 'ccc', channel: /^qubesos\d\d$/, topics: 'security linux software technology', offHome: true },
+  { key: 'ccc-asg', group: 'technology', type: 'ccc', channel: /^asg\d{4}$/, topics: 'linux software technology', offHome: true },
+  { key: 'ccc-kde', group: 'technology', type: 'ccc', channel: /^kde\d{4}$/, topics: 'linux software technology', offHome: true },
+  // Talks about building with AI, from the list that the organiser publishes (docs/adr/0022). Without this line all of them leave.
+  { key: 'ai-engineer', group: 'technology', type: 'ai-engineer', channel: 'aidotengineer', topics: 'ai technology', offHome: true, page: 'https://ai.engineer/talks/' },
 
   { key: 'blender-open-movies', group: 'films', type: 'peertube', host: 'video.blender.org', channel: 'blender_open_movies', topics: 'animation film art making', offHome: /\bmaking[ -]of\b|\b60fps\b/i },
   { key: 'omeleto', group: 'films', type: 'youtube', channel: 'UCTMt7iMWa7jy0fNXIktwyLA', topics: 'short film drama', length: 'medium' },
@@ -78,3 +94,10 @@ const BY_KEY = new Map(FEEDS.map((f) => [f.key, f]));
 export const groupOf = (key) => BY_KEY.get(key)?.group ?? null;
 // One channel at two addresses is one channel.
 export const channelOf = (v) => BY_KEY.get(v.feed)?.movedTo ?? v.feed ?? `${v.host}|${v.channel}`;
+// Where a video's place among the most popular ones was counted: a channel, or all of media.ccc.de. Views on two sites do not compare.
+export const laneOf = (v) => (BY_KEY.get(v.feed)?.type === 'ccc' ? 'ccc' : channelOf(v));
+// The page about one video on the site of its organiser: { url, name }, or null.
+export const talkPage = (feed, slug) => {
+  const start = BY_KEY.get(feed)?.page;
+  return start && typeof slug === 'string' && /^[\w-]{1,200}$/.test(slug) ? { url: start + slug, name: new URL(start).hostname } : null;
+};

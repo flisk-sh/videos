@@ -1,9 +1,10 @@
 // videos.flisk.si: search open video sources and watch the result.
 //   GET /                 home (topic chips, our rows, how it works)
-//   GET /search/...       results: /search/<words>[/open|peertube|archive|vimeo|youtube][/short|medium|long][/page-N]
-//   GET /watch/...        our own watch page: /watch/archive/<title>/<identifier>, /watch/vimeo/<title>/<number> (only films in src/picks.js), /watch/youtube/<title>/<id> (only videos in the catalogue) or /watch/peertube/<title>/<host>/<uuid|shortid>
+//   GET /search/...       results: /search/<words>[/open|peertube|archive|vimeo|youtube|ccc][/short|medium|long][/page-N]
+//   GET /watch/...        our own watch page: /watch/archive/<title>/<identifier>, /watch/vimeo/<title>/<number> (only films in src/picks.js), /watch/youtube/<title>/<id> and /watch/ccc/<title>/<id> (only videos in the catalogue) or /watch/peertube/<title>/<host>/<uuid|shortid>
 //   Old and typed addresses (/?q=, /search?q=, /watch?src=&host=&id=) redirect to these. Why: docs/adr/0004
-//   GET /latest[/<group>][/page-N]  the newest videos of the channels we follow (src/feeds.js)
+//   GET /latest[/<group>][/page-N]  the newest videos of the channels we follow (src/feeds.js). /latest/technology also has
+//                         /ai, /agents, /mcp and /rag, and each of them /popular (docs/adr/0020)
 //   GET /cards            the cards that "Because you watched" chooses from (public/watched.js)
 //   GET /api/search       { q, results: [...] } for ?q= (&src= &dur= &page=)
 //   The icons, robots.txt, opensearch.xml, watched.js and saved.js are files in public/: Cloudflare answers those itself (docs/adr/0016)
@@ -11,14 +12,15 @@
 // catalogue that a scheduled job fills (scripts/collect.js). No database, no keys: free public
 // sources, answers kept 10 minutes in the Cache API.
 import { searchVideos } from './sources.js';
-import { latestPage, loadCatalogue } from './catalogue.js';
+import { latestPage, loadCatalogue, ofGroup } from './catalogue.js';
 import { loadAd } from './ad.js';
 import { videoDetails, embedOrigin } from './watch.js';
 import { PICKS, pickRows, pickOfTheDay } from './picks.js';
 import { searchOurs } from './search.js';
 import { homeRows, similarSearch, titleAndTopics, watchNext, yours } from './recommend.js';
 import { isBlocked } from './quality.js';
-import { SAVED_JS, TOPICS, WATCHED_JS, cardsPage, homePage, latestVideosPage, resultsPage, watchPage, messagePage } from './page.js';
+import { NARROWER } from './feeds.js';
+import { SAVED_JS, TOPICS, TOPIC_PAGES, WATCHED_JS, cardsPage, homePage, latestVideosPage, resultsPage, watchPage, messagePage } from './page.js';
 import { parseLatestPath, searchPath, watchPath, parseSearchPath, parseWatchPath } from './paths.js';
 import { cleanQuery, validHost, validId, pageNumber, DURATIONS, SEARCH_FILTERS, SOURCES } from './validate.js';
 
@@ -68,7 +70,7 @@ const SRC_VALUES = ['all', ...SEARCH_FILTERS];
 // The API leaves YouTube out: what its API told us may be shown on our pages, not handed on to others as data.
 // Its `all` has always meant the live sources too, and stays that way: it is our page that shows only our own videos first.
 const API_SRC = ['all', 'peertube', 'archive', 'vimeo'];
-const HOSTS = { archive: 'archive.org', vimeo: 'vimeo.com', youtube: 'www.youtube.com' };
+const HOSTS = { archive: 'archive.org', vimeo: 'vimeo.com', youtube: 'www.youtube.com', ccc: 'media.ccc.de' };
 
 async function search(url, self, deps) {
   const q = cleanQuery(url.searchParams.get('q'));
@@ -104,7 +106,7 @@ async function watch(url, self, deps) {
   const bad = (text) => html(messagePage('Cannot open this video.', text), { status: 400 });
   if (!asked) return bad('That address is not complete.');
   const { src, host, id } = asked;
-  if (!SOURCES.includes(src)) return bad('The source must be peertube, archive, vimeo or youtube.');
+  if (!SOURCES.includes(src)) return bad('The source must be peertube, archive, vimeo, youtube or ccc.');
   if (!validId(src, id)) return bad('That video id is not valid.');
   if (src === 'peertube' && !validHost(host)) return bad('That PeerTube host is not valid.');
   const target = src === 'peertube' ? { src, host, id } : { src, host: HOSTS[src], id };
@@ -135,7 +137,7 @@ const searchInQuery = (p) => {
 async function results(asked, self, deps) {
   const ours = loadCatalogue(deps); // never rejects
   const [r, catalogue] = await Promise.all([searchVideos(asked, { ...deps, catalogue: () => ours }), ours]);
-  return html(resultsPage({ ...asked, ...r, youtube: catalogue.some((v) => v.src === 'youtube') }), { imgHosts: thumbHosts(r.results), scripts: [self + SAVED_JS] });
+  return html(resultsPage({ ...asked, ...r, followed: new Set(catalogue.map((v) => v.src)) }), { imgHosts: thumbHosts(r.results), scripts: [self + SAVED_JS] });
 }
 
 async function latest(url, self, deps) {
@@ -146,8 +148,12 @@ async function latest(url, self, deps) {
   if (!asked) return html(messagePage('Page not found.', 'There is no such page of new videos.'), { status: 404 });
   // With our picks, so that a kind that no channel feeds is not an empty page.
   const catalogue = await loadCatalogue(deps);
-  const r = latestPage([...catalogue, ...PICKS].sort((a, b) => b.published.localeCompare(a.published)), asked);
-  return html(latestVideosPage(r), { imgHosts: thumbHosts(r.results), scripts: [self + SAVED_JS], cacheSeconds: catalogue.length ? 300 : 0 });
+  const all = [...catalogue, ...PICKS].sort((a, b) => b.published.localeCompare(a.published));
+  const r = latestPage(all, asked, (deps.now ?? Date.now)());
+  // A button that leads to one or two videos is a disappointment, so only what has enough gets one.
+  const enough = (change) => latestPage(all, { ...asked, ...change, page: 1 }, (deps.now ?? Date.now)()).results.length >= TOPIC_LEAST;
+  const narrower = Object.keys(NARROWER[asked.group] ?? {}).filter((about) => enough({ about }));
+  return html(latestVideosPage({ ...r, narrower, hasPopular: !!NARROWER[asked.group] && enough({ popular: true }) }), { imgHosts: thumbHosts(r.results), scripts: [self + SAVED_JS], cacheSeconds: catalogue.length ? 300 : 0 });
 }
 
 async function route(request, env, deps) {
@@ -179,10 +185,10 @@ async function route(request, env, deps) {
       const { fresh, recommended } = homeRows(catalogue, now);
       const mine = yours(catalogue, now); // the script may show any of these, so the page has to allow their pictures
       const ours = [...PICKS, ...catalogue];
-      // What somebody saved can also come from a wider search. Its pictures are on one of these two hosts.
+      // What somebody saved can be any video of the catalogue, or come from a wider search. Its pictures are on one of these two hosts.
       const saved = ['sepiasearch.org', 'archive.org'];
-      const topics = TOPICS.filter((t) => searchOurs(t, ours).videos.length >= TOPIC_LEAST);
-      return html(homePage({ picks: pickRows, fresh, recommended, yours: mine, featured, topics, ad }), { imgHosts: [...saved, ...thumbHosts([...mine, ...fresh, ...recommended, ...(ad ? [{ thumbnail: ad.image }] : [])])], scripts: [self + WATCHED_JS, self + SAVED_JS], cacheSeconds: catalogue.length ? 300 : 0 });
+      const topics = TOPICS.filter((t) => (TOPIC_PAGES[t] ? ofGroup(ours, TOPIC_PAGES[t].group, TOPIC_PAGES[t].about) : searchOurs(t, ours).videos).length >= TOPIC_LEAST);
+      return html(homePage({ picks: pickRows, fresh, recommended, yours: mine, featured, topics, ad }), { imgHosts: [...saved, ...thumbHosts([...mine, ...catalogue, ...(ad ? [{ thumbnail: ad.image }] : [])])], scripts: [self + WATCHED_JS, self + SAVED_JS], cacheSeconds: catalogue.length ? 300 : 0 });
     }
     case '/cards': { // what "Because you watched" chooses from, in the visitor's browser: the same for everybody
       const catalogue = await loadCatalogue(deps);

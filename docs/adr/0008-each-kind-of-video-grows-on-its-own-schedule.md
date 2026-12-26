@@ -2,6 +2,7 @@
 
 - Status: accepted, live since 2026-12-25 (the five groups: chosen by the owner on 2026-12-25). YouTube is on hold: [ADR 0010](0010-short-films-and-music-by-hand-too.md)
 - Date: 2026-12-25
+- Changed by: [ADR 0020](0020-technology-is-a-kind-of-its-own.md): a sixth group, technology, four runs a day, and science two in place of four
 - Builds on: ADR 0005 (the collector) and ADR 0006 (which videos are good enough)
 
 ## Context

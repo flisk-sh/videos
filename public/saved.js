@@ -24,7 +24,7 @@ export function readSaved(stored) {
   }
   if (!Array.isArray(list)) return [];
   return list
-    .filter((v) => v && /^\/watch\/(peertube|archive|vimeo|youtube)\/[^?#\\]+$/.test(v.path) && text(v.title))
+    .filter((v) => v && /^\/watch\/(peertube|archive|vimeo|youtube|ccc)\/[^?#\\]+$/.test(v.path) && text(v.title))
     .map((v) => ({ path: v.path, title: v.title, channel: text(v.channel), length: text(v.length), image: /^https:\/\//.test(v.image) ? v.image : '', at: Number(v.at) || 0 }));
 }
 export const isSaved = (list, path) => list.some((v) => keyOf(v.path) === keyOf(path));
