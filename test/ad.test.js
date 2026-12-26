@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { handle } from '../src/index.js';
-import { loadAd } from '../src/ad.js';
+import { loadAd, topicsOf } from '../src/ad.js';
+import { pickOfTheDay } from '../src/picks.js';
 import { fakeCache, fakeFetch } from './fakes.js';
 
 const ADS_URL = 'https://ads.flisk.si/api/place/videos-home';
@@ -11,12 +12,14 @@ const own = card('own', { label: 'From Flisk', report: undefined });
 function sources(body, init) {
   const other = fakeFetch();
   const f = async (url, options) => {
-    if (String(url) !== ADS_URL) return other(url, options);
+    if (String(url).split('?')[0] !== ADS_URL) return other(url, options);
     f.asked++;
+    f.urls.push(String(url));
     if (body instanceof Error) throw body;
     return Response.json(body, init);
   };
   f.asked = 0;
+  f.urls = [];
   return f;
 }
 const page = async (path, fetch, cache = null) => {
@@ -72,5 +75,44 @@ describe('the card from the ad exchange', () => {
     const fetch = sources({ cards: ['a', 'b', 'c'].map((n) => card(n)), own });
     const by = async (r) => (await loadAd({ adsUrl: ADS_URL, cache: null, fetch, random: () => r })).by;
     expect([await by(0), await by(0.4), await by(0.99)]).toEqual(['a.example.org', 'b.example.org', 'c.example.org']);
+  });
+});
+
+describe('the partner that fits the film on screen', () => {
+  test('a film gives its subjects and the shared ones, and a held-back or unknown film gives none', () => {
+    expect(topicsOf({ title: 'Apollo and the Moon', topics: 'space' })).toEqual(['watch:space-moon', 'about:space']);
+    expect(topicsOf({ title: 'Sea birds and the ocean', topics: '' })).toEqual(expect.arrayContaining(['watch:nature-sea', 'about:sea', 'about:nature']));
+    expect(topicsOf({ title: 'Apollo and the Moon', topics: 'space war' })).toEqual([]);
+    expect(topicsOf({ title: 'Hello', topics: '' })).toEqual([]);
+    expect(topicsOf(null)).toEqual([]);
+  });
+  // A day on which the film of the day has topics.
+  const day = [...Array(400).keys()].map((i) => 1.8e12 + i * 86400000).find((t) => topicsOf(pickOfTheDay(t)).length);
+  const mine = topicsOf(pickOfTheDay(day))[0];
+  const withTopics = (n, topics) => card(n, { topics });
+  test('on the home page a matching card wins for every draw, and the address stays plain', async () => {
+    const body = { cards: [withTopics('a', ['x:y']), withTopics('b', [mine]), withTopics('c', [])], own };
+    for (const r of [0, 0.5, 0.99]) {
+      const f = sources(body);
+      const html = (await (await handle(new Request('https://videos.flisk.si/'), { ADS_URL }, { fetch: f, cache: null, now: () => day, random: () => r })).text());
+      expect(html).toContain('href="https://b.example.org/"');
+      expect(html).not.toContain('a.example.org');
+      expect(f.urls).toEqual([ADS_URL]);
+    }
+  });
+  test('without a match every partner has a chance, and an old answer without topics works', async () => {
+    const fetch = sources({ cards: ['a', 'b', 'c'].map((n) => withTopics(n, ['x:y'])), own });
+    const by = async (r) => (await loadAd({ adsUrl: ADS_URL, cache: null, fetch, random: () => r, film: pickOfTheDay(day) })).by;
+    expect([await by(0), await by(0.4), await by(0.99)]).toEqual(['a.example.org', 'b.example.org', 'c.example.org']);
+    const old = sources({ cards: ['a', 'b'].map((n) => card(n)), own });
+    expect((await loadAd({ adsUrl: ADS_URL, cache: null, fetch: old, random: () => 0.9, film: pickOfTheDay(day) })).by).toBe('b.example.org');
+    expect((await loadAd({ adsUrl: ADS_URL, cache: null, fetch: sources({ cards: [], own }), film: pickOfTheDay(day) })).by).toBe('own.example.org');
+  });
+  test('bad topics are harmless', async () => {
+    for (const topics of ['watch:space-moon', [1, 2], ['a', 'b', 'c', 'd'], [{}], ['x'.repeat(500)], null]) {
+      const ad = await loadAd({ adsUrl: ADS_URL, cache: null, fetch: sources({ cards: [card('a', { topics })], own }), film: { title: 'Apollo Moon', topics: 'space' } });
+      expect(ad.by).toBe('a.example.org');
+      expect(ad.topics).toEqual([]);
+    }
   });
 });
