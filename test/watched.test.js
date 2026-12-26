@@ -84,7 +84,7 @@ describe('the pages', () => {
     expect(body).toMatch(/<section class="rowsec" id="because" hidden>/);
     expect(body.match(/class="forget" hidden/g)).toHaveLength(2);
     const policy = res.headers.get('content-security-policy');
-    expect(policy).toContain('script-src https://flisk.si https://flisk.sh https://videos.flisk.si/watched.js;');
+    expect(policy).toContain('script-src https://flisk.si https://flisk.sh https://videos.flisk.si/watched.js https://videos.flisk.si/saved.js;');
     const hosts = [...(await (await get('/cards')).text()).matchAll(/<img src="(https:\/\/[^/]+)/g)].map((m) => m[1]);
     expect(hosts.length).toBeGreaterThan(0);
     for (const h of new Set(hosts)) expect(policy).toContain(h);
@@ -96,7 +96,7 @@ describe('the pages', () => {
     const body = await htmlOf(res, expect);
     expect(body).toContain(`data-key="vimeo/${pick.id}"`);
     expect(body).toContain(`data-topics="${pick.topics}"`);
-    expect(res.headers.get('content-security-policy')).toContain('https://videos.flisk.si/watched.js;');
+    expect(res.headers.get('content-security-policy')).toContain('https://videos.flisk.si/watched.js ');
   });
   test('a video whose source does not answer has no title to remember, not the stand-in on the page', async () => {
     const id = '11111111-2222-4333-8444-555555555555';
@@ -104,8 +104,8 @@ describe('the pages', () => {
     expect(body).toContain('<h1>Video on tube.example.org</h1>');
     expect(body).toContain(`data-key="peertube/${id}" data-title="" data-topics=""`);
   });
-  test('other pages get no script, and a bad address cannot widen the policy', async () => {
-    expect((await get('/latest')).headers.get('content-security-policy')).toContain('script-src https://flisk.si https://flisk.sh;');
-    for (const script of ["'unsafe-inline'", 'https://x.example/a.js; img-src *', 'https://x.example/', '*']) expect(csp({ script })).toContain('script-src https://flisk.si https://flisk.sh;');
+  test('a page without cards gets no script, and a bad address cannot widen the policy', async () => {
+    expect((await get('/nothing-here')).headers.get('content-security-policy')).toContain('script-src https://flisk.si https://flisk.sh;');
+    for (const script of ["'unsafe-inline'", 'https://x.example/a.js; img-src *', 'https://x.example/', '*']) expect(csp({ scripts: [script] })).toContain('script-src https://flisk.si https://flisk.sh;');
   });
 });

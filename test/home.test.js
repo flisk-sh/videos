@@ -99,7 +99,7 @@ describe('home cache and CSP', () => {
   });
   test('img-src lists exactly the thumbnail hosts on the page, never https: in general, and the rest of the policy is unchanged', async () => {
     const r = await run('/');
-    expect(imgSrc(r)).toBe("'self' data: https://flisk.si https://archive.org https://i.vimeocdn.com");
+    expect(imgSrc(r)).toBe("'self' data: https://flisk.si https://archive.org https://i.vimeocdn.com https://sepiasearch.org");
     expect(imgSrc(r)).not.toMatch(/\shttps:(\s|$)/);
     const hosts = [...(await r.clone().text()).matchAll(/<img src="https:\/\/([^/"]+)\//g)].map((m) => m[1]);
     expect([...new Set(hosts)].sort()).toEqual(['archive.org', 'i.vimeocdn.com']);
