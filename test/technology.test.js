@@ -57,6 +57,28 @@ describe('media.ccc.de', () => {
     expect(titles(r)).toHaveLength(39);
   });
 
+  test('none is lost when the conference leaves the list of the newest, and another one of the same kind is not overlooked', async () => {
+    const w = world();
+    let r = await run(w);
+    const released = { release_date: '2026-12-27T00:00:00.000+01:00' };
+    w.conferences = { '40c3': range(1, 121).map((n) => talk('40c3', n, released)) };
+    w.recent = [...w.conferences['40c3'].slice(-30), talk('39c3', 1, released)];
+    r = await run(w, r, { now: NOW + 25 * HOUR });
+    w.recent = w.recent.slice(-1);
+    for (let h = 1; h < 15; h++) r = await run(w, r, { now: NOW + (25 + h) * HOUR });
+    expect(titles(r)).toHaveLength(121);
+    expect(r.state.open).toEqual({});
+  });
+
+  test('a conference that does not answer does not hold up the check of the others', async () => {
+    const w = world({ conferences: { '39c3': [talk('39c3', 1), talk('39c3', 2)], qubesos26: [talk('qubesos26', 1), talk('qubesos26', 2)] } });
+    let r = await run(w);
+    w.down = (u) => u.endsWith('/39c3');
+    w.conferences.qubesos26.pop();
+    for (let h = 0; h < 48; h += 5) r = await run(w, r, { now: NOW + (24 + h) * HOUR });
+    expect(titles(r).sort()).toEqual(['Talk 1 of 39c3', 'Talk 1 of qubesos26', 'Talk 2 of 39c3']);
+  });
+
   test('the views are read again, and a talk that is gone leaves after two checks', async () => {
     const w = world({ conferences: { qubesos26: [talk('qubesos26', 1), talk('qubesos26', 2), talk('qubesos26', 3)] } });
     let r = await run(w);
@@ -116,6 +138,28 @@ describe('AI Engineer', () => {
     Object.assign(w, { films: many().slice(1), version: 'v2', down: () => false });
     r = await go(w, r, 25);
     expect(titles(r)).not.toContain('Zebra');
+  });
+
+  test('a big new conference takes the place of old talks one for one, and does not empty the pages', async () => {
+    const w = world({ films: many() });
+    let r = await go(w);
+    for (let h = 1; h < 60; h++) r = await go(w, r, h);
+    Object.assign(w, { version: 'v2', films: [...w.films, ...range(1000, 1300).map((n) => film(n, { event: 'AI Engineer Europe 2027' }))] });
+    r = await go(w, r, 90);
+    expect([titles(r).length, r.report.added.length, r.report.removed]).toEqual([LIMITS.listSize, 5, 5]);
+    for (let h = 1; h < 60; h++) r = await go(w, r, 90 + h);
+    expect(r.catalogue.videos.filter((v) => v.channel === 'AI Engineer Europe 2027').length).toBeGreaterThan(200);
+    expect(titles(r)).toHaveLength(LIMITS.listSize);
+  });
+
+  test('a talk that is no longer among the first of the list loses its place', async () => {
+    const w = world({ films: many() });
+    let r = await go(w);
+    Object.assign(w, { version: 'v2', films: [...many().slice(3, 40).toReversed(), ...many().slice(0, 3)] });
+    r = await go(w, r, 24);
+    expect(r.catalogue.videos.find((v) => v.title === 'Zebra')).not.toHaveProperty('place');
+    const places = r.catalogue.videos.filter((v) => v.place).map((v) => v.place);
+    expect(new Set(places).size).toBe(places.length);
   });
 
   test('a conference without a date: old in the first list, and new when it appears later', async () => {

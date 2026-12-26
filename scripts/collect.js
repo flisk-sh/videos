@@ -161,12 +161,13 @@ function popularAndNewest(talks) {
 }
 
 // One adapter for each kind of source.
-//   list(feed, page, ctx)     one page of a channel, newest first: { items, next }. items has null for a video that is not
+//   list(feed, page, ctx, open)  one page of a channel, newest first: { items, next }. items has null for a video that is not
 //                             for us (its place still counts); `page` is '' for the first one, otherwise the `next` of the one
 //                             before; next is null after the last. null when the source did not answer.
 //   popular(feed, page, ctx)  the same, most watched first. The order is the source's own; we compute no score.
 //   since(now)                optional: what is new when we start to follow. Without it, what came after the newest three
-//   talks(feed, held, ctx)    in place of list, popular and check: the whole list of an organiser, in the order to take them in, as { version, at, days, talks }.
+//   talks(feed, held, ctx)    in place of list, popular and check: the whole list of an organiser, in the order to take them in, as { version, at, days, talks, ids }.
+//                             `talks` are the ones we want, `ids` all of the last 12 months: what is not among those leaves.
 //                             `held` is what it gave last time. null when it did not answer
 //   check(videos, ctx, feedOf)  Map of id -> the video as it is now, or null when it is gone. No entry: the source did not say.
 export const ADAPTERS = {
@@ -192,13 +193,21 @@ export const ADAPTERS = {
   },
   ccc: {
     since: (now) => new Date(now - 2 * DAY_MS).toISOString(), // its dates of release are whole days
-    async list(feed, page, ctx) {
+    async list(feed, page, ctx, open = []) {
       const { data } = await cccEvents(ctx, 'events/recent?page=1');
       if (!Array.isArray(data?.events)) return null;
       const mine = data.events.filter((x) => feed.channel.test(nameIn(x?.conference_url)));
-      // The answer has the newest 100 of the whole site. When many of them are from one conference, others may have been pushed out.
-      const whole = mine.length > MANY_TALKS ? (await cccEvents(ctx, `conferences/${nameIn(mine[0].conference_url)}`)).data?.events : null;
-      return { items: (Array.isArray(whole) ? whole : mine).map((x) => cccEntry(feed, x)), next: null };
+      // The answer has the newest 100 of the whole site. When many of them are from one conference, others may have been pushed out,
+      // so that one is read whole, and again until all its new talks are in (`open`).
+      const talks = Map.groupBy(mine, (x) => nameIn(x.conference_url));
+      const names = new Set([...open, ...[...talks].filter(([, list]) => list.length > MANY_TALKS).map(([name]) => name)]);
+      const unread = [];
+      for (const name of names) {
+        const events = (await cccEvents(ctx, `conferences/${name}`)).data?.events;
+        if (Array.isArray(events)) talks.set(name, events);
+        else unread.push(name);
+      }
+      return { items: [...talks.values()].flat().map((x) => cccEntry(feed, x)), next: null, whole: [...names], unread };
     },
     // A page is one conference of the last 12 months, the newest first.
     async popular(feed, page, ctx) {
@@ -214,11 +223,12 @@ export const ADAPTERS = {
       const items = events.map((x) => cccEntry(feed, x)).filter((v) => v && v.published > year).sort((a, b) => (b.count ?? 0) - (a.count ?? 0)).slice(0, LIMITS.list);
       return { items, next: names[names.indexOf(name) + 1] ?? null };
     },
-    // One answer has a whole conference, so a run checks one: the one not asked about for the longest time, once a day.
+    // One answer has a whole conference, so a run checks one, and each once a day. They take turns, or one that does not answer would hold up the others.
     async check(videos, ctx, feedOf) {
       const out = new Map();
-      const { conference } = videos.find((v) => ctx.now - Date.parse(v.checked) > LIMITS.listHours * HOUR_MS) ?? {};
-      if (!conference) return out;
+      const due = [...new Set(videos.filter((v) => ctx.now - Date.parse(v.checked) > LIMITS.listHours * HOUR_MS).map((v) => v.conference))];
+      if (!due.length) return out;
+      const conference = due[Math.floor(ctx.now / HOUR_MS) % due.length];
       const { status, data } = await cccEvents(ctx, `conferences/${encodeURIComponent(conference)}`);
       if (!Array.isArray(data?.events) && status !== 404) return out;
       const now = new Map((data?.events ?? []).map((x) => [x?.slug, x]));
@@ -242,7 +252,8 @@ export const ADAPTERS = {
       const start = all.slice(0, LIMITS.listTop).map((x) => String(x?.title).toLowerCase());
       const hasOrder = start.some((t, i) => i > 1 && t < start[i - 1] && start[i - 1] < start[i - 2]);
       const talks = popularAndNewest(all.map((x, i) => aieEntry(feed, x, hasOrder && i < LIMITS.listTop ? -i : undefined, days)).filter((v) => v && v.published > year));
-      return talks.length ? { version, at, days, talks } : null; // an empty list is a broken answer, not a reason to drop everything
+      const ids = all.filter((x) => iso(days[x?.event]) > year).map((x) => x.videoId);
+      return talks.length ? { version, at, days, talks, ids } : null; // an empty list is a broken answer, not a reason to drop everything
     },
   },
   // The official YouTube Data API: a page of a channel costs 2 units, a check of 50 videos 1, out of 10,000 free ones a day.
@@ -282,7 +293,8 @@ const newestFirst = (a, b) => b.published.localeCompare(a.published) || a.id.loc
 const rotate = (list, by) => list.map((_, i) => list[(i + by) % list.length]);
 
 // catalogue: { videos }; state: { since: { <feed>: date }, top: { <feed>: { page, at, n } | 'done' }, strikes: { <id>: n },
-// blocked: [{ src, id, feed, title }], counts: { <id>: n }, lists: { <feed>: what `talks` gave } }. `since`: what came out after it is new. `top`: our place in the channel's most watched videos.
+// blocked: [{ src, id, feed, title }], counts: { <id>: n }, lists: { <feed>: what `talks` gave },
+// open: { <feed>: [conferences with new talks that are not in yet] } }. `since`: what came out after it is new. `top`: our place in the channel's most watched videos.
 // Returns new ones and a report. `group` limits the run to the channels of one group, and `first` says that the group never had one. A channel that does not answer keeps its videos and its place; the others go on.
 export async function collect({ catalogue, state, feeds: all = FEEDS, group = null, first = false, check = true, now = Date.now(), fetch = globalThis.fetch, key = '' }) {
   const ctx = { fetch, key, now };
@@ -298,6 +310,7 @@ export async function collect({ catalogue, state, feeds: all = FEEDS, group = nu
   const followed = (o) => Object.fromEntries(Object.entries(o ?? {}).filter(([k]) => byKey.has(k)));
   const top = followed(state?.top);
   const since = followed(state?.since);
+  const open = followed(state?.open);
   const strikes = { ...state?.strikes };
   const counts = new Map(Object.entries(state?.counts ?? {}));
   const failed = new Set();
@@ -336,14 +349,22 @@ export async function collect({ catalogue, state, feeds: all = FEEDS, group = nu
     if (!lists[f.key]) continue;
     const wanted = lists[f.key].talks.filter((v) => Date.parse(v.published) > now - YEAR_MS && !weakTitle(v.title, f.skip) && !isBlocked(v));
     const byId = new Map(wanted.map((v) => [v.id, v]));
-    videos = videos.filter((v) => v.feed !== f.key || byId.has(v.id)).map((v) => (v.feed === f.key ? { ...byId.get(v.id), checked } : v));
-    let left = Math.min(first ? LIMITS.fromList.first : LIMITS.fromList.later, LIMITS.perGroup - size(f.group));
-    for (const v of wanted) if (left > 0 && !known.has(v.id)) { take(v); left--; }
+    const listed = new Set(lists[f.key].ids);
+    videos = videos.filter((v) => v.feed !== f.key || (listed.has(v.id) && Date.parse(v.published) > now - YEAR_MS)).map((v) => (byId.has(v.id) ? { ...byId.get(v.id), checked } : v));
+    const own = videos.filter((v) => v.feed === f.key);
+    for (const v of own) if (byId.get(v.id)?.count == null) counts.delete(v.id); // no longer among the popular ones
+    // What we no longer want makes room for what is new, one for one, so a big conference does not empty the pages.
+    const old = own.filter((v) => !byId.has(v.id)).sort(newestFirst);
+    const free = Math.max(0, Math.min(LIMITS.listSize - own.length, LIMITS.perGroup - size(f.group)));
+    const next = wanted.filter((v) => !known.has(v.id)).slice(0, Math.min(first ? LIMITS.fromList.first : LIMITS.fromList.later, free + old.length));
+    const out = new Set(old.slice(old.length - Math.max(0, next.length - free)));
+    videos = videos.filter((v) => !out.has(v));
+    next.forEach(take);
   }
   const channels = feeds.filter((f) => ADAPTERS[f.type].list);
 
   // What is new: out since we started to follow the channel. All channels first, so older videos only get the room that is left.
-  const pages = new Map(await Promise.all(channels.map(async (f) => [f.key, await ADAPTERS[f.type].list(f, '', ctx)])));
+  const pages = new Map(await Promise.all(channels.map(async (f) => [f.key, await ADAPTERS[f.type].list(f, '', ctx, open[f.key])])));
   const fresh = [];
   for (const f of channels) {
     const page = pages.get(f.key);
@@ -355,6 +376,13 @@ export async function collect({ catalogue, state, feeds: all = FEEDS, group = nu
   }
   // Oldest of the new first: if there is no room for all, the next run still sees the rest as new.
   for (const v of fresh.sort(newestFirst).reverse()) if (room > 0 && !settled(v)) take(v);
+  for (const f of channels) {
+    const page = pages.get(f.key);
+    if (!page?.whole) continue;
+    const left = page.whole.filter((name) => page.unread.includes(name) || page.items.some((v) => v?.conference === name && v.published > since[f.key] && !known.has(v.id)));
+    if (left.length) open[f.key] = left;
+    else delete open[f.key];
+  }
 
   // What is older: the most watched first, from where the last run stopped, one page per channel at most. Other channels go
   // first each hour, and a YouTube channel has its turn once in a few hours.
@@ -413,7 +441,7 @@ export async function collect({ catalogue, state, feeds: all = FEEDS, group = nu
   const here = new Set(videos.map((v) => v.id));
   for (const id of Object.keys(strikes)) if (!here.has(id)) delete strikes[id];
 
-  return { catalogue: { videos }, state: { since, top, strikes, blocked, counts: Object.fromEntries([...counts].filter(([id, n]) => n != null && here.has(id))), lists }, report: { added, removed, failed: [...failed], asked: feeds.length, left: mine.length - feeds.length, total: videos.length } };
+  return { catalogue: { videos }, state: { since, top, open, strikes, blocked, counts: Object.fromEntries([...counts].filter(([id, n]) => n != null && here.has(id))), lists }, report: { added, removed, failed: [...failed], asked: feeds.length, left: mine.length - feeds.length, total: videos.length } };
 }
 
 export const summary = ({ added, removed, failed, left, total }) =>

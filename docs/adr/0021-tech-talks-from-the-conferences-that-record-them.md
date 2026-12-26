@@ -27,7 +27,7 @@ How:
 
 - `src/feeds.js` names conferences, not the whole site, by their short name (`39c3`, `emf2026`, `god2026`). We begin with the congress, Electromagnetic Field, German OWASP Day, Qubes OS Summit, All Systems Go! and KDE Akademy. A conference that is new next year needs no new line when its name follows the same pattern.
 - English only (`original_language` begins with `eng`). About four in ten talks of the 2025 congress are not, and stay out.
-- One request a run for the 100 newest entries (237 KB). When more than ten of them are from one of our conferences, that conference is asked for whole, or talks of a big one would be pushed out before we saw them. Older talks come most watched first, 25 at most from a conference, one conference a run. Once a day a conference is read again, for its views and for talks that are gone.
+- One request a run for the 100 newest entries (237 KB). When more than ten of them are from one of our conferences, that conference is read whole until all its new talks are in, or those of a big one would be pushed out of the list before their turn. Older talks come most watched first, 25 at most from a conference, one conference a run. Once a day a conference is read again, for its views and for talks that are gone.
 - A new source, `ccc`, with its own checks in `src/validate.js`. `/watch/ccc/` plays only what is in the catalogue. `frame-src` on that page is `https://media.ccc.de`, pictures come from `static.media.ccc.de`.
 - `PRIVACY.md` has to say that this player fetches the film from mirrors, for example at universities, which see the viewer's IP address.
 
