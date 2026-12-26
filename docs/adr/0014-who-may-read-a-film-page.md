@@ -22,7 +22,7 @@ Open only what is ours and finite.
 - About 60 pages can be found, each with a text that we wrote. A robot that reads all of them makes about 60 requests.
 - "Watch next" on those pages links to PeerTube videos too. They stay closed, so an obedient robot stops there.
 - A robot that ignores `robots.txt` is not stopped by this, and was not before. That needs a limit in Cloudflare, which is looked after elsewhere.
-- Undo: put the line back in `robots.txt`.
+- Undo: put the line back in `robots.txt` and take `/watch/vimeo/` out of `crawl_trap` in `docs/gel.json`. That entry tells GEL these pages are few; without it GEL closed them again on the same day (#78).
 
 ## Alternatives
 
