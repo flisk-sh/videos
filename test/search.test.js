@@ -176,6 +176,20 @@ describe('the wider search asks trusted places only', () => {
     expect([...cache.store.values()].map((x) => x.headers.get('cache-control'))).toEqual(['public, max-age=60']);
     expect((await run('/api/search?q=x', fakeFetch({ servers }))).headers.get('cache-control')).toBe('no-store');
   });
+  test('a slow server does not hold up the page, and its videos are there for the next one', async () => {
+    const cache = fakeCache();
+    let answer;
+    const slow = new Promise((resolve) => { answer = resolve; });
+    const servers = async (u) => { if (u.startsWith('https://makertube.net')) await slow; return Response.json(SERVERS); };
+    const later = [];
+    const ask = () => searchVideos({ q: 'x', src: 'peertube' }, { fetch: fakeFetch({ servers }), cache, waitUntil: (p) => later.push(p) });
+    const first = await ask();
+    expect([first.partial, first.results.map((r) => r.host)]).toEqual([true, ['tilvids.com']]);
+    answer();
+    await Promise.all(later);
+    const next = await ask();
+    expect([next.partial, next.results.map((r) => r.host).sort()]).toEqual([false, ['makertube.net', 'tilvids.com']]);
+  });
   test('a search that finds nothing shows videos of ours and the topics', async () => {
     const none = fakeFetch({ servers: () => Response.json({ data: [] }), archive: () => Response.json({ response: { docs: [] } }) });
     for (const path of ['/search/zzzz', '/search/zzzz/open']) {

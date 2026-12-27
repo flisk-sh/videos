@@ -157,29 +157,56 @@ export async function cached(cache, name, params, make, { seconds = CACHE_SECOND
     if (hit) return await hit.json();
   } catch {}
   const value = await make();
-  if (value != null && keep(value)) {
-    try {
-      await cache?.put(key, new Response(JSON.stringify(value), { headers: { 'content-type': 'application/json', 'cache-control': `public, max-age=${typeof seconds === 'function' ? seconds(value) : seconds}` } }));
-    } catch {}
-  }
+  if (value != null && keep(value)) await store(cache, name, params, value, typeof seconds === 'function' ? seconds(value) : seconds);
   return value;
+}
+async function store(cache, name, params, value, seconds) {
+  try {
+    await cache?.put(cacheKey(name, params), new Response(JSON.stringify(value), { headers: { 'content-type': 'application/json', 'cache-control': `public, max-age=${seconds}` } }));
+  } catch {}
 }
 
 const FROM_SERVER = 20; // videos asked of one PeerTube server for one search
-const SERVER_TIMEOUT_MS = 3000; // the page waits for the slowest server
+// One slow server must not hold up the page: once half of them answered, the others get a little longer, and nobody waits for more than
+// two seconds (search.flisk.si, which asks our API, waits 2.5). What comes later is kept for the next one who asks.
+const GRACE_MS = 400;
+const LONGEST_MS = 2000;
+function soonEnough(jobs) {
+  return new Promise((resolve) => {
+    let left = jobs.length;
+    let grace = null;
+    const longest = setTimeout(() => done(), LONGEST_MS);
+    const done = () => { clearTimeout(grace); clearTimeout(longest); resolve(); };
+    for (const job of jobs) job.then(() => {
+      left--;
+      if (!left) done();
+      else if (left <= jobs.length / 2) grace ??= setTimeout(done, GRACE_MS);
+    });
+  });
+}
 // { items, full } where `full` says the source may have more on the next page; null on failure.
 const FETCHERS = {
   // One request to each server for its best matches; taken in turn they make one list, and each page is cut from that same list.
-  // A server that does not answer is left out. That list is `partial` and kept for a minute only.
-  peertube: async ({ q, page, dur, per }, { fetch, cache }) => {
-    const found = await cached(cache, 'peertube', { q: q.toLowerCase(), dur: dur || '' }, async () => {
-      const answers = await Promise.all(PEERTUBE_HOSTS.map(async (host) => {
-        const { data } = await getJson(fetch, peertubeUrl(host, { q, dur, count: FROM_SERVER }), { redirect: 'manual', timeout: SERVER_TIMEOUT_MS });
-        return parsePeerTubeSearch(data, host)?.filter((r) => inBucket(r.duration, dur));
-      }));
-      const ok = answers.filter(Boolean);
-      return ok.length ? { items: interleave(ok), partial: ok.length < answers.length } : null;
-    }, { seconds: (v) => (v.partial ? 60 : CACHE_SECONDS) });
+  // A server that does not answer in time is left out. That list is `partial` and kept for a minute only.
+  peertube: async ({ q, page, dur, per }, { fetch, cache, waitUntil }) => {
+    const params = { q: q.toLowerCase(), dur: dur || '' };
+    const seconds = (v) => (v.partial ? 60 : CACHE_SECONDS);
+    const found = await cached(cache, 'peertube', params, async () => {
+      const answers = PEERTUBE_HOSTS.map(() => null);
+      const list = () => {
+        const ok = answers.filter(Boolean);
+        return ok.length ? { items: interleave(ok), partial: ok.length < answers.length } : null;
+      };
+      const jobs = PEERTUBE_HOSTS.map(async (host, i) => {
+        const { data } = await getJson(fetch, peertubeUrl(host, { q, dur, count: FROM_SERVER }), { redirect: 'manual' });
+        answers[i] = parsePeerTubeSearch(data, host)?.filter((r) => inBucket(r.duration, dur)) ?? null;
+      });
+      let all = false;
+      const last = Promise.all(jobs).then(() => { all = true; });
+      await soonEnough(jobs);
+      if (!all) waitUntil(last.then(() => { const v = list(); return v && store(cache, 'peertube', params, v, seconds(v)); }));
+      return list();
+    }, { seconds });
     const end = page * per;
     return found && { items: found.items.slice(end - per, end), full: found.items.length > end, partial: found.partial };
   },
@@ -239,7 +266,7 @@ function bothWays(typed, english) {
 // vimeo is 'skipped' when no pick matches, and youtube when nothing in the catalogue does, so "every source failed" keeps its meaning.
 // `english`: the same words in English, when they were typed in another language (src/words.js). Our topics are English, so our own
 // videos are looked up with both; the live sources get the words as typed.
-export async function searchVideos({ q, english = q, src = 'all', page = 1, dur = null }, { fetch = globalThis.fetch, cache = globalThis.caches?.default, catalogue = async () => [] } = {}) {
+export async function searchVideos({ q, english = q, src = 'all', page = 1, dur = null }, { fetch = globalThis.fetch, cache = globalThis.caches?.default, catalogue = async () => [], waitUntil = () => {} } = {}) {
   q = cleanQuery(q);
   const lookUp = (videos) => bothWays(searchOurs(q, videos), english === q ? null : searchOurs(cleanQuery(english), videos));
   const inLength = (r) => inBucket(r.duration, dur);
@@ -260,7 +287,7 @@ export async function searchVideos({ q, english = q, src = 'all', page = 1, dur 
   const wanted = src === 'open' ? Object.keys(FETCHERS) : [src].filter((s) => FETCHERS[s]);
   const per = wanted.length > 1 ? PAGE_SIZE / 2 : PAGE_SIZE;
   const first = page === 1 && src !== 'archive' ? collected().then(exact) : [];
-  const answers = await Promise.all(wanted.map((s) => FETCHERS[s]({ q, page, dur, per }, { fetch, cache }).catch(() => null)));
+  const answers = await Promise.all(wanted.map((s) => FETCHERS[s]({ q, page, dur, per }, { fetch, cache, waitUntil }).catch(() => null)));
   const sources = { peertube: 'skipped', archive: 'skipped', vimeo: picks.length ? 'ok' : 'skipped', youtube: 'skipped' };
   wanted.forEach((s, i) => (sources[s] = answers[i] ? 'ok' : 'failed'));
   const ok = answers.filter(Boolean);
