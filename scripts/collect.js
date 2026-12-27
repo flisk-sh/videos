@@ -7,7 +7,8 @@
 import { FEEDS, GROUPS, laneOf } from '../src/feeds.js';
 import { isBlocked, weakTitle } from '../src/quality.js';
 import { isAbout } from '../src/subjects.js';
-import { clean, getJson, plain } from '../src/sources.js';
+import { clean, getJson, peertubePicture, plain } from '../src/sources.js';
+export { peertubePicture };
 import { httpsImage, validHost, validId } from '../src/validate.js';
 
 export const LIMITS = {
@@ -90,17 +91,6 @@ function youtubeEntry(feed, x) {
     text: snippet.description,
   });
 }
-
-// The picture of a PeerTube video. Since 8.1 a server lists them in `thumbnails`, and the two paths of before can be null. Of
-// the wide ones the smallest that fills a card, or the largest when all are smaller.
-const CARD_WIDTH = 640;
-export const peertubePicture = (host, x) => {
-  const all = (Array.isArray(x?.thumbnails) ? x.thumbnails : []).filter((t) => t?.width > 0 && httpsImage(t.fileUrl)).sort((a, b) => a.width - b.width);
-  const wide = all.filter((t) => t.width > t.height);
-  const some = wide.length ? wide : all;
-  const path = x?.previewPath || x?.thumbnailPath;
-  return httpsImage((some.find((t) => t.width >= CARD_WIDTH) ?? some.at(-1))?.fileUrl ?? (path && `https://${host}${path}`));
-};
 
 const peertubeEntry = (feed, x) => {
   if (x?.isLocal === false || x?.isLive || x?.nsfw) return null;

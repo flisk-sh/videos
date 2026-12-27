@@ -129,15 +129,16 @@ describe('the pages', () => {
     const h = await (await run(watchPath(film))).text();
     expect(h).toContain(`<img src="${film.thumbnail}" alt="" referrerpolicy="no-referrer"><iframe`);
     const id = '11111111-2222-4333-8444-555555555555';
-    const entry = { ...entries(1, 1)[0], id, src: 'peertube', host: 'tube.example.org', thumbnail: 'https://pictures.example.org/a.jpg' };
+    const entry = { ...entries(1, 1)[0], id, src: 'peertube', host: 'makertube.net', thumbnail: 'https://pictures.example.org/a.jpg' };
     const path = watchPath(entry);
     const ours = await run(path, [entry]);
     expect(await ours.text()).toContain('<img src="https://pictures.example.org/a.jpg" alt="" referrerpolicy="no-referrer"><iframe');
     expect(ours.headers.get('content-security-policy')).toMatch(/img-src [^;]*https:\/\/pictures\.example\.org/);
-    expect(await (await run(path)).text()).toMatch(/data-topics=""><iframe/); // not ours: no picture
+    const other = fakeFetch({ peertube: () => Response.json({ name: entry.title, isLocal: true }) });
+    expect(await (await run(path, [], other)).text()).toMatch(/data-topics="[^"]*"><iframe/); // not ours: no picture
   });
-  test('the row is there when neither the catalogue nor the source of the video answers', async () => {
-    const res = await run('/watch/peertube/x/tube.example.org/11111111-2222-4333-8444-555555555555', [], fakeFetch({ over: () => new Response('', { status: 503 }) }));
+  test('the row is there when the catalogue does not answer', async () => {
+    const res = await run('/watch/peertube/x/makertube.net/11111111-2222-4333-8444-555555555555', [], fakeFetch({ peertube: () => Response.json({ name: 'x' }) }));
     expect(res.status).toBe(200);
     expect(cards(section(await res.text(), 'Watch next'))).toBe(NEXT_CARDS);
   });

@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { handle } from '../src/index.js';
 import { slug, watchPath, searchPath, parseSearchPath, parseWatchPath } from '../src/paths.js';
+import { PICKS } from '../src/picks.js';
 import { fakeFetch, PEERTUBE_VIDEO } from './fakes.js';
 
 const UUID = 'ea93f187-4ac1-4d1a-acdb-5d9ff733563f';
@@ -8,7 +9,7 @@ const run = (path, fetch = fakeFetch({ peertube: () => Response.json(PEERTUBE_VI
 // What Flisk Analytics keeps of an address: the path, its first 200 characters.
 const counted = (address) => new URL(address, 'https://videos.flisk.si').pathname.slice(0, 200);
 const FILM = '/watch/archive/n1slv-september-29-2025/N1SLV_20250929_040000';
-const TUBE = `/watch/peertube/a-script-alert-1-script-video/video.igem.org/${UUID}`;
+const TUBE = `/watch/peertube/a-script-alert-1-script-video/tilvids.com/${UUID}`;
 
 describe('slug', () => {
   test('is the title in lowercase words; accents go, other alphabets stay, nothing usable is "video"', () => {
@@ -30,8 +31,8 @@ describe('addresses survive a round trip', () => {
   test('watch, with or without the title', () => {
     expect(parseWatchPath(FILM)).toEqual({ src: 'archive', host: null, id: 'N1SLV_20250929_040000' });
     expect(parseWatchPath('/watch/archive/FromtheG1954')).toEqual({ src: 'archive', host: null, id: 'FromtheG1954' });
-    expect(parseWatchPath(TUBE)).toEqual({ src: 'peertube', host: 'video.igem.org', id: UUID });
-    expect(parseWatchPath(`/watch/peertube/video.igem.org/${UUID}`)).toEqual({ src: 'peertube', host: 'video.igem.org', id: UUID });
+    expect(parseWatchPath(TUBE)).toEqual({ src: 'peertube', host: 'tilvids.com', id: UUID });
+    expect(parseWatchPath(`/watch/peertube/tilvids.com/${UUID}`)).toEqual({ src: 'peertube', host: 'tilvids.com', id: UUID });
   });
   test('search, with every kind of character, filter names as words, and the filters', () => {
     for (const q of ['world war', 'a/b', 'a/..', 'c++', '100%', '?q=#x', 'short', 'page-2', 'archive', "l'été", 'žaba', '宇宙', 'a\\b', '%2e%2e', '"><script>', 'news/short', "!'()*~|^`{}[]@:;,=&$"]) {
@@ -49,7 +50,7 @@ describe('addresses survive a round trip', () => {
 describe('old, typed and changed addresses redirect once to the address analytics can count', () => {
   const cases = [
     ['/watch?src=archive&id=N1SLV_20250929_040000', FILM],
-    [`/watch?src=peertube&host=video.igem.org&id=${UUID}`, TUBE],
+    [`/watch?src=peertube&host=tilvids.com&id=${UUID}`, TUBE],
     ['/watch?src=archive&id=N1SLV_20250929_040000&utm_source=x', `${FILM}?utm_source=x`],
     ['/watch/archive/N1SLV_20250929_040000', FILM],
     ['/watch/archive/another-title/N1SLV_20250929_040000?utm_source=x', `${FILM}?utm_source=x`],
@@ -72,11 +73,11 @@ describe('old, typed and changed addresses redirect once to the address analytic
       expect((await run(to)).status).toBe(200);
     });
   }
-  test('a source that does not answer: an old link still opens, and an address keeps the title it has', async () => {
+  test('a source that does not answer: no redirect to an address without a title, and our own films still open', async () => {
     const down = fakeFetch({ archive: () => new Response('', { status: 503 }) });
-    expect((await run('/watch?src=archive&id=abc', down)).headers.get('location')).toBe('/watch/archive/video/abc');
-    expect((await run('/watch/archive/video/abc', down)).status).toBe(200);
-    expect((await run(FILM, down)).status).toBe(200);
+    expect((await run('/watch?src=archive&id=abc', down)).status).toBe(503);
+    expect((await run('/watch/archive/video/abc', down)).status).toBe(503);
+    expect((await run(watchPath(PICKS[0]), down)).status).toBe(200);
   });
   test('"." and ".." cannot be a path, so they are answered where they are', async () => {
     for (const q of ['.', '..']) expect((await run(`/?q=${q}`)).status).toBe(200);

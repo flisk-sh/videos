@@ -79,7 +79,7 @@ describe('search', () => {
     expect(long.results.every((r) => r.duration > 1200)).toBe(true);
   });
   test('when both live sources are down, matching picks are still shown, and no match is still a failure', async () => {
-    const f = () => fakeFetch({ sepia: down, archive: down });
+    const f = () => fakeFetch({ servers: down, archive: down });
     expect((await run('/api/search?q=nature', f())).status).toBe(200);
     expect((await run('/api/search?q=ljubljana', f())).status).toBe(502);
   });

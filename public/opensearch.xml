@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <OpenSearchDescription xmlns="http://a9.com/-/spec/opensearch/1.1/" xmlns:moz="http://www.mozilla.org/2006/browser/search/">
   <ShortName>flisk videos</ShortName>
-  <Description>Search open video sources (PeerTube and the Internet Archive) and watch the result. Free, no sign-in, no tracking ads.</Description>
+  <Description>Search hand-picked videos and the channels we follow, and watch the result. Free, no sign-in, no tracking ads.</Description>
   <Tags>videos video peertube archive watch flisk</Tags>
   <InputEncoding>UTF-8</InputEncoding>
   <Image width="16" height="16" type="image/png">https://videos.flisk.si/icon-16.png</Image>

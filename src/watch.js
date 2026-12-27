@@ -5,9 +5,11 @@
 //             catalogue says, if the video is there
 //   picks:    a film from src/picks.js needs no request, and a Vimeo id that is not there is not found: this site does not
 //             play any Vimeo video that somebody puts in the address
+//   peertube and archive play only from the places in src/trusted.js (docs/adr/0026); another one is 'elsewhere'
 //   youtube and ccc: what the catalogue says (src/catalogue.js), and an id that is not there is not found either
 //   archive:  the Archive's advanced search for that one identifier (the metadata endpoint can be megabytes for big items)
 import { getJson, cached, clean, plain, lines, parseArchive, seconds, archiveUrl } from './sources.js';
+import { isTrustedHost, ARCHIVE_ONLY } from './trusted.js';
 import { validId } from './validate.js';
 import { findPick } from './picks.js';
 
@@ -55,7 +57,7 @@ export function parseArchiveDetails(j) {
   return { title: d.title, description: plain(raw.description, DESCRIPTION_MAX), channel: d.channel, duration: seconds(raw.runtime), views: d.views, published: d.published };
 }
 
-// { status: 'ok', video } | { status: 'notfound' } | { status: 'unavailable' } (the source did not answer: the player may still work)
+// { status: 'ok', video } | { status: 'notfound' } | { status: 'elsewhere' } (not from a place we show) | { status: 'unavailable' } (the source did not answer, so nobody could check the video)
 export async function videoDetails({ src, host, id }, { fetch = globalThis.fetch, cache = globalThis.caches?.default, catalogue = async () => [] } = {}) {
   const pick = findPick(src, id);
   if (pick) return { status: 'ok', video: { title: pick.title, description: pick.snippet, channel: pick.channel, duration: pick.duration, views: null, published: pick.published, badge: pick.badge } };
@@ -65,9 +67,12 @@ export async function videoDetails({ src, host, id }, { fetch = globalThis.fetch
   };
   if (src === 'youtube' || src === 'ccc') return (await collected()) ?? { status: 'notfound' };
   if (src === 'peertube') {
-    const hit = await cached(cache, 'watch', { src, host, id }, async () => {
+    if (!isTrustedHost(host)) return { status: 'elsewhere' };
+    const hit = await cached(cache, 'trusted-watch', { src, host, id }, async () => {
       const { status, data } = await getJson(fetch, `https://${host}/api/v1/videos/${id}`, { redirect: 'manual' });
       if ([401, 403, 404, 410].includes(status)) return { notFound: true };
+      // Its server marks it as not for everybody, or only knows it from another server.
+      if (data?.nsfw === true || data?.isLocal === false) return { elsewhere: true };
       const video = parsePeerTube(data);
       return video ? { video } : null;
     });
@@ -75,15 +80,17 @@ export async function videoDetails({ src, host, id }, { fetch = globalThis.fetch
       const known = await collected();
       return known ? { ...known, silent: true } : { status: 'unavailable' };
     }
-    return hit.notFound ? { status: 'notfound' } : { status: 'ok', video: hit.video };
+    return hit.elsewhere ? { status: 'elsewhere' } : hit.notFound ? { status: 'notfound' } : { status: 'ok', video: hit.video };
   }
   if (src === 'archive' && validId('archive', id)) {
-    const hit = await cached(cache, 'watch', { src, id }, async () => {
-      const { data } = await getJson(fetch, archiveUrl({ query: `identifier:"${id}" AND mediatype:movies`, page: 1, per: 1 }));
+    const only = (await catalogue()).some((x) => x.src === src && x.id === id) ? '' : ARCHIVE_ONLY;
+    const hit = await cached(cache, 'watch', { src, id, only: only ? 1 : 0 }, async () => {
+      const { data } = await getJson(fetch, archiveUrl({ query: `identifier:"${id}" AND mediatype:movies${only}`, page: 1, per: 1 }));
       const v = parseArchiveDetails(data);
       return v?.notFound ? { notFound: true } : v ? { video: v } : null;
     });
-    return !hit ? { status: 'unavailable' } : hit.notFound ? { status: 'notfound' } : { status: 'ok', video: hit.video };
+    // Asked for in our collections only, so "not found" can also mean that it is somewhere else in the Archive.
+    return !hit ? { status: 'unavailable' } : hit.notFound ? { status: only ? 'elsewhere' : 'notfound' } : { status: 'ok', video: hit.video };
   }
   return { status: 'notfound' };
 }

@@ -19,7 +19,7 @@ describe('a shared link', () => {
     expect(tag(h, 'twitter:card')).toBe('summary_large_image');
   });
   test('to a video that is not ours is escaped, short, and has our icon', async () => {
-    const h = await run('/watch/peertube/a-script-alert-1-script-video/video.igem.org/ea93f187-4ac1-4d1a-acdb-5d9ff733563f', fakeFetch({ peertube: () => Response.json({ ...PEERTUBE_VIDEO, description: `"><b>${'x '.repeat(400)}` }) }));
+    const h = await run('/watch/peertube/a-script-alert-1-script-video/tilvids.com/ea93f187-4ac1-4d1a-acdb-5d9ff733563f', fakeFetch({ peertube: () => Response.json({ ...PEERTUBE_VIDEO, description: `"><b>${'x '.repeat(400)}` }) }));
     expect(tag(h, 'og:title')).toBe('A &lt;script&gt;alert(1)&lt;/script&gt; video');
     expect(tag(h, 'og:description')).toStartWith('&quot;&gt;&lt;b&gt;x x');
     expect(tag(h, 'og:description').length).toBeLessThan(230);

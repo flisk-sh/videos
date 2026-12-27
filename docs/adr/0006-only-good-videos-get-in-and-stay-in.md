@@ -5,6 +5,7 @@
 - Changed by: [ADR 0008](0008-each-kind-of-video-grows-on-its-own-schedule.md): one run a group in place of one an hour, 66 searches a day in place of 72
 - Changed on 2026-12-25: decision 6. The collector no longer asks Vimeo about our picks
 - Changed on 2026-12-25: decision 7 added, what is good enough for the home page
+- Changed by: [ADR 0026](0026-the-wider-search-asks-only-places-we-trust.md): the wider search of decision 2, and the API, ask only places we trust
 - Changes: the live rows and live search results of ADR 0003, and which older videos ADR 0005 takes
 
 ## Context
