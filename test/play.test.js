@@ -22,7 +22,9 @@ describe('previews', () => {
 
   test('a card link says what to play, and nothing else passes', () => {
     for (const t of [...targets, { src: 'archive', host: 'archive.org', id: 'Big_City_The' }, { src: 'ccc', host: 'media.ccc.de', id: 'emf2026-1' }]) {
-      expect(parseWatch(watchPath({ ...t, title: 'A title' }))).toEqual({ src: t.src, id: t.id, host: t.src === 'peertube' ? t.host : null });
+      const path = watchPath({ ...t, title: 'A title' });
+      expect(parseWatch(`/de${path}`)).toEqual(parseWatch(path)); // a German page (docs/adr/0025)
+      expect(parseWatch(path)).toEqual({ src: t.src, id: t.id, host: t.src === 'peertube' ? t.host : null });
     }
     for (const bad of ['/', '/latest', '/watch/vimeo/a/..%2F..', '/watch/peertube/a/localhost/x', '/watch/peertube/a/evil.example%2F%40x/y', '/watch/dailymotion/a/1']) expect(parseWatch(bad)).toBeNull();
   });

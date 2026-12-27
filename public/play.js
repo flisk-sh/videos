@@ -43,9 +43,9 @@ export function previewUrl(target) {
   return withParams(base, extra);
 }
 
-// { src, host, id } from the address of a watch page, or null.
+// { src, host, id } from the address of a watch page, in any language (docs/adr/0025), or null.
 export function parseWatch(path) {
-  const m = /^\/watch\/(peertube|archive|vimeo|youtube|ccc)\/([^?#]+)$/.exec(path);
+  const m = /^(?:\/de)?\/watch\/(peertube|archive|vimeo|youtube|ccc)\/([^?#]+)$/.exec(path);
   if (!m) return null;
   const parts = m[2].split('/').map((s) => { try { return decodeURIComponent(s); } catch { return ''; } });
   const id = parts.pop();
@@ -304,8 +304,10 @@ function watch(player) {
   }
 }
 
+const SWITCH = { en: ['Previews and autoplay: on', 'Previews and autoplay: off'], de: ['Vorschau und automatische Wiedergabe: an', 'Vorschau und automatische Wiedergabe: aus'] };
 function toggle(button) {
-  const say = () => { button.textContent = isOn() ? 'Previews and autoplay: on' : 'Previews and autoplay: off'; button.setAttribute('aria-pressed', String(isOn())); };
+  const [on, off] = SWITCH[document.documentElement.lang] ?? SWITCH.en;
+  const say = () => { button.textContent = isOn() ? on : off; button.setAttribute('aria-pressed', String(isOn())); };
   button.hidden = false;
   say();
   button.addEventListener('click', () => { stored(null, () => localStorage.setItem(KEY, isOn() ? 'off' : 'on')); say(); });

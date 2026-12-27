@@ -4,11 +4,12 @@ import { SEARCH_LINK } from './opensearch.js';
 import { SOURCE_NAMES, archiveImage } from './sources.js';
 import { embedUrl, originalUrl } from './watch.js';
 import { watchUrl } from '../public/play.js';
-import { GROUPS, NARROWER, channelOf } from './feeds.js';
-import { latestPath, searchPath, watchPath } from './paths.js';
+import { channelOf } from './feeds.js';
+import { fmtDate, fmtDuration, fmtViews } from './format.js';
+import { LANGS, inLang, latestPath, searchPath, watchPath } from './paths.js';
+import { WORDS } from './words.js';
 
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-export const countOf = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 const svg = (d, size = 20, extra = '') => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ${extra}>${d}</svg>`;
 export const ICON = {
@@ -19,36 +20,21 @@ export const ICON = {
   similar: (s) => svg('<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5M8.5 11h5M11 8.5v5"/>', s),
 };
 
-// ---- small formatters ----
-export const fmtDuration = (s) => {
-  if (!Number.isFinite(s) || s < 0) return '';
-  const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60;
-  return h ? `${h}:${String(m).padStart(2, '0')}:${String(sec).padStart(2, '0')}` : `${m}:${String(sec).padStart(2, '0')}`;
-};
-export const fmtViews = (n, word = 'view') => {
-  if (!Number.isFinite(n)) return '';
-  const short = n >= 1e6 ? `${(n / 1e6).toFixed(1).replace(/\.0$/, '')}M` : n >= 1e4 ? `${Math.round(n / 1e3)}K` : n >= 1e3 ? `${(n / 1e3).toFixed(1).replace(/\.0$/, '')}K` : String(n);
-  return `${short} ${word}${n === 1 ? '' : 's'}`;
-};
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-export const fmtDate = (iso) => {
-  const d = new Date(iso || Number.NaN);
-  return Number.isNaN(d.getTime()) ? '' : `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
-};
-
 // ---- links ----
-export { watchPath, searchPath };
+export { watchPath, searchPath, fmtDate, fmtDuration, fmtViews };
+// `t` is the words of the page's language (src/words.js), here and in everything below. Each of our links stays in that language.
+const to = (t, path) => esc(inLang(t.lang, path));
 
 // A search as a form button, not a link: a crawler follows links, so links from a watch page to a search and from a search to
 // its filters and pages made an endless walk that ran the Worker for each step (flisk-sh/gel ADR 0019, Dec 23). The form
 // has no fields: its action is the address itself. `event` names the click in Flisk Analytics.
 // `on` marks the filter that is in use, for a screen reader too.
-export const searchButton = (cls, search, inner, event = '', on = false) =>
-  `<form class="go" action="${esc(searchPath(search))}" method="get"><button${cls ? ` class="${cls}"` : ''} type="submit"${on ? ' aria-current="true"' : ''}${event ? ` data-flisk-event="${esc(event)}"` : ''}>${inner}</button></form>`;
+export const searchButton = (t, cls, search, inner, event = '', on = false) =>
+  `<form class="go" action="${to(t, searchPath(search))}" method="get"><button${cls ? ` class="${cls}"` : ''} type="submit"${on ? ' aria-current="true"' : ''}${event ? ` data-flisk-event="${esc(event)}"` : ''}>${inner}</button></form>`;
 
 // Flisk Sans: one stylesheet from flisk.si, its font files come from raw.githubusercontent.com (allowed in csp()). No font files live in this repo.
 export const FONTS = '<link rel="stylesheet" href="https://flisk.si/assets/fonts/flisk-sans.css?v=1">';
-const BAR = '<script src="https://flisk.si/assets/bar.js" data-product="Videos" data-icon="videos" data-accent="#e11d48" data-text="Search open video sources and watch the result." defer></script><script src="https://flisk.si/assets/footer.js" defer></script>';
+const bar = (t) => `<script src="https://flisk.si/assets/bar.js" data-product="Videos" data-icon="videos" data-accent="#e11d48" data-text="${esc(t.bar)}" defer></script><script src="https://flisk.si/assets/footer.js" defer></script>`;
 // Flisk analytics: one deferred script from flisk.sh (allowed by script-src and connect-src in csp()).
 export const WATCHED_JS = '/watched.js'; // public/watched.js
 export const SAVED_JS = '/saved.js'; // public/saved.js
@@ -57,7 +43,7 @@ export const PLAY_JS = '/play.js'; // public/play.js
 const scriptTags = (files) => files.map((f) => `<script type="module" src="${f}"></script>`).join('');
 const ANALYTICS = '<script defer data-domain="videos.flisk.si" src="https://flisk.sh/a.js"></script>';
 
-const CSS = `
+const css = (t) => `
 *{box-sizing:border-box}html,body{margin:0}h1,h2,h3{font-weight:450;letter-spacing:-.016em}body{font:15px/1.5 'Flisk Sans',system-ui,-apple-system,Segoe UI,sans-serif;color:#1f2328;background:#fff}
 a{color:#be123c;text-decoration:none}a:hover{text-decoration:underline}
 .box{display:flex;align-items:center;gap:6px;border:1px solid #dfe1e5;border-radius:24px;padding:0 6px 0 16px;height:46px;background:#fff;box-shadow:0 1px 6px rgba(32,33,36,.08)}
@@ -92,6 +78,7 @@ main{padding:18px 24px 60px}.sr{position:absolute;width:1px;height:1px;margin:-1
 .srcb.archive{background:#eff6ff;color:#1e40af}.srcb.peertube{background:#fff1f2;color:#9f1239}.srcb.vimeo{background:#ecfeff;color:#155e75}.srcb.youtube{background:#fef2f2;color:#991b1b}
 .pager{display:flex;gap:10px;margin-top:28px}.pager button{padding:8px 18px;border:1px solid #e1e3e6;border-radius:20px;color:#1f2328;font-weight:500}.pager button:hover{border-color:#c4c7cc}
 form.go{display:contents}
+.lang{order:1;margin-left:auto;padding:7px 8px;border:0;color:#4d5156;font-size:14px}.home{position:relative}.home .lang{position:absolute;top:14px;right:16px}
 :where(form.go button){font-family:inherit;font-size:inherit;line-height:inherit;background:transparent;cursor:pointer}
 .wider{display:flex;gap:8px 14px;align-items:center;flex-wrap:wrap;margin:28px 0 0;color:#5a5f64;font-size:13px}
 .empty{color:#4d5156}.empty b{color:#202124}
@@ -129,20 +116,21 @@ section.rowsec{margin:0 0 30px}#because .last::after{content:attr(data-title)}.m
 @media (min-width:900px) and (max-width:1199px){.how .cols{grid-template-columns:repeat(2,1fr)}}
 @media (hover:hover){@supports selector(::scroll-button(left)){.rowsec{position:relative}.row{scrollbar-width:none;anchor-name:--row;anchor-scope:--row}
 .row::scroll-button(*){position:absolute;position-anchor:--row;top:calc(anchor(top) + 58px);width:40px;height:40px;border:1px solid rgba(255,255,255,.35);border-radius:50%;background:rgba(0,0,0,.78);color:#fff;font:22px/1 system-ui;cursor:pointer}
-.row::scroll-button(left){content:'\\2039' / 'Back';left:8px}.row::scroll-button(right){content:'\\203A' / 'More';right:8px}
+.row::scroll-button(left){content:'\\2039' / '${t.scrollBack}';left:8px}.row::scroll-button(right){content:'\\203A' / '${t.scrollOn}';right:8px}
 .row::scroll-button(*):disabled{visibility:hidden}.row::scroll-button(*):focus-visible{outline:2px solid #fff;outline-offset:-4px}}}
 @media (prefers-reduced-motion:no-preference){.row{scroll-behavior:smooth}}
 @media (max-width:760px){section.feat{grid-template-columns:1fr;gap:16px}.feat h2{font-size:24px}}
 @media (max-width:520px){.ad{grid-template-columns:1fr;gap:10px}}
 @media (max-width:899px){.how .cols{grid-template-columns:1fr}}
-@media (max-width:700px){header.top,.filters,main,footer.f{padding-left:16px;padding-right:16px}header.top{padding-top:14px}.home{padding:20px 16px 4px}.home .logo{font-size:30px}.chips{justify-content:flex-start;align-self:stretch;margin-inline:-16px;padding:0 16px;max-width:none}.rowsec h2 small{display:none}}
+@media (max-width:380px){.home .logo{align-self:flex-start}}
+@media (max-width:700px){header.top,.filters,main,footer.f{padding-left:16px;padding-right:16px}header.top{padding-top:14px}.lang{order:0}.home{padding:20px 16px 4px}.home .logo{font-size:30px}.chips{justify-content:flex-start;align-self:stretch;margin-inline:-16px;padding:0 16px;max-width:none}.rowsec h2 small{display:none}}
 :root{color-scheme:light dark}
 @media (prefers-color-scheme:dark){
 body{color:#e6e8eb;background:#0f1115}a{color:#fb7185}
 .box{background:#171a20;border-color:#2a2e35;box-shadow:none}.box:focus-within{border-color:#fb7185;box-shadow:none}
 .ib{color:#b4bac0}.ib:hover{background:#23272e}.ib.go{color:#fb7185}
 .logo,.v h3 a,.watch .by b,.pager button,.btn{color:#e6e8eb}.empty b{color:#f1f3f4}
-.wider,.home .tag,.v p,.watch .by,.empty,.meta,.filters .of,footer.f,section.rowsec h1 small,section.rowsec h2 small{color:#b4bac0}
+.wider,.lang,.home .tag,.v p,.watch .by,.empty,.meta,.filters .of,footer.f,section.rowsec h1 small,section.rowsec h2 small{color:#b4bac0}
 .chip{background:#171a20;border-color:#2a2e35;color:#d2d5d9}.chip:hover{border-color:#4a4f58}
 .pill{border-color:#2a2e35;color:#d2d5d9}.pill:hover{border-color:#4a4f58}.pill.on{background:#3b1220;border-color:#9f1239;color:#fecdd3}
 .note{background:#2a1a0c;border-color:#7c3a12;color:#fdba74}
@@ -155,8 +143,9 @@ body{color:#e6e8eb;background:#0f1115}a{color:#fb7185}
 }
 `;
 
+const STYLE = Object.fromEntries(LANGS.map((lang) => [lang, css(WORDS[lang])]));
+
 const ORIGIN = 'https://videos.flisk.si';
-const ABOUT_US = 'videos.flisk.si: hand-picked documentaries, and a search of open video sources (PeerTube and the Internet Archive).';
 // What a chat or a social network shows when somebody shares the page (docs/adr/0013). An app reads the picture from its own
 // host, so it needs no place in the page's policy. Vimeo has the same picture in a larger size.
 const shareTags = ({ title, about, image, path }) =>
@@ -174,127 +163,153 @@ const filmData = (target, video, image) =>
   `<script type="application/ld+json">${JSON.stringify({ '@context': 'https://schema.org', '@type': 'VideoObject', name: video.title, description: oneLine(video.description), thumbnailUrl: largeImage(image), uploadDate: video.published, duration: `PT${video.duration}S`, embedUrl: embedUrl(target) }).replace(/</g, '\\u003c')}</script>`;
 
 // `share` is what a shared link shows: { title, about, image, path }, each with a fallback. `path` is also the page's own address
-// for search engines, on the pages they may keep.
-const shell = (title, body, { bar = true, noindex = false, scripts = [], share = {} } = {}) => `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title><meta name="description" content="${esc(share.about || ABOUT_US)}">${shareTags({ title, ...share, about: share.about || ABOUT_US })}${noindex ? '<meta name="robots" content="noindex">' : share.path ? `<link rel="canonical" href="${esc(ORIGIN + share.path)}">` : ''}<link rel="icon" href="/icon.svg"><link rel="apple-touch-icon" href="/icon-512.png">${bar ? SEARCH_LINK : ''}${FONTS}<style>${CSS}</style>${scriptTags(scripts)}${ANALYTICS}</head><body>${BAR}${body}</body></html>`;
+// for search engines, on the pages they may keep. Those also name the same page in each language (docs/adr/0025).
+const alternates = (path) => [...LANGS.map((lang) => [lang, lang]), ['x-default', LANGS[0]]].map(([code, lang]) => `<link rel="alternate" hreflang="${code}" href="${esc(ORIGIN + inLang(lang, path))}">`).join('');
+const shell = (t, title, body, { noindex = false, scripts = [], share = {} } = {}) => `<!doctype html><html lang="${t.lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title><meta name="description" content="${esc(share.about || t.aboutUs)}">${shareTags({ title, ...share, about: share.about || t.aboutUs, path: share.path && inLang(t.lang, share.path) })}${noindex ? '<meta name="robots" content="noindex">' : share.path ? `<link rel="canonical" href="${esc(ORIGIN + inLang(t.lang, share.path))}">${alternates(share.path)}` : ''}<link rel="icon" href="/icon.svg"><link rel="apple-touch-icon" href="/icon-512.png">${t.lang === LANGS[0] ? SEARCH_LINK : ''}${FONTS}<style>${STYLE[t.lang]}</style>${scriptTags(scripts)}${ANALYTICS}</head><body>${bar(t)}${body}</body></html>`;
 
-const logo = (size) => `<a class="logo" href="/"><img src="/icon.svg" width="${size}" height="${size}" alt=""><b>videos<span>.</span>flisk</b></a>`;
+const logo = (t, size) => `<a class="logo" href="${to(t, '/')}"><img src="/icon.svg" width="${size}" height="${size}" alt=""><b>videos<span>.</span>flisk</b></a>`;
+
+// The same page in the other language. On a page that robots stay out of it is a button, for the reason given at searchButton().
+// `path` is the address without a language, or a function that gives it for one (the words of a search change with the language).
+const langSwitch = (t, path, button = false) =>
+  LANGS.filter((lang) => lang !== t.lang).map((lang) => [lang, esc(inLang(lang, typeof path === 'function' ? path(lang) : path))]).map(([lang, href]) => (button
+    ? `<form class="go" action="${href}" method="get"><button class="lang" type="submit" lang="${lang}" data-flisk-event="language_${lang}">${esc(WORDS[lang].name)}</button></form>`
+    : `<a class="lang" href="${href}" hreflang="${lang}" lang="${lang}" data-flisk-event="language_${lang}">${esc(WORDS[lang].name)}</a>`)).join('');
+const topBar = (t, path, button, box) => `<header class="top">${logo(t, 30)}${langSwitch(t, path, button)}${box}</header>`;
 
 // The filters (source, length) ride along as hidden fields, so a new search keeps them. A form can only write a query, so
 // /search answers with a redirect to the address in the path.
-const searchBox = (q, { src, dur } = {}, autofocus = false) => `<form class="box" action="/search" method="get" role="search"><input name="q" value="${esc(q)}" aria-label="Search videos" placeholder="Search open videos" autocomplete="off" maxlength="200"${autofocus ? ' autofocus' : ''}>${src && src !== 'all' ? `<input type="hidden" name="src" value="${esc(src)}">` : ''}${dur ? `<input type="hidden" name="dur" value="${esc(dur)}">` : ''}<button class="ib go" type="submit" aria-label="Search">${ICON.search(20)}</button></form>`;
+const searchBox = (t, q, { src, dur } = {}, autofocus = false) => `<form class="box" action="${to(t, '/search')}" method="get" role="search"><input name="q" value="${esc(q)}" aria-label="${esc(t.searchLabel)}" placeholder="${esc(t.searchHint)}" autocomplete="off" maxlength="200"${autofocus ? ' autofocus' : ''}>${src && src !== 'all' ? `<input type="hidden" name="src" value="${esc(src)}">` : ''}${dur ? `<input type="hidden" name="dur" value="${esc(dur)}">` : ''}<button class="ib go" type="submit" aria-label="${esc(t.searchButton)}">${ICON.search(20)}</button></form>`;
 
 // The topic chips on the home page, each a plain search link, or a page of its own where a topic has one (docs/adr/0020).
 // "Surprise me" picks one of them.
 export const TOPICS = ['Science', 'Nature', 'Space', 'History', 'Music', 'Documentary', 'Education', 'Technology', 'AI', 'Art', 'Cooking', 'Sport', 'Travel'];
 export const TOPIC_PAGES = { Technology: { group: 'technology' }, AI: { group: 'technology', about: 'ai' } };
-const topicPath = (t) => (TOPIC_PAGES[t] ? latestPath(TOPIC_PAGES[t]) : searchPath({ q: t.toLowerCase() }));
+const topicName = (t, topic) => t.topics[topic] ?? topic;
+const topicPath = (t, topic) => to(t, TOPIC_PAGES[topic] ? latestPath(TOPIC_PAGES[topic]) : searchPath({ q: topicName(t, topic).toLowerCase() }));
 const ext = (href, text) => `<a href="${esc(href)}" rel="noopener noreferrer">${esc(text)}</a>`;
 
 // YouTube asks every site that uses its API to say so and to link these two. Only pages that show something of YouTube say it.
-const YOUTUBE_TERMS = `This site uses YouTube API Services: ${ext('https://www.youtube.com/t/terms', 'YouTube Terms of Service')}, ${ext('https://policies.google.com/privacy', 'Google Privacy Policy')}.`;
+const youtubeTerms = (t) => t.youtubeHtml({ terms: ext('https://www.youtube.com/t/terms', t.youtubeTerms), privacy: ext('https://policies.google.com/privacy', t.googlePrivacy) });
 
 // `event` names a click on one of the cards in Flisk Analytics.
 const isYouTube = (r) => r.src === 'youtube';
-const rowSection = (title, note, results, { more = '', event = '' } = {}) =>
-  Array.isArray(results) && results.length ? `<section class="rowsec"><h2>${esc(title)}${note ? `<small>${esc(note)}</small>` : ''}${more ? `<a class="all" href="${esc(more)}">See all</a>` : ''}</h2><div class="row">${results.map((r) => card(r, event)).join('')}</div></section>` : '';
+const rowSection = (t, title, note, results, { more = '', event = '' } = {}) =>
+  Array.isArray(results) && results.length ? `<section class="rowsec"><h2>${esc(title)}${note ? `<small>${esc(note)}</small>` : ''}${more ? `<a class="all" href="${to(t, more)}">${esc(t.seeAll)}</a>` : ''}</h2><div class="row">${results.map((r) => card(t, r, event)).join('')}</div></section>` : '';
 
-const howItWorks = () =>
-  `<section class="how" aria-labelledby="how"><h2 id="how">How it works</h2><div class="cols">` +
-  `<div><h3>Where results come from</h3><p>The documentaries, short films and music are chosen by hand from publishers such as The New York Times Op-Docs, The New Yorker and Aeon, and play in their own ${ext('https://vimeo.com', 'Vimeo')} player. A search looks through these and the videos of the channels we chose, collected through the day. If you ask for more, it also looks in ${ext('https://joinpeertube.org', 'PeerTube')}, found through ${ext('https://sepiasearch.org', 'SepiaSearch')}, and in the ${ext('https://archive.org/details/movies', 'Internet Archive')}.</p></div>` +
-  `<div><h3>Add it as a search engine</h3><p>In Dia, Chrome or Edge: Settings, Search engine, Manage search engines, Add. Name <code>flisk videos</code>, shortcut <code>v</code>, URL <code>${esc(`${ORIGIN}/search?q=%s`)}</code>. Then type <code>v</code>, a space and your search in the address bar.</p></div>` +
-  `<div><h3>Use the API</h3><p>Public JSON, no key, CORS open.</p><pre><code>${esc(`curl '${ORIGIN}/api/search?q=ljubljana'`)}</code></pre></div>` +
-  `<div><h3>What you watched</h3><p>When you press play, this browser remembers the video for 30 days, to suggest others like it. The list stays in this browser and is never sent to us. The same goes for what you save for later, which stays until you remove it.</p>${forget}</div>` +
-  `<div><h3>Previews and autoplay</h3><p>With a mouse, resting on a picture plays it without sound, and after ten seconds its page opens. Videos start by themselves where their source allows it. The video's site sees you as soon as its preview starts.</p><button type="button" class="plain autoplay" hidden></button></div>` +
+const howItWorks = (t) =>
+  `<section class="how" aria-labelledby="how"><h2 id="how">${esc(t.how)}</h2><div class="cols">` +
+  `<div><h3>${esc(t.howSources)}</h3><p>${t.howSourcesHtml({ vimeo: ext('https://vimeo.com', 'Vimeo'), peertube: ext('https://joinpeertube.org', 'PeerTube'), sepia: ext('https://sepiasearch.org', 'SepiaSearch'), archive: ext('https://archive.org/details/movies', 'Internet Archive') })}</p></div>` +
+  `<div><h3>${esc(t.howEngine)}</h3><p>${t.howEngineHtml(esc(`${ORIGIN}${inLang(t.lang, '/search')}?q=%s`))}</p></div>` +
+  `<div><h3>${esc(t.howApi)}</h3><p>${esc(t.howApiText)}</p><pre><code>${esc(`curl '${ORIGIN}/api/search?q=ljubljana'`)}</code></pre></div>` +
+  `<div><h3>${esc(t.howWatched)}</h3><p>${esc(t.howWatchedText)}</p>${forget(t)}</div>` +
+  `<div><h3>${esc(t.howAutoplay)}</h3><p>${esc(t.howAutoplayText)}</p><button type="button" class="plain autoplay" hidden></button></div>` +
   `</div></section>`;
 
 // Hidden until the script has seen that this browser can keep a list. The cards get a smaller one from the script itself. What
-// the list keeps about the video is written on it (docs/adr/0018).
-const saveButton = (r) =>
-  `<button type="button" class="btn save" hidden data-path="${esc(watchPath(r))}" data-title="${esc(r.title)}" data-channel="${esc(r.channel)}" data-length="${esc(fmtDuration(r.duration ?? Number.NaN))}" data-image="${esc(r.thumbnail)}">${ICON.save(16)}<span>Save for later</span></button>`;
+// the list keeps about the video is written on it (docs/adr/0018), with the address that has no language in it.
+const saveButton = (t, r) =>
+  `<button type="button" class="btn save" hidden data-path="${esc(watchPath(r))}" data-title="${esc(r.title)}" data-channel="${esc(r.channel)}" data-length="${esc(fmtDuration(r.duration ?? Number.NaN))}" data-image="${esc(r.thumbnail)}">${ICON.save(16)}<span>${esc(t.save)}</span></button>`;
 
 // The film of the day, large, above the rows.
-const featuredCard = (r) =>
-  r ? `<section class="feat" aria-labelledby="feat"><a class="th" href="${esc(watchPath(r))}" aria-label="Watch ${esc(r.title)}"><img src="${esc(r.thumbnail)}" alt="" referrerpolicy="no-referrer"><span class="dur">${esc(fmtDuration(r.duration))}</span></a><div><p class="eyebrow">Documentary of the day</p><h2 id="feat"><a href="${esc(watchPath(r))}">${esc(r.title)}</a></h2><p>${esc(r.snippet)}</p><p class="who">${esc([r.channel, fmtDate(r.published)].filter(Boolean).join(' · '))}</p><a class="btn main" href="${esc(watchPath(r))}">${ICON.play(16)}Watch</a> ${saveButton(r)}</div></section>` : '';
+const featuredCard = (t, film) => {
+  if (!film) return '';
+  const r = t.film(film);
+  const path = to(t, watchPath(r));
+  return `<section class="feat" aria-labelledby="feat"><a class="th" href="${path}" aria-label="${esc(t.watchIt(r.title))}"><img src="${esc(r.thumbnail)}" alt="" referrerpolicy="no-referrer"><span class="dur">${esc(fmtDuration(r.duration))}</span></a><div><p class="eyebrow">${esc(t.ofTheDay)}</p><h2 id="feat"><a href="${path}">${esc(r.title)}</a></h2><p>${esc(r.snippet)}</p><p class="who">${esc([r.channel, t.date(r.published)].filter(Boolean).join(' · '))}</p><a class="btn main" href="${path}">${ICON.play(16)}${esc(t.watch)}</a> ${saveButton(t, r)}</div></section>`;
+};
 
 // A partner's card from the ad exchange, or ours (src/ad.js). It is on the home page only, never by somebody's video.
-const adCard = (c) =>
-  c ? `<aside class="ad" aria-label="${esc(c.label)}"><a class="th" href="${esc(c.link)}" target="_blank" rel="sponsored noopener" tabindex="-1" aria-hidden="true"><img src="${esc(c.image)}" alt="" loading="lazy"></a><div><h3><a href="${esc(c.link)}" target="_blank" rel="sponsored noopener">${esc(c.title)}</a></h3><p>${esc(c.text)}</p><p class="who"><b>${esc(c.label)}</b> · ${esc(c.by)}${c.report ? ` · <a href="${esc(c.report)}" target="_blank" rel="noopener">Report</a>` : ''}</p></div></aside>` : '';
+const adCard = (t, c) =>
+  c ? `<aside class="ad" aria-label="${esc(c.label)}"><a class="th" href="${esc(c.link)}" target="_blank" rel="sponsored noopener" tabindex="-1" aria-hidden="true"><img src="${esc(c.image)}" alt="" loading="lazy"></a><div><h3><a href="${esc(c.link)}" target="_blank" rel="sponsored noopener">${esc(c.title)}</a></h3><p>${esc(c.text)}</p><p class="who"><b>${esc(c.label)}</b> · ${esc(c.by)}${c.report ? ` · <a href="${esc(c.report)}" target="_blank" rel="noopener">${esc(t.report)}</a>` : ''}</p></div></aside>` : '';
 
-const pickSections = (rows) => rows.map((r) => rowSection(r.title, r.note, r.results)).join('');
+const pickSections = (t, rows) => rows.map((row) => t.row(row)).map((r) => rowSection(t, r.title, r.note, r.results)).join('');
 
 // `fresh` are the newest videos of the catalogue that grows by itself (src/catalogue.js), empty when it could not be read.
 // `recommended` is a daily mix of the rest of that catalogue. homeRows() in src/recommend.js chooses both.
 // `picks` are our own rows (src/picks.js), always there. `topics` are the chips. `random` is injected so a test can pin the "Surprise me" link.
 // One card for each video that "Because you watched" can choose from, for the script on the home page (public/watched.js).
 export const videoKey = ({ src, id }) => `${src}/${id}`;
-export const cardsPage = (videos) => videos.map((v) => `<div data-key="${esc(videoKey(v))}" data-topics="${esc(v.topics)}" data-channel="${esc(channelOf(v))}">${card(v, 'because_you_watched')}</div>`).join('\n');
+export const cardsPage = (videos, lang = LANGS[0]) => videos.map((v) => `<div data-key="${esc(videoKey(v))}" data-topics="${esc(v.topics)}" data-channel="${esc(channelOf(v))}">${card(WORDS[lang], v, 'because_you_watched')}</div>`).join('\n');
 
-const forget = '<button type="button" class="forget" hidden>Clear history</button>';
+const forget = (t) => `<button type="button" class="forget" hidden>${esc(t.forget)}</button>`;
 // Empty and hidden until the script has something to show, so somebody without history sees nothing of it.
-const becauseSection = `<section class="rowsec" id="because" hidden><h2>Because you watched <span class="last"></span></h2><p class="mine">Only this browser knows what you watched, for 30 days. ${forget}</p><div class="row"></div></section>`;
+const becauseSection = (t) => `<section class="rowsec" id="because" hidden><h2>${esc(t.because)} <span class="last"></span></h2><p class="mine">${esc(t.becauseNote)} ${forget(t)}</p><div class="row"></div></section>`;
 
 // Also empty and hidden until there is something in it (public/saved.js).
-const savedSection = '<section class="rowsec" id="saved" hidden><h2>Saved for later</h2><p class="mine">Only this browser knows what you saved. <button type="button" class="plain more" hidden></button> <span role="status"></span> <button type="button" class="plain undo" hidden>Undo</button></p><div class="row"></div></section>';
+const savedSection = (t) => `<section class="rowsec" id="saved" hidden><h2>${esc(t.saved)}</h2><p class="mine">${esc(t.savedNote)} <button type="button" class="plain more" hidden></button> <span role="status"></span> <button type="button" class="plain undo" hidden>${esc(t.undo)}</button></p><div class="row"></div></section>`;
 
-export const homePage = ({ picks = [], fresh = [], recommended = [], yours = [], featured = null, topics = TOPICS, ad = null, random = Math.random } = {}) => {
+export const homePage = ({ picks = [], fresh = [], recommended = [], yours = [], featured = null, topics = TOPICS, ad = null, lang = LANGS[0], random = Math.random } = {}) => {
+  const t = WORDS[lang];
   const rows = picks.map((r) => ({ ...r, results: r.results.filter((v) => v.id !== featured?.id) })); // the film of the day is above them
   return shell(
-    'videos.flisk.si: search and watch open videos',
-    `<div class="home"><h1 class="sr">Documentaries, short films and music worth your time</h1>${logo(44)}${searchBox('', {}, true)}<p class="tag">Hand-picked documentaries and short films, and new videos from channels we trust.</p><nav class="chips" aria-label="Topics">${topics.map((t) => `<a class="chip" href="${esc(topicPath(t))}">${esc(t)}</a>`).join('')}<a href="${esc(topicPath(topics[Math.floor(random() * topics.length)]))}">Surprise me</a></nav></div>` +
-      `<main>${featuredCard(featured)}${savedSection}${becauseSection}${pickSections(rows.slice(0, 1))}${rowSection('Latest from channels we follow', 'updated through the day', fresh, { more: latestPath() })}${rowSection('Recommended today', 'a new mix every day', recommended, { event: 'recommended', more: fresh.length ? '' : latestPath() })}${adCard(ad)}${pickSections(rows.slice(1))}${howItWorks()}</main>${[...fresh, ...recommended, ...yours].some(isYouTube) ? `<footer class="f">${YOUTUBE_TERMS}</footer>` : ''}`,
+    t,
+    t.homeTitle,
+    `<div class="home">${langSwitch(t, '/')}<h1 class="sr">${esc(t.homeHeading)}</h1>${logo(t, 44)}${searchBox(t, '', {}, true)}<p class="tag">${esc(t.tag)}</p><nav class="chips" aria-label="${esc(t.topicsLabel)}">${topics.map((topic) => `<a class="chip" href="${topicPath(t, topic)}">${esc(topicName(t, topic))}</a>`).join('')}<a href="${topicPath(t, topics[Math.floor(random() * topics.length)])}">${esc(t.surprise)}</a></nav></div>` +
+      `<main>${featuredCard(t, featured)}${savedSection(t)}${becauseSection(t)}${pickSections(t, rows.slice(0, 1))}${rowSection(t, t.fresh, t.freshNote, fresh, { more: latestPath() })}${rowSection(t, t.recommended, t.recommendedNote, recommended, { event: 'recommended', more: fresh.length ? '' : latestPath() })}${adCard(t, ad)}${pickSections(t, rows.slice(1))}${howItWorks(t)}</main>${[...fresh, ...recommended, ...yours].some(isYouTube) ? `<footer class="f">${youtubeTerms(t)}</footer>` : ''}`,
     { scripts: [WATCHED_JS, SAVED_JS, PLAY_JS], share: { image: featured?.thumbnail, path: '/' } },
   );
 };
 
-const DUR_FILTERS = [[null, 'Any length'], ['short', 'Short (under 4 min)'], ['medium', 'Medium (4 to 20 min)'], ['long', 'Long (over 20 min)']];
-const SRC_FILTERS = [['all', 'Our videos'], ['vimeo', 'Our picks'], ['youtube', 'YouTube'], ['ccc', 'media.ccc.de'], ['peertube', 'PeerTube'], ['archive', 'Internet Archive'], ['open', 'Everything']];
+const DUR_FILTERS = [null, 'short', 'medium', 'long'];
+const SRC_FILTERS = ['all', 'vimeo', 'youtube', 'ccc', 'peertube', 'archive', 'open'];
 const siteName = (r) => (r.src === 'peertube' ? `PeerTube · ${r.host}` : SOURCE_NAMES[r.src]);
 const badge = (r) => (r?.badge ? `<span class="badge">${esc(r.badge)}</span>` : '');
 
 // `about` says what the video is about. Only our own videos have it (src/picks.js, aboutOf() in src/quality.js).
 // `site` names where it plays: in a list that can mix our videos with ones that nobody checked, not in our own rows.
-const card = (r, event = '', site = false) => {
+const card = (t, video, event = '', site = false) => {
+  const r = t.film(video);
+  const path = to(t, watchPath(r));
   const tag = event ? ` data-flisk-event="${esc(event)}"` : '';
-  return `<article class="v"><a class="th" href="${esc(watchPath(r))}"${tag} aria-label="Watch ${esc(r.title)}">${r.thumbnail ? `<img src="${esc(r.thumbnail)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ''}${r.duration != null ? `<span class="dur">${esc(fmtDuration(r.duration))}</span>` : ''}${badge(r)}</a><h3><a href="${esc(watchPath(r))}"${tag}>${esc(r.title)}</a></h3>${r.about ? `<p class="about">${esc(r.about)}</p>` : ''}<p class="by">${[r.people ? `<span>${esc(`${r.people} people this week`)}</span>` : '', r.channel ? `<span class="ch">${esc(r.channel)}</span>` : '', `<span>${esc([fmtViews(r.views, r.src === 'archive' ? 'download' : 'view'), fmtDate(r.published)].filter(Boolean).join(' · '))}</span>`].join('')}</p>${site || r.src === 'youtube' ? `<span class="srcb ${esc(r.src)}">${esc(siteName(r))}</span>` : ''}</article>`;
+  return `<article class="v"><a class="th" href="${path}"${tag} aria-label="${esc(t.watchIt(r.title))}">${r.thumbnail ? `<img src="${esc(r.thumbnail)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ''}${r.duration != null ? `<span class="dur">${esc(fmtDuration(r.duration))}</span>` : ''}${badge(r)}</a><h3><a href="${path}"${tag}>${esc(r.title)}</a></h3>${r.about ? `<p class="about">${esc(r.about)}</p>` : ''}<p class="by">${[r.people ? `<span>${esc(t.people(r.people))}</span>` : '', r.channel ? `<span class="ch">${esc(r.channel)}</span>` : '', `<span>${esc([r.src === 'archive' ? t.downloads(r.views) : t.views(r.views), t.date(r.published)].filter(Boolean).join(' · '))}</span>`].join('')}</p>${site || r.src === 'youtube' ? `<span class="srcb ${esc(r.src)}">${esc(siteName(r))}</span>` : ''}</article>`;
 };
 
-export function resultsPage({ q, src, dur, page, results, sources, hasMore, close = false, followed = new Set() }) {
+export function resultsPage({ q, src, dur, page, results, sources, hasMore, close = false, followed = new Set(), lang = LANGS[0] }) {
+  const t = WORDS[lang];
   const f = { q, src, dur };
-  const pill = (on, search, label) => searchButton(`pill${on ? ' on' : ''}`, search, esc(label), '', on);
-  const filters = `<div class="filters"><div role="group" aria-label="Length"><span class="of" aria-hidden="true">Length</span>${DUR_FILTERS.map(([k, label]) => pill((dur || null) === k, { q, src, dur: k }, label)).join('')}</div><div role="group" aria-label="Source"><span class="of" aria-hidden="true">Source</span>${SRC_FILTERS.filter(([k]) => !['youtube', 'ccc'].includes(k) || followed.has(k) || src === k).map(([k, label]) => pill(src === k, { q, src: k, dur }, label)).join('')}</div></div>`;
+  const pill = (on, search, label) => searchButton(t, `pill${on ? ' on' : ''}`, search, esc(label), '', on);
+  const group = (name, pills) => `<div role="group" aria-label="${esc(name)}"><span class="of" aria-hidden="true">${esc(name)}</span>${pills.join('')}</div>`;
+  const lengths = DUR_FILTERS.map((k) => pill((dur || null) === k, { q, src, dur: k }, t.lengths[k ?? 'any']));
+  const sites = SRC_FILTERS.filter((k) => !['youtube', 'ccc'].includes(k) || followed.has(k) || src === k).map((k) => pill(src === k, { q, src: k, dur }, t.sources[k] ?? SOURCE_NAMES[k]));
+  const filters = `<div class="filters">${group(t.length, lengths)}${group(t.source, sites)}</div>`;
   const failed = Object.keys(sources).filter((s) => sources[s] === 'failed');
   const alive = Object.keys(sources).filter((s) => sources[s] === 'ok');
+  const names = (list) => list.map((s) => SOURCE_NAMES[s]).join(t.and);
   let note = '';
-  if (failed.length && alive.length) note = `<p class="note">${esc(failed.map((s) => SOURCE_NAMES[s]).join(' and '))} did not answer, so these are ${esc(alive.map((s) => SOURCE_NAMES[s]).join(' and '))} results only. Try again in a minute.</p>`;
-  else if (failed.length) note = `<p class="note">${esc(failed.map((s) => SOURCE_NAMES[s]).join(' and '))} did not answer. Try again in a minute.</p>`;
+  if (failed.length && alive.length) note = `<p class="note">${esc(t.partly(names(failed), names(alive)))}</p>`;
+  else if (failed.length) note = `<p class="note">${esc(t.failed(names(failed)))}</p>`;
   const body = results.length
-    ? `<p class="meta">${esc(countOf(results.length, 'video'))}${page > 1 ? `, page ${page}` : ''}</p>${close ? '<p class="empty">Nothing here has all of these words. These come close.</p>' : ''}<div class="grid">${results.map((r) => card(r, '', true)).join('')}</div>`
+    ? `<p class="meta">${esc(t.videos(results.length))}${page > 1 ? esc(t.pageNumber(page)) : ''}</p>${close ? `<p class="empty">${esc(t.close)}</p>` : ''}<div class="grid">${results.map((r) => card(t, r, '', true)).join('')}</div>`
     : failed.length && !alive.length
       ? ''
-      : `<p class="empty"><b>No videos for “${esc(q)}”.</b> Try other words${dur || src !== 'all' ? ', or <a href="' + esc(searchPath({ q })) + '">clear the filters</a>' : ''}.</p>`;
-  const pager = page > 1 || hasMore ? `<nav class="pager" aria-label="Pages">${page > 1 ? searchButton('', { ...f, page: page - 1 }, 'Previous') : ''}${hasMore ? searchButton('', { ...f, page: page + 1 }, 'More videos') : ''}</nav>` : '';
-  const open = src === 'all' ? `<div class="wider">${searchButton('btn', { q, src: 'open', dur }, `${ICON.search(16)}Search PeerTube and the Internet Archive too`, 'search_open')}<span>Anybody can upload there, and we do not check it.</span></div>` : '';
-  return shell(`${q} - videos.flisk.si`, `<header class="top">${logo(30)}${searchBox(q, f)}</header>${filters}<main><h1 class="sr">Videos for “${esc(q)}”</h1>${note}${body}${pager}${open}</main><footer class="f">Our videos are our own picks and the channels we follow. Wider searches also ask PeerTube (through SepiaSearch) and the Internet Archive.${results.some(isYouTube) ? ` ${YOUTUBE_TERMS}` : ''}</footer>`, { noindex: true, scripts: [SAVED_JS, PLAY_JS] });
+      : `<p class="empty"><b>${esc(t.none(q))}</b> ${esc(t.tryOther)}${dur || src !== 'all' ? `${esc(t.orClear)}<a href="${to(t, searchPath({ q }))}">${esc(t.clear)}</a>` : ''}.</p>`;
+  const pager = page > 1 || hasMore ? `<nav class="pager" aria-label="${esc(t.pages)}">${page > 1 ? searchButton(t, '', { ...f, page: page - 1 }, esc(t.previous)) : ''}${hasMore ? searchButton(t, '', { ...f, page: page + 1 }, esc(t.more)) : ''}</nav>` : '';
+  const open = src === 'all' ? `<div class="wider">${searchButton(t, 'btn', { q, src: 'open', dur }, `${ICON.search(16)}${esc(t.wider)}`, 'search_open')}<span>${esc(t.widerNote)}</span></div>` : '';
+  return shell(t, `${q} - videos.flisk.si`, `${topBar(t, (other) => searchPath({ ...f, q: WORDS[other].topic(t.search(q)), page }), true, searchBox(t, q, f))}${filters}<main><h1 class="sr">${esc(t.resultsFor(q))}</h1>${note}${body}${pager}${open}</main><footer class="f">${esc(t.resultsFoot)}${results.some(isYouTube) ? ` ${youtubeTerms(t)}` : ''}</footer>`, { noindex: true, scripts: [SAVED_JS, PLAY_JS] });
 }
 
 // Everything in the catalogue, newest first, a page at a time. The pager is buttons, for the reason given at searchButton().
 // A group in NARROWER has a second line: what to narrow it to (`narrower`) and the order, each only when enough videos are behind it.
-export function latestVideosPage({ results, hasMore, group, about = null, popular = false, page, narrower = [], hasPopular = false }) {
-  const link = (on, to, name) => `<a class="pill${on ? ' on' : ''}"${on ? ' aria-current="page"' : ''} href="${esc(latestPath(to))}">${esc(name)}</a>`;
-  const parts = NARROWER[group];
+export function latestVideosPage({ results, hasMore, group, about = null, popular = false, page, narrower = [], hasPopular = false, lang = LANGS[0] }) {
+  const t = WORDS[lang];
+  const link = (on, asked, name) => `<a class="pill${on ? ' on' : ''}"${on ? ' aria-current="page"' : ''} href="${to(t, latestPath(asked))}">${esc(name)}</a>`;
+  const parts = t.parts[group];
   const more = parts
-    ? `<nav class="filters" aria-label="${esc(GROUPS[group])}">${narrower.length ? `<div><span class="of" aria-hidden="true">About</span>${link(!about, { group, popular }, 'All')}${narrower.map((k) => link(about === k, { group, about: k, popular }, parts[k])).join('')}</div>` : ''}${hasPopular || popular ? `<div><span class="of" aria-hidden="true">Order</span>${link(!popular, { group, about }, 'Newest')}${link(popular, { group, about, popular: true }, 'Popular')}</div>` : ''}</nav>`
+    ? `<nav class="filters" aria-label="${esc(t.groups[group])}">${narrower.length ? `<div><span class="of" aria-hidden="true">${esc(t.about)}</span>${link(!about, { group, popular }, t.all)}${narrower.map((k) => link(about === k, { group, about: k, popular }, parts[k])).join('')}</div>` : ''}${hasPopular || popular ? `<div><span class="of" aria-hidden="true">${esc(t.order)}</span>${link(!popular, { group, about }, t.newest)}${link(popular, { group, about, popular: true }, t.popular)}</div>` : ''}</nav>`
     : '';
-  const kinds = `<nav class="filters" aria-label="Kinds of videos"><div>${[[null, 'Everything'], ...Object.entries(GROUPS)].map(([k, name]) => link(group === k, { group: k }, name)).join('')}</div></nav>${more}`;
-  const name = about ? parts[about] : group ? GROUPS[group] : '';
-  const to = (n, text) => `<form class="go" action="${esc(latestPath({ group, about, popular, page: n }))}" method="get"><button type="submit">${text}</button></form>`;
-  const pager = page > 1 || hasMore ? `<nav class="pager" aria-label="Pages">${page > 1 ? to(page - 1, popular ? 'Previous' : 'Newer videos') : ''}${hasMore ? to(page + 1, popular ? 'More videos' : 'Older videos') : ''}</nav>` : '';
-  const body = results.length ? `<div class="grid">${results.map((r) => card(r, '', true)).join('')}</div>` : '<p class="empty"><b>Nothing to show here right now.</b> Try again in a few minutes.</p>';
-  const how = popular ? '<p class="meta">Popular where they come from, in the last 12 months. Each site has its own order, and the sites take turns.</p>' : '';
+  const kinds = `<nav class="filters" aria-label="${esc(t.kinds)}"><div>${[[null, t.everything], ...Object.entries(t.groups)].map(([k, name]) => link(group === k, { group: k }, name)).join('')}</div></nav>${more}`;
+  const name = about ? parts[about] : group ? t.groups[group] : '';
+  const turn = (n, text) => `<form class="go" action="${to(t, latestPath({ group, about, popular, page: n }))}" method="get"><button type="submit">${esc(text)}</button></form>`;
+  const pager = page > 1 || hasMore ? `<nav class="pager" aria-label="${esc(t.pages)}">${page > 1 ? turn(page - 1, popular ? t.previous : t.newer) : ''}${hasMore ? turn(page + 1, popular ? t.more : t.older) : ''}</nav>` : '';
+  const body = results.length ? `<div class="grid">${results.map((r) => card(t, r, '', true)).join('')}</div>` : `<p class="empty"><b>${esc(t.nothingNow)}</b> ${esc(t.tryLater)}</p>`;
+  const how = popular ? `<p class="meta">${esc(t.popularNote)}</p>` : '';
+  const path = latestPath({ group, about, popular, page });
   return shell(
-    `${name ? `${name}: ${popular ? 'popular' : 'latest'} videos` : 'Latest videos'} - videos.flisk.si`,
-    `<header class="top">${logo(30)}${searchBox('')}</header>${kinds}<main><section class="rowsec"><h1>${esc(name || 'Latest videos')}<small>${popular ? 'most popular first' : 'newest first'}</small></h1></section>${how}${body}${pager}</main><footer class="f">These videos are our own picks and the channels we chose, and play in their own players.${results.some(isYouTube) ? ` ${YOUTUBE_TERMS}` : ''}</footer>`,
-    { share: { about: `The ${popular ? 'most popular' : 'newest'} videos of the channels we chose${popular ? '' : ', and our own picks'}${name ? `: ${about ? name : name.toLowerCase()}` : ''}.`, image: results.find((r) => r.thumbnail)?.thumbnail, path: latestPath({ group, about, popular, page }) }, scripts: [SAVED_JS, PLAY_JS] },
+    t,
+    `${t.latestTitle(name, popular)} - videos.flisk.si`,
+    `${topBar(t, path, false, searchBox(t, ''))}${kinds}<main><section class="rowsec"><h1>${esc(name || t.latest)}<small>${esc(t.latestOrder(popular))}</small></h1></section>${how}${body}${pager}</main><footer class="f">${esc(t.latestFoot)}${results.some(isYouTube) ? ` ${youtubeTerms(t)}` : ''}</footer>`,
+    { share: { about: t.latestAbout(name, popular, !!about), image: results.find((r) => r.thumbnail)?.thumbnail, path }, scripts: [SAVED_JS, PLAY_JS] },
   );
 }
 
@@ -302,17 +317,21 @@ export function latestVideosPage({ results, hasMore, group, about = null, popula
 // origin). Behind it is the picture of the video, if it is one of ours, which shows until the player has loaded (docs/adr/0011).
 // Then the text we know about it, a search for `similar` videos and what to watch `next` (src/recommend.js). `video` is null when the source did not answer and
 // we know nothing of it ourselves; `silent` says that the source did not answer.
-export function watchPage({ src, host, id, video, next = [], known = { title: '', topics: '' }, similar = null, silent = !video }) {
+export function watchPage({ src, host, id, video: found, next = [], known = { title: '', topics: '' }, similar = null, silent = !found, lang = LANGS[0] }) {
+  const t = WORDS[lang];
   const target = { src, host, id };
-  const title = video?.title || (src === 'peertube' ? `Video on ${host}` : id);
+  const video = found && t.film({ ...found, ...target });
+  const title = video?.title || (src === 'peertube' ? t.videoOn(host) : id);
   const site = host;
   const film = src === 'vimeo' && !!video; // our own picks, the only pages of videos that robots may read (docs/adr/0014)
-  const meta = video ? [video.views != null ? fmtViews(video.views, src === 'archive' ? 'download' : 'view') : '', fmtDate(video.published), video.duration != null ? fmtDuration(video.duration) : ''].filter(Boolean).join(' · ') : '';
+  const meta = video ? [video.views != null ? src === 'archive' ? t.downloads(video.views) : t.views(video.views) : '', t.date(video.published), video.duration != null ? fmtDuration(video.duration) : ''].filter(Boolean).join(' · ') : '';
+  const path = watchPath({ ...target, title: video?.title });
   return shell(
+    t,
     `${title} - videos.flisk.si`,
-    `${film ? filmData(target, video, known.thumbnail) : ''}<header class="top">${logo(30)}${searchBox('')}</header><main><div class="watch"><div class="player" data-key="${esc(videoKey(target))}" data-title="${esc(known.title)}" data-topics="${esc(known.topics)}">${known.thumbnail ? `<img src="${esc(known.thumbnail)}" alt="" referrerpolicy="no-referrer">` : ''}<iframe src="${esc(watchUrl(embedUrl(target), src, { autoplay: false }))}" title="${esc(title)}" sandbox="allow-scripts allow-same-origin allow-popups allow-presentation" referrerpolicy="${src === 'youtube' ? 'strict-origin-when-cross-origin' : 'no-referrer'}" allow="autoplay; fullscreen" loading="lazy"></iframe></div><h1>${esc(title)}</h1><p class="by">${video?.channel ? `<b>${esc(video.channel)}</b> · ` : ''}${esc(meta ? `${meta} · ` : '')}<span class="srcb ${esc(src)}">${esc(siteName(target))}</span>${badge(video)}</p><div class="acts"><a class="btn main" href="${esc(originalUrl(target))}" rel="noopener noreferrer" target="_blank">${ICON.external(16)}Open on ${esc(site)}</a>${video?.talk ? `<a class="btn" href="${esc(video.talk.url)}" rel="noopener noreferrer" target="_blank">${ICON.external(16)}More on ${esc(video.talk.name)}</a>` : ''}${similar ? searchButton('btn', similar, `${ICON.similar(16)}More like this`, 'more_like_this') : ''}${video ? saveButton({ ...target, title: video.title, channel: video.channel, duration: video.duration, thumbnail: known.thumbnail ?? (src === 'archive' ? archiveImage(id) : '') }) : ''}</div>${video?.description ? `<div class="desc">${esc(video.description)}</div>` : ''}${silent ? `<p class="note">${esc(site)} did not answer, so the player may not work right now. Try again in a minute.</p>` : ''}${rowSection('Watch next', '', next, { event: 'watch_next' })}</div></main><footer class="f">The player is embedded from ${esc(site)} and runs in a sandbox.${[src, ...next.map((r) => r.src)].includes('youtube') ? ` ${YOUTUBE_TERMS}` : ''}</footer>`,
-    { noindex: !film, scripts: [WATCHED_JS, SAVED_JS, PLAY_JS], share: { title, about: oneLine(video?.description), image: known.thumbnail, path: watchPath({ ...target, title: video?.title }) } },
+    `${film ? filmData(target, video, known.thumbnail) : ''}${topBar(t, path, !film, searchBox(t, ''))}<main><div class="watch"><div class="player" data-key="${esc(videoKey(target))}" data-title="${esc(known.title)}" data-topics="${esc(known.topics)}">${known.thumbnail ? `<img src="${esc(known.thumbnail)}" alt="" referrerpolicy="no-referrer">` : ''}<iframe src="${esc(watchUrl(embedUrl(target), src, { autoplay: false }))}" title="${esc(title)}" sandbox="allow-scripts allow-same-origin allow-popups allow-presentation" referrerpolicy="${src === 'youtube' ? 'strict-origin-when-cross-origin' : 'no-referrer'}" allow="autoplay; fullscreen" loading="lazy"></iframe></div><h1>${esc(title)}</h1><p class="by">${video?.channel ? `<b>${esc(video.channel)}</b> · ` : ''}${esc(meta ? `${meta} · ` : '')}<span class="srcb ${esc(src)}">${esc(siteName(target))}</span>${badge(video)}</p><div class="acts"><a class="btn main" href="${esc(originalUrl(target))}" rel="noopener noreferrer" target="_blank">${ICON.external(16)}${esc(t.openOn(site))}</a>${video?.talk ? `<a class="btn" href="${esc(video.talk.url)}" rel="noopener noreferrer" target="_blank">${ICON.external(16)}${esc(t.moreOn(video.talk.name))}</a>` : ''}${similar ? searchButton(t, 'btn', { ...similar, q: t.topic(similar.q) }, `${ICON.similar(16)}${esc(t.similar)}`, 'more_like_this') : ''}${video ? saveButton(t, { ...target, title: video.title, channel: video.channel, duration: video.duration, thumbnail: known.thumbnail ?? (src === 'archive' ? archiveImage(id) : '') }) : ''}</div>${video?.description ? `<div class="desc">${esc(video.description)}</div>` : ''}${silent ? `<p class="note">${esc(t.silent(site))}</p>` : ''}${rowSection(t, t.next, '', next, { event: 'watch_next' })}</div></main><footer class="f">${esc(t.watchFoot(site))}${[src, ...next.map((r) => r.src)].includes('youtube') ? ` ${youtubeTerms(t)}` : ''}</footer>`,
+    { noindex: !film, scripts: [WATCHED_JS, SAVED_JS, PLAY_JS], share: { title, about: oneLine(video?.description), image: known.thumbnail, path } },
   );
 }
 
-export const messagePage = (title, text) => shell(`${title} - videos.flisk.si`, `<header class="top">${logo(30)}${searchBox('')}</header><main><h1 class="sr">${esc(title)}</h1><p class="empty"><b aria-hidden="true">${esc(title)}</b> ${esc(text)}</p><p><a href="/">See what is on today</a></p></main>`, { noindex: true });
+export const messagePage = (t, title, text) => shell(t, `${title} - videos.flisk.si`, `${topBar(t, '/', false, searchBox(t, ''))}<main><h1 class="sr">${esc(title)}</h1><p class="empty"><b aria-hidden="true">${esc(title)}</b> ${esc(text)}</p><p><a href="${to(t, '/')}">${esc(t.today)}</a></p></main>`, { noindex: true });

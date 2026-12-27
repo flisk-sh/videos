@@ -114,7 +114,7 @@ function homePage(section) {
       delete section.querySelector('.last').dataset.title;
       return;
     }
-    const text = await fetch('/cards').then((res) => (res.ok ? res.text() : '')).catch(() => '');
+    const text = await fetch(document.documentElement.lang === 'de' ? '/de/cards' : '/cards').then((res) => (res.ok ? res.text() : '')).catch(() => '');
     if (!text) return;
     const page = new DOMParser().parseFromString(text, 'text/html');
     const cards = [...page.querySelectorAll('[data-key]')].map((el) => ({ ...el.dataset, card: el.firstElementChild }));

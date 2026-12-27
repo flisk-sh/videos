@@ -4,9 +4,19 @@
 //   /watch/peertube/<title-slug>/<host>/<id>      a PeerTube id only means something on its own host
 //   /search/<words>[/<source>|/open][/<length>][/page-<n>]   /search/world+war/archive/long/page-2
 //   /latest[/<group>[/<about>][/popular]][/page-<n>]   videos from the channels we follow, newest first: /latest/technology/mcp/popular
+//   /de/...                                       any of these in German; English has no prefix (docs/adr/0025)
 // Nothing here touches the network, and nothing parsed here is trusted: the caller validates src, host and id.
 import { GROUPS, NARROWER } from './feeds.js';
 import { cleanQuery, pageNumber, DURATIONS, SEARCH_FILTERS } from './validate.js';
+
+// The languages of the pages. The first one is the default and has the addresses without a prefix.
+export const LANGS = ['en', 'de'];
+export const inLang = (lang, path) => (lang === LANGS[0] ? path : `/${lang}${path}`);
+// { lang, path }: which language an address asks for, and the address without it. '/de' alone is no page: that is '/de/'.
+export function splitLang(pathname) {
+  const lang = LANGS.slice(1).find((l) => pathname.startsWith(`/${l}/`));
+  return lang ? { lang, path: pathname.slice(lang.length + 1) } : { lang: LANGS[0], path: pathname };
+}
 
 // Analytics keeps the first 200 characters of a path. A slug of at most 80 (as encoded) leaves room for the id after it.
 const SLUG_MAX = 80;

@@ -31,6 +31,8 @@ What is on a page is in the path of its address, because Flisk Analytics counts 
 - `/latest/technology`, narrower `/latest/technology/ai` (`agents`, `mcp`, `rag`), and by popularity `/latest/technology/ai/popular`
 - `/search/<words>`, then optionally the source (or `open`), the length and the page: `/search/world+war/archive/long/page-2`
 
+Each page is also there in German, under `/de/`: `/de/`, `/de/latest/music`, `/de/search/natur`. English is the default. The API has one address for both ([ADR 0025](docs/adr/0025-the-pages-in-german.md)).
+
 The older `/?q=`, `/watch?src=&id=` and a title that is missing or out of date redirect to these. `src/paths.js` is the only place that builds and reads them.
 
 ## API

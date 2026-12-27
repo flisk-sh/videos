@@ -76,8 +76,8 @@ describe('what robots may read', () => {
     return hits[0]?.[1] !== 'Disallow';
   };
   test('the home page, new videos and our own films, and no search or video of others', async () => {
-    for (const path of ['/', '/latest/music', watchPath(PICKS[0])]) expect([path, await allowed(path)]).toEqual([path, true]);
-    for (const path of ['/?q=x', '/search/space', '/watch?src=vimeo&id=1', '/watch/peertube/x/a.example.org/1', '/watch/archive/x/y', '/cards', '/api/search?q=x']) expect([path, await allowed(path)]).toEqual([path, false]);
+    for (const path of ['/', '/latest/music', watchPath(PICKS[0])].flatMap((p) => [p, `/de${p}`])) expect([path, await allowed(path)]).toEqual([path, true]);
+    for (const path of ['/de/?q=x', '/de/search/space', '/de/watch/archive/x/y', '/de/cards', '/?q=x', '/search/space', '/watch?src=vimeo&id=1', '/watch/peertube/x/a.example.org/1', '/watch/archive/x/y', '/cards', '/api/search?q=x']) expect([path, await allowed(path)]).toEqual([path, false]);
   });
   test('the sitemap is up to date (if not: bun scripts/sitemap.js) and lists only pages that are open', async () => {
     const xml = await file('sitemap.xml').text();

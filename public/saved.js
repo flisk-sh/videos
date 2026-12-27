@@ -6,6 +6,17 @@ export const KEY = 'videos:saved';
 export const KEEP = 500;
 const FIRST = 8; // the row starts with this many, or a long list would push the rest of the home page away
 
+// The words that this script writes, by the language of the page, and where its pages are (docs/adr/0025). What is kept has the
+// address without a language, so one list serves both.
+const WORDS = {
+  en: { save: 'Save for later', saved: 'Saved for later', watch: (title) => `Watch ${title}`, all: (n) => `Show all ${n}`, removed: 'Removed.' },
+  de: { save: 'Für später merken', saved: 'Für später gemerkt', watch: (title) => `${title} ansehen`, all: (n) => `Alle ${n} zeigen`, removed: 'Entfernt.' },
+};
+const lang = globalThis.document?.documentElement.lang === 'de' ? 'de' : 'en';
+const T = WORDS[lang];
+const HERE = lang === 'en' ? '' : `/${lang}`;
+export const plainPath = (path) => path.replace(/^\/de(?=\/)/, '');
+
 // A video whose title changed has another address, so what counts is the source, the server (PeerTube) and the id.
 export function keyOf(path) {
   const [src, ...rest] = path.split('/').slice(2);
@@ -59,22 +70,23 @@ function videoOf(button) {
   const card = button.closest('.v');
   const link = card.querySelector('h3 a');
   const words = (selector) => card.querySelector(selector)?.textContent ?? '';
-  return { path: link.getAttribute('href'), title: link.textContent, channel: words('.ch'), length: words('.dur'), image: card.querySelector('.th img')?.getAttribute('src') ?? '' };
+  return { path: plainPath(link.getAttribute('href')), title: link.textContent, channel: words('.ch'), length: words('.dur'), image: card.querySelector('.th img')?.getAttribute('src') ?? '' };
 }
 
 const ICON = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M6 4h12v16l-6-4.5L6 20z"/></svg>';
 function addButtons(root) {
   for (const card of root.querySelectorAll('.v')) {
     if (card.querySelector('.save')) continue;
-    const button = el('button', { type: 'button', className: 'save mini', title: 'Save for later', innerHTML: ICON });
-    button.setAttribute('aria-label', `Save for later: ${card.querySelector('h3 a').textContent}`);
+    const button = el('button', { type: 'button', className: 'save mini', title: T.save, innerHTML: ICON });
+    button.setAttribute('aria-label', `${T.save}: ${card.querySelector('h3 a').textContent}`);
     card.append(button);
   }
 }
 
 function drawCard({ path, title, channel, length, image }) {
-  const picture = el('a', { className: 'th', href: path });
-  picture.setAttribute('aria-label', `Watch ${title}`);
+  const href = HERE + path;
+  const picture = el('a', { className: 'th', href });
+  picture.setAttribute('aria-label', T.watch(title));
   if (image) {
     // The page allows the pictures of the places that our videos come from. A card without a picture is fine.
     const img = el('img', { alt: '', loading: 'lazy', referrerPolicy: 'no-referrer', onerror: () => img.remove() });
@@ -82,7 +94,7 @@ function drawCard({ path, title, channel, length, image }) {
     picture.append(img);
   }
   if (length) picture.append(el('span', { className: 'dur' }, length));
-  return el('article', { className: 'v' }, picture, el('h3', {}, el('a', { href: path }, title)), ...(channel ? [el('p', { className: 'ch' }, channel)] : []));
+  return el('article', { className: 'v' }, picture, el('h3', {}, el('a', { href }, title)), ...(channel ? [el('p', { className: 'ch' }, channel)] : []));
 }
 
 function start() {
@@ -100,9 +112,9 @@ function start() {
       row.replaceChildren(...(all ? list : list.slice(0, FIRST)).map(drawCard));
       addButtons(row);
       more.hidden = all || list.length <= FIRST;
-      more.textContent = `Show all ${list.length}`;
+      more.textContent = T.all(list.length);
       undo.hidden = !removed;
-      section.querySelector('[role=status]').textContent = removed ? 'Removed.' : '';
+      section.querySelector('[role=status]').textContent = removed ? T.removed : '';
     }
     const saved = new Set(list.map((v) => keyOf(v.path)));
     for (const button of document.querySelectorAll('.save')) {
@@ -110,7 +122,7 @@ function start() {
       button.hidden = false;
       button.setAttribute('aria-pressed', String(on));
       const words = button.querySelector('span');
-      if (words) words.textContent = on ? 'Saved for later' : 'Save for later';
+      if (words) words.textContent = on ? T.saved : T.save;
     }
   };
 
