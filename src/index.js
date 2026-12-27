@@ -139,10 +139,8 @@ const searchInQuery = (p) => {
 };
 
 async function results(asked, lang, self, deps) {
-  // Our own videos have English topics, so a German word for one of them is looked up in English. Other sites get the words as typed.
-  const wanted = ['open', 'peertube', 'archive'].includes(asked.src) ? asked : { ...asked, q: WORDS[lang].search(asked.q) };
   const ours = loadCatalogue(deps); // never rejects
-  const [r, catalogue] = await Promise.all([searchVideos(wanted, { ...deps, catalogue: () => ours }), ours]);
+  const [r, catalogue] = await Promise.all([searchVideos({ ...asked, english: WORDS[lang].search(asked.q) }, { ...deps, catalogue: () => ours }), ours]);
   return html(resultsPage({ ...asked, ...r, lang, followed: new Set(catalogue.map((v) => v.src)) }), { imgHosts: thumbHosts(r.results), scripts: [self + SAVED_JS] });
 }
 

@@ -167,10 +167,11 @@ const shell = (t, title, body, { noindex = false, scripts = [], share = {} } = {
 const logo = (t, size) => `<a class="logo" href="${to(t, '/')}"><img src="/icon.svg" width="${size}" height="${size}" alt=""><b>videos<span>.</span>flisk</b></a>`;
 
 // The same page in the other language. On a page that robots stay out of it is a button, for the reason given at searchButton().
+// `path` is the address without a language, or a function that gives it for one (the words of a search change with the language).
 const langSwitch = (t, path, button = false) =>
-  LANGS.filter((lang) => lang !== t.lang).map((lang) => (button
-    ? `<form class="go" action="${esc(inLang(lang, path))}" method="get"><button class="lang" type="submit" lang="${lang}" data-flisk-event="language_${lang}">${esc(WORDS[lang].name)}</button></form>`
-    : `<a class="lang" href="${esc(inLang(lang, path))}" hreflang="${lang}" lang="${lang}" data-flisk-event="language_${lang}">${esc(WORDS[lang].name)}</a>`)).join('');
+  LANGS.filter((lang) => lang !== t.lang).map((lang) => [lang, esc(inLang(lang, typeof path === 'function' ? path(lang) : path))]).map(([lang, href]) => (button
+    ? `<form class="go" action="${href}" method="get"><button class="lang" type="submit" lang="${lang}" data-flisk-event="language_${lang}">${esc(WORDS[lang].name)}</button></form>`
+    : `<a class="lang" href="${href}" hreflang="${lang}" lang="${lang}" data-flisk-event="language_${lang}">${esc(WORDS[lang].name)}</a>`)).join('');
 const topBar = (t, path, button, box) => `<header class="top">${logo(t, 30)}${langSwitch(t, path, button)}${box}</header>`;
 
 // The filters (source, length) ride along as hidden fields, so a new search keeps them. A form can only write a query, so
@@ -281,7 +282,7 @@ export function resultsPage({ q, src, dur, page, results, sources, hasMore, clos
       : `<p class="empty"><b>${esc(t.none(q))}</b> ${esc(t.tryOther)}${dur || src !== 'all' ? `${esc(t.orClear)}<a href="${to(t, searchPath({ q }))}">${esc(t.clear)}</a>` : ''}.</p>`;
   const pager = page > 1 || hasMore ? `<nav class="pager" aria-label="${esc(t.pages)}">${page > 1 ? searchButton(t, '', { ...f, page: page - 1 }, esc(t.previous)) : ''}${hasMore ? searchButton(t, '', { ...f, page: page + 1 }, esc(t.more)) : ''}</nav>` : '';
   const open = src === 'all' ? `<div class="wider">${searchButton(t, 'btn', { q, src: 'open', dur }, `${ICON.search(16)}${esc(t.wider)}`, 'search_open')}<span>${esc(t.widerNote)}</span></div>` : '';
-  return shell(t, `${q} - videos.flisk.si`, `${topBar(t, searchPath({ ...f, page }), true, searchBox(t, q, f))}${filters}<main><h1 class="sr">${esc(t.resultsFor(q))}</h1>${note}${body}${pager}${open}</main><footer class="f">${esc(t.resultsFoot)}${results.some(isYouTube) ? ` ${youtubeTerms(t)}` : ''}</footer>`, { noindex: true, scripts: [SAVED_JS] });
+  return shell(t, `${q} - videos.flisk.si`, `${topBar(t, (other) => searchPath({ ...f, q: WORDS[other].topic(t.search(q)), page }), true, searchBox(t, q, f))}${filters}<main><h1 class="sr">${esc(t.resultsFor(q))}</h1>${note}${body}${pager}${open}</main><footer class="f">${esc(t.resultsFoot)}${results.some(isYouTube) ? ` ${youtubeTerms(t)}` : ''}</footer>`, { noindex: true, scripts: [SAVED_JS] });
 }
 
 // Everything in the catalogue, newest first, a page at a time. The pager is buttons, for the reason given at searchButton().

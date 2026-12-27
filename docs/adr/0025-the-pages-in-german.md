@@ -15,7 +15,7 @@ The owner asked for German on this site, under `/de/`, with `hreflang` links and
 2. **Pages that search engines may keep** (home, `/latest`, our own films) name themselves as `canonical` and carry `hreflang` for `en`, `de` and `x-default`, which is English. They are in `sitemap.xml` in both languages, and `robots.txt` has the same rules under `/de/`.
 3. **A link "Deutsch" or "English" at the top** opens the same page in the other language. On a search and on a video that is not ours it is a button, so that no link starts the endless walk of [ADR 0014](0014-who-may-read-a-film-page.md).
 4. **What we wrote is translated:** the texts of the pages, and the descriptions, row names and prizes of our 75 films. Titles, and what channels wrote about their videos, stay as they are.
-5. **A German topic is looked up in English.** Our topics are English words, so `/de/search/natur` searches our own videos for "nature". PeerTube and the Internet Archive get the words as they were typed.
+5. **A German topic is looked up in English.** Our topics are English words, so `/de/search/natur` searches our own videos for "natur" and for "nature". PeerTube and the Internet Archive get the words as they were typed.
 6. **Saved and watched videos are one list for both languages.** The list keeps the address without its language.
 
 ## Consequences
