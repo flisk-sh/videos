@@ -190,6 +190,14 @@ describe('the wider search asks trusted places only', () => {
     const next = await ask();
     expect([next.partial, next.results.map((r) => r.host)]).toEqual([false, ['tilvids.com', 'makertube.net']]); // what was shown stays in front
   });
+  test('servers that find nothing at once do not hurry the others', async () => {
+    const servers = async (u) => {
+      if (new URL(u).host !== 'tilvids.com') return Response.json({ total: 0, data: [] });
+      await new Promise((r) => setTimeout(r, 500));
+      return Response.json(SERVERS);
+    };
+    expect((await searchVideos({ q: 'x', src: 'peertube' }, { fetch: fakeFetch({ servers }), cache: null })).results).toHaveLength(1);
+  });
   test('servers that fail at once do not hurry the others', async () => {
     const good = ['tilvids.com', 'makertube.net'];
     const servers = async (u) => {
