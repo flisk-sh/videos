@@ -106,7 +106,9 @@ function video(url, muted) {
   v.muted = muted;
   v.autoplay = true;
   v.playsInline = true;
-  v.src = url;
+  // Only the two places our files come from, whatever an address on the page or a list said.
+  const u = new URL(url);
+  if (u.protocol === 'https:' && (u.hostname === 'cdn.media.ccc.de' || u.hostname === 'archive.org')) v.src = u.href;
   return v;
 }
 

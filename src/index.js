@@ -44,7 +44,8 @@ const previewNeeds = (videos) => {
     if (v.src === 'archive') { media.push('https://archive.org', 'https://*.archive.org'); connect.push('https://archive.org'); images.push('https://*.archive.org'); }
     if (v.src === 'ccc') { media.push('https:'); connect.push('https://api.media.ccc.de'); }
   }
-  return { frames: [...new Set(frames)].sort(), media: [...new Set(media)].sort(), connect: [...new Set(connect)].sort(), images: [...new Set(images)] };
+  const sorted = (list) => [...new Set(list)].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+  return { frames: sorted(frames), media: sorted(media), connect: sorted(connect), images: [...new Set(images)] };
 };
 
 export const csp = ({ imgHosts = [], frameOrigin = null, scripts = [], previews = [] } = {}) => {
