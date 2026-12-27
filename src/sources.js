@@ -167,20 +167,23 @@ async function store(cache, name, params, value, seconds) {
 }
 
 const FROM_SERVER = 20; // videos asked of one PeerTube server for one search
-// One slow server must not hold up the page: once half of them answered, the others get a little longer, and nobody waits for more than
+// One slow server must not hold up the page: once half of them gave a list, the others get a little longer, and nobody waits for more than
 // two seconds (search.flisk.si, which asks our API, waits 2.5). What comes later is kept for the next one who asks.
 const GRACE_MS = 400;
 const LONGEST_MS = 2000;
+// Each job gives true when its server gave a list; one that failed is no reason to hurry the others.
 function soonEnough(jobs) {
   return new Promise((resolve) => {
     let left = jobs.length;
+    let good = 0;
     let grace = null;
     const longest = setTimeout(() => done(), LONGEST_MS);
     const done = () => { clearTimeout(grace); clearTimeout(longest); resolve(); };
-    for (const job of jobs) job.then(() => {
+    for (const job of jobs) job.then((ok) => {
       left--;
+      if (ok) good++;
       if (!left) done();
-      else if (left <= jobs.length / 2) grace ??= setTimeout(done, GRACE_MS);
+      else if (good >= jobs.length / 2) grace ??= setTimeout(done, GRACE_MS);
     });
   });
 }
@@ -193,19 +196,22 @@ const FETCHERS = {
     const seconds = (v) => (v.partial ? 60 : CACHE_SECONDS);
     const found = await cached(cache, 'peertube', params, async () => {
       const answers = PEERTUBE_HOSTS.map(() => null);
-      const list = () => {
+      // `shown` is the list that went out already: it stays in front, so that the next page follows the one somebody has seen.
+      const list = (shown = []) => {
         const ok = answers.filter(Boolean);
-        return ok.length ? { items: interleave(ok), partial: ok.length < answers.length } : null;
+        return ok.length ? { items: interleave([[...shown, ...interleave(ok)]]), partial: ok.length < answers.length } : null;
       };
       const jobs = PEERTUBE_HOSTS.map(async (host, i) => {
         const { data } = await getJson(fetch, peertubeUrl(host, { q, dur, count: FROM_SERVER }), { redirect: 'manual' });
         answers[i] = parsePeerTubeSearch(data, host)?.filter((r) => inBucket(r.duration, dur)) ?? null;
+        return answers[i] !== null;
       });
       let all = false;
       const last = Promise.all(jobs).then(() => { all = true; });
       await soonEnough(jobs);
-      if (!all) waitUntil(last.then(() => { const v = list(); return v && store(cache, 'peertube', params, v, seconds(v)); }));
-      return list();
+      const now = list();
+      if (!all) waitUntil(last.then(() => { const v = list(now?.items); return v && store(cache, 'peertube', params, v, seconds(v)); }));
+      return now;
     }, { seconds });
     const end = page * per;
     return found && { items: found.items.slice(end - per, end), full: found.items.length > end, partial: found.partial };

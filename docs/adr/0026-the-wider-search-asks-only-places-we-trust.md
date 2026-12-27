@@ -24,7 +24,7 @@ This site is for everybody, and other Flisk sites show results of our API. So wh
 
 - The wider search finds much less. That is the price of the decision.
 - Links to videos of other places, also saved ones, stop playing here. They still play at their source.
-- A page of PeerTube results is up to eight requests, one for each server, in place of one to SepiaSearch, which can be limited to one server only and does not know all of ours. Each server is asked for 20 videos, and all pages of one search come from that one answer, kept for ten minutes (one minute when a server did not answer). Once half of the servers answered, the others get 0.4 seconds more, and nobody waits for more than two. What comes later is kept for the next one who asks.
+- A page of PeerTube results is up to eight requests, one for each server, in place of one to SepiaSearch, which can be limited to one server only and does not know all of ours. Each server is asked for 20 videos, and all pages of one search come from that one answer, kept for ten minutes (one minute when a server did not answer). Once half of the servers gave a list, the others get 0.4 seconds more, and nobody waits for more than two. What comes later is kept for the next one who asks, after what was shown already.
 - Pictures of PeerTube results come from those servers, not through SepiaSearch's proxy, so these servers see the visitor's IP address (`PRIVACY.md`).
 - To follow a channel on a new PeerTube server is also to trust that server's search. Look at what the server publishes and who may sign up before you add it.
 - It is not a guarantee: a trusted place can publish something that does not belong here. The report link and `BLOCKED` are for that.
