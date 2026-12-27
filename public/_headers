@@ -16,3 +16,5 @@
   Cache-Control: public, max-age=86400
   Content-Type: application/opensearchdescription+xml
   X-Content-Type-Options: nosniff
+/openapi.json
+  Access-Control-Allow-Origin: *

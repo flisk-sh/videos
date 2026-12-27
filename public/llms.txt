@@ -1,0 +1,13 @@
+# Flisk Videos
+
+> Search PeerTube, the Internet Archive and films on Vimeo in one place. Free, without an account or a key.
+
+## API
+
+- [Description of the API](https://videos.flisk.si/openapi.json): OpenAPI 3.1, every call with its answers
+- [Search](https://videos.flisk.si/api/search?q=cats): `GET /api/search?q=<words>`
+
+## More
+
+- [Source code](https://github.com/flisk-sh/videos)
+- [All Flisk APIs](https://platform.flisk.si/apis)

@@ -15,6 +15,7 @@
 import { searchVideos } from './sources.js';
 import { latestPage, loadCatalogue, ofGroup } from './catalogue.js';
 import { loadAd } from './ad.js';
+import { DailyCalls, withinLimit } from './daily.js';
 import { loadPlays, withPlays } from './plays.js';
 import { videoDetails, embedOrigin } from './watch.js';
 import { PICKS, pickRows, pickOfTheDay } from './picks.js';
@@ -27,6 +28,8 @@ import { SAVED_JS, TOPICS, TOPIC_PAGES, WATCHED_JS, PLAY_JS, cardsPage, homePage
 import { LANGS, inLang, parseLatestPath, searchPath, splitLang, watchPath, parseSearchPath, parseWatchPath } from './paths.js';
 import { WORDS } from './words.js';
 import { cleanQuery, validHost, validId, pageNumber, DURATIONS, SEARCH_FILTERS, SOURCES } from './validate.js';
+
+export { DailyCalls };
 
 const selfOrigin = (env) => String(env.PUBLIC_ORIGIN || 'https://videos.flisk.si').replace(/\/$/, '');
 
@@ -254,7 +257,14 @@ async function route(request, env, deps) {
 }
 
 export async function handle(request, env = {}, deps = {}) {
-  const res = await route(request, env, { catalogueUrl: env.CATALOGUE_URL, adsUrl: env.ADS_URL, playsUrl: env.PLAYS_URL, ...deps });
+  const all = { catalogueUrl: env.CATALOGUE_URL, adsUrl: env.ADS_URL, playsUrl: env.PLAYS_URL, fetch: globalThis.fetch, ...deps };
+  const api = new URL(request.url).pathname === '/api/search';
+  // Our own catalogue is a file, so reading it does not count.
+  const { fetch, catalogueUrl } = all; // called on its own: a Worker refuses its fetch as a method of another object
+  const res = await withinLimit(request, api && env.DAILY, (counted) => {
+    const limited = counted(fetch);
+    return route(request, env, { ...all, fetch: (url, init) => (String(url) === catalogueUrl ? fetch(url, init) : limited(url, init)) });
+  });
   // HEAD gets exactly the headers GET would, and no body.
   return request.method === 'HEAD' ? new Response(null, { status: res.status, headers: res.headers }) : res;
 }
