@@ -87,6 +87,7 @@ footer.f{padding:0 24px 40px;color:#5a5f64;font-size:12px;max-width:720px}
 .player{position:relative;aspect-ratio:16/9;background:#000;border-radius:12px;overflow:hidden}.player iframe,.player video,.player img{position:absolute;inset:0;width:100%;height:100%;border:0}.player iframe{color-scheme:light}.player img{object-fit:cover;filter:blur(28px) brightness(.35);transform:scale(1.12)}
 .watch h1{font-size:22px;line-height:1.3;margin:16px 0 6px;overflow-wrap:anywhere}
 .watch section.rowsec{margin:28px 0 0}.watch .by{color:#4d5156;font-size:14px;margin:0 0 12px}.watch .by b{color:#1f2328;font-weight:600}
+.btn.sound{margin:12px 0 0;background:#e11d48;border-color:#e11d48;color:#fff;font-family:inherit;cursor:pointer}
 .acts{display:flex;gap:10px;flex-wrap:wrap;margin:12px 0 18px}
 .btn{display:inline-flex;align-items:center;gap:8px;padding:8px 16px;border-radius:20px;border:1px solid #e1e3e6;color:#1f2328;font-weight:500;font-size:14px}.btn:hover{border-color:#c4c7cc;text-decoration:none}
 .btn.main{background:#e11d48;border-color:#e11d48;color:#fff}.btn.main:hover{background:#be123c}
