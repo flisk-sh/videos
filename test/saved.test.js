@@ -43,7 +43,7 @@ describe('the pages', () => {
     for (const path of ['/', '/latest', '/search/space', watchPath(pick)]) {
       const res = await get(path);
       const body = await htmlOf(res, expect);
-      expect(res.headers.get('content-security-policy')).toContain(' https://videos.flisk.si/saved.js;');
+      expect(res.headers.get('content-security-policy')).toContain(' https://videos.flisk.si/saved.js ');
       expect(body.indexOf('src="/saved.js"')).toBeGreaterThan(0);
       expect(body.indexOf('src="/saved.js"')).toBeLessThan(body.indexOf('flisk.sh/a.js'));
     }

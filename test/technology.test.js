@@ -254,7 +254,7 @@ describe('the pages of Technology', () => {
   test('a talk of media.ccc.de plays on our page only when it is in the catalogue', async () => {
     const res = await get('/watch/ccc/ccc-congress-1/ccc00000001');
     expect(res.status).toBe(200);
-    expect(res.headers.get('content-security-policy')).toContain('frame-src https://media.ccc.de;');
+    expect(res.headers.get('content-security-policy')).toContain('frame-src https://media.ccc.de ');
     const h = await res.text();
     expect(h).toContain('src="https://media.ccc.de/v/ccc00000001/oembed"');
     expect(h).toContain('Open on media.ccc.de');

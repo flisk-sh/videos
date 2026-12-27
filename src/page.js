@@ -3,6 +3,7 @@
 import { SEARCH_LINK } from './opensearch.js';
 import { SOURCE_NAMES, archiveImage } from './sources.js';
 import { embedUrl, originalUrl } from './watch.js';
+import { watchUrl } from '../public/play.js';
 import { channelOf } from './feeds.js';
 import { fmtDate, fmtDuration, fmtViews } from './format.js';
 import { LANGS, inLang, latestPath, searchPath, watchPath } from './paths.js';
@@ -37,6 +38,7 @@ const bar = (t) => `<script src="https://flisk.si/assets/bar.js" data-product="V
 // Flisk analytics: one deferred script from flisk.sh (allowed by script-src and connect-src in csp()).
 export const WATCHED_JS = '/watched.js'; // public/watched.js
 export const SAVED_JS = '/saved.js'; // public/saved.js
+export const PLAY_JS = '/play.js'; // public/play.js
 // Before ANALYTICS: they wait for the page and then run in this order, and ours have to see a click first.
 const scriptTags = (files) => files.map((f) => `<script type="module" src="${f}"></script>`).join('');
 const ANALYTICS = '<script defer data-domain="videos.flisk.si" src="https://flisk.sh/a.js"></script>';
@@ -82,13 +84,14 @@ form.go{display:contents}
 .empty{color:#4d5156}.empty b{color:#202124}
 footer.f{padding:0 24px 40px;color:#5a5f64;font-size:12px;max-width:720px}
 .watch{max-width:1080px;margin:0 auto}
-.player{position:relative;aspect-ratio:16/9;background:#000;border-radius:12px;overflow:hidden}.player iframe,.player img{position:absolute;inset:0;width:100%;height:100%;border:0}.player iframe{color-scheme:light}.player img{object-fit:cover;filter:blur(28px) brightness(.35);transform:scale(1.12)}
+.player{position:relative;aspect-ratio:16/9;background:#000;border-radius:12px;overflow:hidden}.player iframe,.player video,.player img{position:absolute;inset:0;width:100%;height:100%;border:0}.player iframe{color-scheme:light}.player img{object-fit:cover;filter:blur(28px) brightness(.35);transform:scale(1.12)}
 .watch h1{font-size:22px;line-height:1.3;margin:16px 0 6px;overflow-wrap:anywhere}
 .watch section.rowsec{margin:28px 0 0}.watch .by{color:#4d5156;font-size:14px;margin:0 0 12px}.watch .by b{color:#1f2328;font-weight:600}
 .acts{display:flex;gap:10px;flex-wrap:wrap;margin:12px 0 18px}
 .btn{display:inline-flex;align-items:center;gap:8px;padding:8px 16px;border-radius:20px;border:1px solid #e1e3e6;color:#1f2328;font-weight:500;font-size:14px}.btn:hover{border-color:#c4c7cc;text-decoration:none}
 .btn.main{background:#e11d48;border-color:#e11d48;color:#fff}.btn.main:hover{background:#be123c}
 .save{font-family:inherit;line-height:inherit;background:none;cursor:pointer}.save[hidden]{display:none}.feat .save{margin-left:6px}.save[aria-pressed=true] svg{fill:currentColor}
+.th .preview{position:absolute;inset:0;width:100%;height:100%;border:0;pointer-events:none;object-fit:cover;background:#000}.previewing .th .dur,.previewing .th .badge{visibility:hidden}.yt .mini{visibility:hidden}.bar{display:block;height:3px;margin:2px 0 -5px;background:#e11d48;transform-origin:left;animation:fill 10s linear forwards}@keyframes fill{from{transform:scaleX(0)}to{transform:scaleX(1)}}
 .v{position:relative}.mini{position:absolute;top:6px;right:6px;display:grid;place-items:center;width:36px;height:36px;padding:0;border:0;border-radius:50%;background:rgba(0,0,0,.65);color:#fff}.mini[aria-pressed=true]{background:#e11d48}
 .mini:focus-visible{outline:2px solid #fff;outline-offset:-4px}
 @media (hover:hover){.mini[aria-pressed=false]{opacity:0}.v:hover .mini,.v:focus-within .mini{opacity:1}}
@@ -200,6 +203,7 @@ const howItWorks = (t) =>
   `<div><h3>${esc(t.howEngine)}</h3><p>${t.howEngineHtml(esc(`${ORIGIN}${inLang(t.lang, '/search')}?q=%s`))}</p></div>` +
   `<div><h3>${esc(t.howApi)}</h3><p>${esc(t.howApiText)}</p><pre><code>${esc(`curl '${ORIGIN}/api/search?q=ljubljana'`)}</code></pre></div>` +
   `<div><h3>${esc(t.howWatched)}</h3><p>${esc(t.howWatchedText)}</p>${forget(t)}</div>` +
+  `<div><h3>${esc(t.howAutoplay)}</h3><p>${esc(t.howAutoplayText)}</p><button type="button" class="plain autoplay" hidden></button></div>` +
   `</div></section>`;
 
 // Hidden until the script has seen that this browser can keep a list. The cards get a smaller one from the script itself. What
@@ -243,7 +247,7 @@ export const homePage = ({ picks = [], fresh = [], recommended = [], yours = [],
     t.homeTitle,
     `<div class="home">${langSwitch(t, '/')}<h1 class="sr">${esc(t.homeHeading)}</h1>${logo(t, 44)}${searchBox(t, '', {}, true)}<p class="tag">${esc(t.tag)}</p><nav class="chips" aria-label="${esc(t.topicsLabel)}">${topics.map((topic) => `<a class="chip" href="${topicPath(t, topic)}">${esc(topicName(t, topic))}</a>`).join('')}<a href="${topicPath(t, topics[Math.floor(random() * topics.length)])}">${esc(t.surprise)}</a></nav></div>` +
       `<main>${featuredCard(t, featured)}${savedSection(t)}${becauseSection(t)}${pickSections(t, rows.slice(0, 1))}${rowSection(t, t.fresh, t.freshNote, fresh, { more: latestPath() })}${rowSection(t, t.recommended, t.recommendedNote, recommended, { event: 'recommended', more: fresh.length ? '' : latestPath() })}${adCard(t, ad)}${pickSections(t, rows.slice(1))}${howItWorks(t)}</main>${[...fresh, ...recommended, ...yours].some(isYouTube) ? `<footer class="f">${youtubeTerms(t)}</footer>` : ''}`,
-    { scripts: [WATCHED_JS, SAVED_JS], share: { image: featured?.thumbnail, path: '/' } },
+    { scripts: [WATCHED_JS, SAVED_JS, PLAY_JS], share: { image: featured?.thumbnail, path: '/' } },
   );
 };
 
@@ -258,7 +262,7 @@ const card = (t, video, event = '', site = false) => {
   const r = t.film(video);
   const path = to(t, watchPath(r));
   const tag = event ? ` data-flisk-event="${esc(event)}"` : '';
-  return `<article class="v"><a class="th" href="${path}"${tag} aria-label="${esc(t.watchIt(r.title))}">${r.thumbnail ? `<img src="${esc(r.thumbnail)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ''}${r.duration != null ? `<span class="dur">${esc(fmtDuration(r.duration))}</span>` : ''}${badge(r)}</a><h3><a href="${path}"${tag}>${esc(r.title)}</a></h3>${r.about ? `<p class="about">${esc(r.about)}</p>` : ''}<p class="by">${[r.channel ? `<span class="ch">${esc(r.channel)}</span>` : '', `<span>${esc([r.src === 'archive' ? t.downloads(r.views) : t.views(r.views), t.date(r.published)].filter(Boolean).join(' · '))}</span>`].join('')}</p>${site || r.src === 'youtube' ? `<span class="srcb ${esc(r.src)}">${esc(siteName(r))}</span>` : ''}</article>`;
+  return `<article class="v"><a class="th" href="${path}"${tag} aria-label="${esc(t.watchIt(r.title))}">${r.thumbnail ? `<img src="${esc(r.thumbnail)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ''}${r.duration != null ? `<span class="dur">${esc(fmtDuration(r.duration))}</span>` : ''}${badge(r)}</a><h3><a href="${path}"${tag}>${esc(r.title)}</a></h3>${r.about ? `<p class="about">${esc(r.about)}</p>` : ''}<p class="by">${[r.people ? `<span>${esc(t.people(r.people))}</span>` : '', r.channel ? `<span class="ch">${esc(r.channel)}</span>` : '', `<span>${esc([r.src === 'archive' ? t.downloads(r.views) : t.views(r.views), t.date(r.published)].filter(Boolean).join(' · '))}</span>`].join('')}</p>${site || r.src === 'youtube' ? `<span class="srcb ${esc(r.src)}">${esc(siteName(r))}</span>` : ''}</article>`;
 };
 
 export function resultsPage({ q, src, dur, page, results, sources, hasMore, close = false, followed = new Set(), lang = LANGS[0] }) {
@@ -282,7 +286,7 @@ export function resultsPage({ q, src, dur, page, results, sources, hasMore, clos
       : `<p class="empty"><b>${esc(t.none(q))}</b> ${esc(t.tryOther)}${dur || src !== 'all' ? `${esc(t.orClear)}<a href="${to(t, searchPath({ q }))}">${esc(t.clear)}</a>` : ''}.</p>`;
   const pager = page > 1 || hasMore ? `<nav class="pager" aria-label="${esc(t.pages)}">${page > 1 ? searchButton(t, '', { ...f, page: page - 1 }, esc(t.previous)) : ''}${hasMore ? searchButton(t, '', { ...f, page: page + 1 }, esc(t.more)) : ''}</nav>` : '';
   const open = src === 'all' ? `<div class="wider">${searchButton(t, 'btn', { q, src: 'open', dur }, `${ICON.search(16)}${esc(t.wider)}`, 'search_open')}<span>${esc(t.widerNote)}</span></div>` : '';
-  return shell(t, `${q} - videos.flisk.si`, `${topBar(t, (other) => searchPath({ ...f, q: WORDS[other].topic(t.search(q)), page }), true, searchBox(t, q, f))}${filters}<main><h1 class="sr">${esc(t.resultsFor(q))}</h1>${note}${body}${pager}${open}</main><footer class="f">${esc(t.resultsFoot)}${results.some(isYouTube) ? ` ${youtubeTerms(t)}` : ''}</footer>`, { noindex: true, scripts: [SAVED_JS] });
+  return shell(t, `${q} - videos.flisk.si`, `${topBar(t, (other) => searchPath({ ...f, q: WORDS[other].topic(t.search(q)), page }), true, searchBox(t, q, f))}${filters}<main><h1 class="sr">${esc(t.resultsFor(q))}</h1>${note}${body}${pager}${open}</main><footer class="f">${esc(t.resultsFoot)}${results.some(isYouTube) ? ` ${youtubeTerms(t)}` : ''}</footer>`, { noindex: true, scripts: [SAVED_JS, PLAY_JS] });
 }
 
 // Everything in the catalogue, newest first, a page at a time. The pager is buttons, for the reason given at searchButton().
@@ -305,7 +309,7 @@ export function latestVideosPage({ results, hasMore, group, about = null, popula
     t,
     `${t.latestTitle(name, popular)} - videos.flisk.si`,
     `${topBar(t, path, false, searchBox(t, ''))}${kinds}<main><section class="rowsec"><h1>${esc(name || t.latest)}<small>${esc(t.latestOrder(popular))}</small></h1></section>${how}${body}${pager}</main><footer class="f">${esc(t.latestFoot)}${results.some(isYouTube) ? ` ${youtubeTerms(t)}` : ''}</footer>`,
-    { share: { about: t.latestAbout(name, popular, !!about), image: results.find((r) => r.thumbnail)?.thumbnail, path }, scripts: [SAVED_JS] },
+    { share: { about: t.latestAbout(name, popular, !!about), image: results.find((r) => r.thumbnail)?.thumbnail, path }, scripts: [SAVED_JS, PLAY_JS] },
   );
 }
 
@@ -325,8 +329,8 @@ export function watchPage({ src, host, id, video: found, next = [], known = { ti
   return shell(
     t,
     `${title} - videos.flisk.si`,
-    `${film ? filmData(target, video, known.thumbnail) : ''}${topBar(t, path, !film, searchBox(t, ''))}<main><div class="watch"><div class="player" data-key="${esc(videoKey(target))}" data-title="${esc(known.title)}" data-topics="${esc(known.topics)}">${known.thumbnail ? `<img src="${esc(known.thumbnail)}" alt="" referrerpolicy="no-referrer">` : ''}<iframe src="${esc(embedUrl(target))}" title="${esc(title)}" sandbox="allow-scripts allow-same-origin allow-popups allow-presentation" referrerpolicy="${src === 'youtube' ? 'strict-origin-when-cross-origin' : 'no-referrer'}" allow="fullscreen" loading="lazy"></iframe></div><h1>${esc(title)}</h1><p class="by">${video?.channel ? `<b>${esc(video.channel)}</b> · ` : ''}${esc(meta ? `${meta} · ` : '')}<span class="srcb ${esc(src)}">${esc(siteName(target))}</span>${badge(video)}</p><div class="acts"><a class="btn main" href="${esc(originalUrl(target))}" rel="noopener noreferrer" target="_blank">${ICON.external(16)}${esc(t.openOn(site))}</a>${video?.talk ? `<a class="btn" href="${esc(video.talk.url)}" rel="noopener noreferrer" target="_blank">${ICON.external(16)}${esc(t.moreOn(video.talk.name))}</a>` : ''}${similar ? searchButton(t, 'btn', { ...similar, q: t.topic(similar.q) }, `${ICON.similar(16)}${esc(t.similar)}`, 'more_like_this') : ''}${video ? saveButton(t, { ...target, title: video.title, channel: video.channel, duration: video.duration, thumbnail: known.thumbnail ?? (src === 'archive' ? archiveImage(id) : '') }) : ''}</div>${video?.description ? `<div class="desc">${esc(video.description)}</div>` : ''}${silent ? `<p class="note">${esc(t.silent(site))}</p>` : ''}${rowSection(t, t.next, '', next, { event: 'watch_next' })}</div></main><footer class="f">${esc(t.watchFoot(site))}${[src, ...next.map((r) => r.src)].includes('youtube') ? ` ${youtubeTerms(t)}` : ''}</footer>`,
-    { noindex: !film, scripts: [WATCHED_JS, SAVED_JS], share: { title, about: oneLine(video?.description), image: known.thumbnail, path } },
+    `${film ? filmData(target, video, known.thumbnail) : ''}${topBar(t, path, !film, searchBox(t, ''))}<main><div class="watch"><div class="player" data-key="${esc(videoKey(target))}" data-title="${esc(known.title)}" data-topics="${esc(known.topics)}">${known.thumbnail ? `<img src="${esc(known.thumbnail)}" alt="" referrerpolicy="no-referrer">` : ''}<iframe src="${esc(watchUrl(embedUrl(target), src, { autoplay: false }))}" title="${esc(title)}" sandbox="allow-scripts allow-same-origin allow-popups allow-presentation" referrerpolicy="${src === 'youtube' ? 'strict-origin-when-cross-origin' : 'no-referrer'}" allow="autoplay; fullscreen" loading="lazy"></iframe></div><h1>${esc(title)}</h1><p class="by">${video?.channel ? `<b>${esc(video.channel)}</b> · ` : ''}${esc(meta ? `${meta} · ` : '')}<span class="srcb ${esc(src)}">${esc(siteName(target))}</span>${badge(video)}</p><div class="acts"><a class="btn main" href="${esc(originalUrl(target))}" rel="noopener noreferrer" target="_blank">${ICON.external(16)}${esc(t.openOn(site))}</a>${video?.talk ? `<a class="btn" href="${esc(video.talk.url)}" rel="noopener noreferrer" target="_blank">${ICON.external(16)}${esc(t.moreOn(video.talk.name))}</a>` : ''}${similar ? searchButton(t, 'btn', { ...similar, q: t.topic(similar.q) }, `${ICON.similar(16)}${esc(t.similar)}`, 'more_like_this') : ''}${video ? saveButton(t, { ...target, title: video.title, channel: video.channel, duration: video.duration, thumbnail: known.thumbnail ?? (src === 'archive' ? archiveImage(id) : '') }) : ''}</div>${video?.description ? `<div class="desc">${esc(video.description)}</div>` : ''}${silent ? `<p class="note">${esc(t.silent(site))}</p>` : ''}${rowSection(t, t.next, '', next, { event: 'watch_next' })}</div></main><footer class="f">${esc(t.watchFoot(site))}${[src, ...next.map((r) => r.src)].includes('youtube') ? ` ${youtubeTerms(t)}` : ''}</footer>`,
+    { noindex: !film, scripts: [WATCHED_JS, SAVED_JS, PLAY_JS], share: { title, about: oneLine(video?.description), image: known.thumbnail, path } },
   );
 }
 

@@ -16,6 +16,7 @@ const en = {
   downloads: (n) => fmtViews(n, 'download'),
   date: fmtDate,
   videos: (n) => countOf(n, 'video'),
+  people: (n) => `${n} people this week`,
 
   // our own films, as they are in src/picks.js
   film: (v) => v,
@@ -62,6 +63,8 @@ const en = {
   howApiText: 'Public JSON, no key, CORS open.',
   howWatched: 'What you watched',
   howWatchedText: 'When you press play, this browser remembers the video for 30 days, to suggest others like it. The list stays in this browser and is never sent to us. The same goes for what you save for later, which stays until you remove it.',
+  howAutoplay: 'Previews and autoplay',
+  howAutoplayText: "With a mouse, resting on a picture plays it without sound, and after ten seconds its page opens. Videos start by themselves where their source allows it. The video's site sees you as soon as its preview starts.",
   youtubeHtml: (l) => `This site uses YouTube API Services: ${l.terms}, ${l.privacy}.`,
   youtubeTerms: 'YouTube Terms of Service',
   googlePrivacy: 'Google Privacy Policy',
@@ -163,6 +166,7 @@ const de = {
     return Number.isNaN(d.getTime()) ? '' : day.format(d);
   },
   videos: (n) => `${n} ${n === 1 ? 'Video' : 'Videos'}`,
+  people: (n) => `${n} Leute diese Woche`,
 
   // Only our own picks have a German text. What a channel wrote about its video stays as it is.
   film: (v) => {
@@ -210,6 +214,8 @@ const de = {
   howApiText: 'Öffentliches JSON, kein Schlüssel, CORS offen.',
   howWatched: 'Was du gesehen hast',
   howWatchedText: 'Wenn du auf Abspielen drückst, merkt sich dieser Browser das Video 30 Tage lang, um dir ähnliche vorzuschlagen. Die Liste bleibt in diesem Browser und wird nie an uns gesendet. Dasselbe gilt für das, was du dir für später merkst. Es bleibt, bis du es entfernst.',
+  howAutoplay: 'Vorschau und automatische Wiedergabe',
+  howAutoplayText: 'Wenn du mit der Maus auf einem Bild bleibst, läuft es ohne Ton, und nach zehn Sekunden öffnet sich seine Seite. Videos starten von selbst, wo ihre Quelle es erlaubt. Die Website des Videos sieht dich, sobald seine Vorschau startet.',
   youtubeHtml: (l) => `Diese Website nutzt die YouTube API Services: ${l.terms}, ${l.privacy}.`,
   youtubeTerms: 'YouTube-Nutzungsbedingungen',
   googlePrivacy: 'Datenschutzerklärung von Google',

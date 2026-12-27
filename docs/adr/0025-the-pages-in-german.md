@@ -22,7 +22,7 @@ The owner asked for German on this site, under `/de/`, with `hreflang` links and
 
 - A new film needs a German line in `src/picks.de.js`, and a new text needs both languages in `src/words.js`. Tests fail without them.
 - Robots may read twice as many pages: about 160 in place of 80.
-- Flisk Analytics counts `/de/...` as pages of their own. The views of a film are the sum of two rows. How many people use German can be read from the paths that start with `/de/`.
+- Flisk Analytics counts `/de/...` as pages of their own. The views of a film are the sum of two rows. "12 people this week" on a card ([ADR 0024](0024-counting-views-across-sources.md)) counts only plays on English pages, until flisk-sh/analytics also reads `/de/watch/...` (`src/trends.js` there). How many people use German can be read from the paths that start with `/de/`.
 - A visitor with a German browser sees English first, and has to press "Deutsch".
 - Only words on our list are looked up in English. Another German word finds a video only when it is in a title or an English description.
 - The shared bar and footer show some of their own texts in English.

@@ -17,6 +17,8 @@ CATALOGUE_URL = "https://raw.githubusercontent.com/flisk-sh/videos/catalogue/cat
 # The card of the ad exchange on the home page (flisk-sh/ads). Empty: no card. ads.flisk.si is a custom domain, so a plain fetch
 # reaches it from this Worker: https://developers.cloudflare.com/workers/configuration/routing/custom-domains/
 ADS_URL = "https://ads.flisk.si/api/place/videos-home"
+# How many watched a video, from 5 people on (docs/adr/0024). Empty: no numbers.
+PLAYS_URL = "https://analytics.flisk.si/api/trends"
 
 # Local: bun run dev (port 8803). wrangler dev does not work under Bun.
 

@@ -36,7 +36,7 @@ describe('the card from the ad exchange', () => {
     expect(html.slice(at)).toContain('class="rowsec"');
     for (const part of ['href="https://koi.example.org/"', 'rel="sponsored noopener"', '<b>Partner</b>', 'https://ads.flisk.si/report?card=1']) expect(html).toContain(part);
     expect(csp).toContain('https://ads.flisk.si');
-    expect(csp).toContain("frame-src 'none'");
+    expect(csp).not.toContain('frame-src https://ads.flisk.si');
   });
   test('ours shows when there is no partner', async () => {
     const { html } = await page('/', sources({ cards: [], own }));
