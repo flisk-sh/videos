@@ -1,6 +1,6 @@
 # 0023. Autoplay, a preview on hover, and the video opens after ten seconds
 
-- Status: proposed (the owner asked for this ADR on 2026-12-27; nothing is built)
+- Status: accepted by the owner on 2026-12-27, who asked for it for all five sources, against the first proposal to leave YouTube without previews
 - Date: 2026-12-27
 - Changes, when built: [ADR 0011](0011-the-player-has-a-picture-and-no-sharing.md) (the player may start by itself), [ADR 0018](0018-saved-films-stay-in-the-browser.md) (a third script of our own), [ADR 0007](0007-what-to-watch-next.md) (what "watched" means, see [ADR 0024](0024-counting-views-across-sources.md))
 
@@ -24,20 +24,24 @@ Browsers [always allow a start without sound](https://developer.chrome.com/blog/
 
 ## Decision
 
-**One script, one table of what each source can do. A source that cannot do a thing keeps today's behaviour: the picture stays, and the player waits for a press.**
+**Every source gets a preview, autoplay where it can, and opening after ten seconds. One script knows how each does it** (`public/play.js`).
 
-| Source | Preview on a card | Starts on its page | Opens after 10 s |
-| --- | --- | --- | --- |
-| Vimeo | yes | yes | yes |
-| PeerTube | yes | yes | yes |
-| YouTube | no, the picture stays | no | yes |
-| Internet Archive | no, the picture stays | yes | yes |
-| media.ccc.de | no, the picture stays | no | yes |
+| Source | Preview on a card | Starts on its page |
+| --- | --- | --- |
+| Vimeo | its player, `muted=1` | its player |
+| PeerTube | its player, `muted=1`, `controls=0` | its player |
+| YouTube | its player, `mute=1`, `controls=0` | its player |
+| Internet Archive | the smallest MP4 of the item, in our own silent `<video>` | its player |
+| media.ccc.de | the smallest MP4 of the talk, in our own silent `<video>` | our `<video>` with the talk's file, because its player cannot be told to start |
+
+The two files come from the sources' public lists (`api.media.ccc.de`, `archive.org/metadata`), asked by the visitor's browser. When a list does not answer, the picture or the source's own player stays.
+
+For YouTube, only one player ever plays at a time, it takes no clicks, and the length, award and save button are hidden while it plays, because [its rules](https://developers.google.com/youtube/terms/required-minimum-functionality) want nothing in front of a player. What stays open: the same rules say not to use the mouse resting on a player to start an action. Ours rests on our card, over a player that takes no input. If YouTube objects, its previews go.
 
 ### On the watch page
 
-1. The player gets `autoplay=1` and `allow="autoplay; fullscreen"`, where the table says yes. The browser decides about sound. When it refuses, the player shows its play button.
-2. When hovering opened the page, the player also gets `muted=1` (Vimeo, PeerTube), so it moves at once.
+1. The player gets `autoplay=1` and `allow="autoplay; fullscreen"`. The browser decides about sound. When it refuses, the player shows its play button.
+2. When hovering opened the page, the player is silent (`muted=1`, `mute=1` for YouTube), so it moves at once.
 
 ### On a card
 
@@ -55,30 +59,27 @@ One switch on the home page, "Previews and autoplay", kept in `localStorage` (`v
 ## How it is built
 
 - `public/preview.js`, a static file, so no Worker request ([ADR 0016](0016-fixed-files-do-not-run-the-worker.md)). It reads the card's link (`/watch/<source>/...`), which saved films and "Because you watched" have too, and builds the player's address from it. A test compares these addresses with `embedUrl()` in `src/watch.js`, so there is no second list to forget.
-- **The page policy opens a little.** `frame-src` is `'none'` today on every page with cards. It gets `https://player.vimeo.com` and the PeerTube hosts of the cards on that page, never `https:`. The frame keeps the same `sandbox`.
-- A Vimeo film of the list in `src/picks.js` only, as today: a link to any other id gets no preview.
+- **The page policy opens a little.** `frame-src` is `'none'` today on every page with cards. It gets the players of the cards on that page: Vimeo, YouTube and those PeerTube hosts, never `https:`. A page with a media.ccc.de card also gets `media-src https:`, because the Club sends a file from one of many mirrors. The frame keeps the same `sandbox`.
 - `PRIVACY.md` changes with the code: resting the pointer on a card now tells Vimeo or that PeerTube server your IP address and starts their player.
 
-## Before it is built
+## Tried on 2026-12-27, in Chrome
 
-Try by hand in Chrome, Safari and Firefox, and write the result here:
-
-1. How a Vimeo preview looks with its controls and title, since we cannot hide them. If it looks broken, Vimeo gets no preview.
-2. Whether Vimeo and PeerTube start by themselves in Safari.
-3. Whether Vimeo counts a silent preview as a view for the film's maker.
+Previews of Vimeo, PeerTube, YouTube and media.ccc.de start silently on a card and the page opens after ten seconds. Not tried: Safari, Firefox, and whether Vimeo counts a silent preview as a view.
 
 ## Consequences
 
 - Somebody who leaves the pointer on a card while reading is taken to another page. That is what was asked for; the line warns, the switch turns it off, and Back returns.
 - Video sites are asked for players that nobody pressed. A visitor on a slow line downloads video they did not ask for.
-- The AI talks, the newest thing on the site, get no preview and no autoplay.
+- A speaker on YouTube gets no view from a preview or an autoplay: [YouTube counts neither](https://support.google.com/youtube/answer/171780).
+- YouTube may set cookies once a preview or autoplay runs. The privacy page no longer says it waits for a press.
+- Some Archive items have no public video file (its TV news), and some only one very large one. Those keep the picture.
 - A source can change its player or its rules. A preview that does not load leaves the picture, so nothing breaks.
 - How many previews open a page is counted: [ADR 0024](0024-counting-views-across-sources.md).
 
 ## Alternatives
 
-- **Preview every source.** YouTube: its rules, its cookies and our promise. Internet Archive: it would start with sound. media.ccc.de: nothing to start it with.
-- **Our own `<video>` with the source's files.** One player and full control, but it goes around the players the publishers chose, and Vimeo gives no files of other people's films.
+- **No previews for YouTube, the Archive and media.ccc.de.** The first proposal. The owner wants all of them.
+- **Our own `<video>` for every source.** It goes around the players the publishers chose, and Vimeo and YouTube give no files of other people's films.
 - **A moving picture made by us** (a GIF or short clip). We would copy and host other people's films.
 - **Vimeo's `background=1`.** The clean preview, only for films whose maker pays Vimeo. Two looks on one page.
 - **Ask before opening after ten seconds.** A question over a moving picture is one more thing to close. The line and Back do the same.

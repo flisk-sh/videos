@@ -97,9 +97,9 @@ describe('/watch', () => {
     const r = await run(`/watch/vimeo/listen/${LISTEN}`, f);
     expect(r.status).toBe(200);
     expect(f.calls).toHaveLength(0);
-    expect(r.headers.get('content-security-policy')).toContain('frame-src https://player.vimeo.com;');
+    expect(r.headers.get('content-security-policy')).toContain('frame-src https://player.vimeo.com');
     const h = await r.text();
-    expect(h).toContain(`<iframe src="https://player.vimeo.com/video/${LISTEN}?dnt=1"`);
+    expect(h).toContain(`<iframe src="https://player.vimeo.com/video/${LISTEN}?dnt=1&amp;autoplay=1"`);
     expect(h).toContain('sandbox="allow-scripts allow-same-origin allow-popups allow-presentation"');
     expect(h).toContain(`<h1>${findPick('vimeo', LISTEN).title}</h1>`);
     expect(h).toContain(`href="https://vimeo.com/${LISTEN}"`);

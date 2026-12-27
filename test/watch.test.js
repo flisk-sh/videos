@@ -104,7 +104,7 @@ describe('/watch for a PeerTube video', () => {
     const r = await run(path);
     expect(r.status).toBe(200);
     const policy = r.headers.get('content-security-policy');
-    expect(directive(policy, 'frame-src')).toBe('frame-src https://video.igem.org');
+    expect(directive(policy, 'frame-src')).toBe('frame-src https://video.igem.org https://player.vimeo.com');
     expect(policy).not.toContain('*');
     expect(policy).not.toMatch(/frame-src[^;]*https:(\s|;|$)/);
     expect(policy).not.toContain('child-src');
@@ -116,10 +116,10 @@ describe('/watch for a PeerTube video', () => {
   test('the player is one sandboxed, lazy, no-referrer iframe on the embed URL', async () => {
     const h = await (await run(path)).text();
     expect(h.match(/<iframe/g)).toHaveLength(1);
-    expect(h).toContain(`<iframe src="https://video.igem.org/videos/embed/${UUID}?p2p=0"`);
+    expect(h).toContain(`<iframe src="https://video.igem.org/videos/embed/${UUID}?p2p=0&amp;autoplay=1&amp;api=1"`);
     expect(h).toContain('sandbox="allow-scripts allow-same-origin allow-popups allow-presentation"');
     expect(h).toContain('referrerpolicy="no-referrer"');
-    expect(h).toContain('allow="fullscreen"');
+    expect(h).toContain('allow="autoplay; fullscreen"');
     expect(h).toContain('loading="lazy"');
   });
   test('title, channel, description are escaped text; links to the original and to similar videos', async () => {
@@ -147,7 +147,7 @@ describe('/watch for a PeerTube video', () => {
   test('the short id works too', async () => {
     const r = await run(`/watch/peertube/a-script-alert-1-script-video/video.igem.org/${SHORT}`);
     expect(r.status).toBe(200);
-    expect(await r.text()).toContain(`/videos/embed/${SHORT}?p2p=0"`);
+    expect(await r.text()).toContain(`/videos/embed/${SHORT}?p2p=0&amp;autoplay=1&amp;api=1"`);
   });
   test('404 from the host is a 404 page with no player; other failures keep the player and say details are missing', async () => {
     for (const status of [404, 403, 401, 410]) {
@@ -162,7 +162,7 @@ describe('/watch for a PeerTube video', () => {
       const h = await r.text();
       expect(h).toContain('video.igem.org did not answer');
       expect(h).toContain('<iframe');
-      expect(directive(r.headers.get('content-security-policy'), 'frame-src')).toBe('frame-src https://video.igem.org');
+      expect(directive(r.headers.get('content-security-policy'), 'frame-src')).toBe('frame-src https://video.igem.org https://player.vimeo.com');
     }
   });
   test('details are cached for 10 minutes', async () => {
@@ -183,9 +183,9 @@ describe('/watch for an Internet Archive video', () => {
     const r = await run(path);
     expect(r.status).toBe(200);
     const h = await r.text();
-    expect(h).toContain('<iframe src="https://archive.org/embed/N1SLV_20250929_040000"');
+    expect(h).toContain('<iframe src="https://archive.org/embed/N1SLV_20250929_040000?autoplay=1"');
     expect(h).toContain('sandbox="allow-scripts allow-same-origin allow-popups allow-presentation"');
-    expect(directive(r.headers.get('content-security-policy'), 'frame-src')).toBe('frame-src https://archive.org');
+    expect(directive(r.headers.get('content-security-policy'), 'frame-src')).toBe('frame-src https://archive.org https://player.vimeo.com');
     expect(h).toContain('href="https://archive.org/details/N1SLV_20250929_040000"');
     expect(h).toContain('Open on archive.org');
     expect(h).toContain('N1SLV : September 29, 2025');
@@ -208,25 +208,25 @@ describe('/watch for an Internet Archive video', () => {
     expect(await none.text()).not.toContain('<iframe');
     const down = await run(path, fakeFetch({ archive: () => new Response('', { status: 503 }) }));
     expect(down.status).toBe(200);
-    expect(await down.text()).toContain('<iframe src="https://archive.org/embed/N1SLV_20250929_040000"');
+    expect(await down.text()).toContain('<iframe src="https://archive.org/embed/N1SLV_20250929_040000?autoplay=1"');
   });
   test('a host parameter is ignored for the Archive: the embed origin is always archive.org', async () => {
     const r = await run(`${path}?host=evil.example.org`);
-    expect(directive(r.headers.get('content-security-policy'), 'frame-src')).toBe('frame-src https://archive.org');
+    expect(directive(r.headers.get('content-security-policy'), 'frame-src')).toBe('frame-src https://archive.org https://player.vimeo.com');
     expect(await r.text()).not.toContain('evil.example.org');
   });
 });
 
 describe('the CSP is per response', () => {
-  test('only /watch frames anything; every other page and route says frame-src none', async () => {
-    for (const path of ['/', '/search/ljubljana', '/watch?src=bad', '/watch?src=archive&id=missing-video']) {
+  test('a page frames only the players it shows or can preview, and an error page none', async () => {
+    for (const path of ['/watch?src=bad', '/watch?src=archive&id=missing-video']) {
       const f = path.includes('missing') ? fakeFetch({ archive: () => Response.json({ response: { docs: [] } }) }) : undefined;
       expect(directive((await run(path, f)).headers.get('content-security-policy'), 'frame-src')).toBe("frame-src 'none'");
     }
     const a = await run(`/watch/peertube/a-script-alert-1-script-video/video.igem.org/${UUID}`);
     const b = await run(`/watch/peertube/a-script-alert-1-script-video/tube.example.org/${UUID}`);
-    expect(directive(a.headers.get('content-security-policy'), 'frame-src')).toBe('frame-src https://video.igem.org');
-    expect(directive(b.headers.get('content-security-policy'), 'frame-src')).toBe('frame-src https://tube.example.org');
+    expect(directive(a.headers.get('content-security-policy'), 'frame-src')).toBe('frame-src https://video.igem.org https://player.vimeo.com');
+    expect(directive(b.headers.get('content-security-policy'), 'frame-src')).toBe('frame-src https://tube.example.org https://player.vimeo.com');
   });
   test('csp() never widens: an invalid frame origin or image host is ignored', () => {
     for (const frameOrigin of ['https:', '*', 'https://*.example.org', 'http://a.example.org', 'https://a.example.org/x', 'https://127.0.0.1', 'https://a.example.org:8443', "'self'", null, undefined]) {

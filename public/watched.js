@@ -79,13 +79,17 @@ const save = (history) => {
 // The player is another site's page, so we cannot see it play. But it starts only when somebody presses in it, and then it
 // has the focus. Opening a page is not watching.
 function watchPage(player) {
-  const frame = player.querySelector('iframe');
   let done = false;
   const look = () => {
-    if (document.activeElement !== frame) return;
+    if (document.activeElement !== player.querySelector('iframe, video')) return;
+    keep();
+  };
+  const keep = () => {
     done = true;
     save(remember(load(), player.dataset, Date.now()));
   };
+  // A video that started by itself with sound is watched too, and nobody pressed in it (public/play.js).
+  player.addEventListener('videos:play', keep);
   const last = () => done || look(); // for a browser that does not tell when the player gets the focus
   addEventListener('blur', () => setTimeout(look));
   addEventListener('pagehide', last);
@@ -93,7 +97,7 @@ function watchPage(player) {
   // Back on a page that the browser kept: only a new press counts.
   addEventListener('pageshow', (e) => {
     if (!e.persisted) return;
-    frame.blur();
+    player.querySelector('iframe, video')?.blur();
     done = false;
   });
 }

@@ -3,6 +3,7 @@
 import { SEARCH_LINK } from './opensearch.js';
 import { SOURCE_NAMES, archiveImage } from './sources.js';
 import { embedUrl, originalUrl } from './watch.js';
+import { watchUrl } from '../public/play.js';
 import { GROUPS, NARROWER, channelOf } from './feeds.js';
 import { latestPath, searchPath, watchPath } from './paths.js';
 
@@ -51,6 +52,7 @@ const BAR = '<script src="https://flisk.si/assets/bar.js" data-product="Videos" 
 // Flisk analytics: one deferred script from flisk.sh (allowed by script-src and connect-src in csp()).
 export const WATCHED_JS = '/watched.js'; // public/watched.js
 export const SAVED_JS = '/saved.js'; // public/saved.js
+export const PLAY_JS = '/play.js'; // public/play.js
 // Before ANALYTICS: they wait for the page and then run in this order, and ours have to see a click first.
 const scriptTags = (files) => files.map((f) => `<script type="module" src="${f}"></script>`).join('');
 const ANALYTICS = '<script defer data-domain="videos.flisk.si" src="https://flisk.sh/a.js"></script>';
@@ -95,13 +97,14 @@ form.go{display:contents}
 .empty{color:#4d5156}.empty b{color:#202124}
 footer.f{padding:0 24px 40px;color:#5a5f64;font-size:12px;max-width:720px}
 .watch{max-width:1080px;margin:0 auto}
-.player{position:relative;aspect-ratio:16/9;background:#000;border-radius:12px;overflow:hidden}.player iframe,.player img{position:absolute;inset:0;width:100%;height:100%;border:0}.player iframe{color-scheme:light}.player img{object-fit:cover;filter:blur(28px) brightness(.35);transform:scale(1.12)}
+.player{position:relative;aspect-ratio:16/9;background:#000;border-radius:12px;overflow:hidden}.player iframe,.player video,.player img{position:absolute;inset:0;width:100%;height:100%;border:0}.player iframe{color-scheme:light}.player img{object-fit:cover;filter:blur(28px) brightness(.35);transform:scale(1.12)}
 .watch h1{font-size:22px;line-height:1.3;margin:16px 0 6px;overflow-wrap:anywhere}
 .watch section.rowsec{margin:28px 0 0}.watch .by{color:#4d5156;font-size:14px;margin:0 0 12px}.watch .by b{color:#1f2328;font-weight:600}
 .acts{display:flex;gap:10px;flex-wrap:wrap;margin:12px 0 18px}
 .btn{display:inline-flex;align-items:center;gap:8px;padding:8px 16px;border-radius:20px;border:1px solid #e1e3e6;color:#1f2328;font-weight:500;font-size:14px}.btn:hover{border-color:#c4c7cc;text-decoration:none}
 .btn.main{background:#e11d48;border-color:#e11d48;color:#fff}.btn.main:hover{background:#be123c}
 .save{font-family:inherit;line-height:inherit;background:none;cursor:pointer}.save[hidden]{display:none}.feat .save{margin-left:6px}.save[aria-pressed=true] svg{fill:currentColor}
+.th .preview{position:absolute;inset:0;width:100%;height:100%;border:0;pointer-events:none;object-fit:cover;background:#000}.previewing .th .dur,.previewing .th .badge{visibility:hidden}.yt .mini{visibility:hidden}.bar{display:block;height:3px;margin:2px 0 -5px;background:#e11d48;transform-origin:left;animation:fill 10s linear forwards}@keyframes fill{from{transform:scaleX(0)}to{transform:scaleX(1)}}
 .v{position:relative}.mini{position:absolute;top:6px;right:6px;display:grid;place-items:center;width:36px;height:36px;padding:0;border:0;border-radius:50%;background:rgba(0,0,0,.65);color:#fff}.mini[aria-pressed=true]{background:#e11d48}
 .mini:focus-visible{outline:2px solid #fff;outline-offset:-4px}
 @media (hover:hover){.mini[aria-pressed=false]{opacity:0}.v:hover .mini,.v:focus-within .mini{opacity:1}}
@@ -201,6 +204,7 @@ const howItWorks = () =>
   `<div><h3>Add it as a search engine</h3><p>In Dia, Chrome or Edge: Settings, Search engine, Manage search engines, Add. Name <code>flisk videos</code>, shortcut <code>v</code>, URL <code>${esc(`${ORIGIN}/search?q=%s`)}</code>. Then type <code>v</code>, a space and your search in the address bar.</p></div>` +
   `<div><h3>Use the API</h3><p>Public JSON, no key, CORS open.</p><pre><code>${esc(`curl '${ORIGIN}/api/search?q=ljubljana'`)}</code></pre></div>` +
   `<div><h3>What you watched</h3><p>When you press play, this browser remembers the video for 30 days, to suggest others like it. The list stays in this browser and is never sent to us. The same goes for what you save for later, which stays until you remove it.</p>${forget}</div>` +
+  `<div><h3>Previews and autoplay</h3><p>With a mouse, resting on a picture plays it without sound, and after ten seconds its page opens. Videos start by themselves where their source allows it. The video's site sees you as soon as its preview starts.</p><button type="button" class="plain autoplay" hidden></button></div>` +
   `</div></section>`;
 
 // Hidden until the script has seen that this browser can keep a list. The cards get a smaller one from the script itself. What
@@ -238,7 +242,7 @@ export const homePage = ({ picks = [], fresh = [], recommended = [], yours = [],
     'videos.flisk.si: search and watch open videos',
     `<div class="home"><h1 class="sr">Documentaries, short films and music worth your time</h1>${logo(44)}${searchBox('', {}, true)}<p class="tag">Hand-picked documentaries and short films, and new videos from channels we trust.</p><nav class="chips" aria-label="Topics">${topics.map((t) => `<a class="chip" href="${esc(topicPath(t))}">${esc(t)}</a>`).join('')}<a href="${esc(topicPath(topics[Math.floor(random() * topics.length)]))}">Surprise me</a></nav></div>` +
       `<main>${featuredCard(featured)}${savedSection}${becauseSection}${pickSections(rows.slice(0, 1))}${rowSection('Latest from channels we follow', 'updated through the day', fresh, { more: latestPath() })}${rowSection('Recommended today', 'a new mix every day', recommended, { event: 'recommended', more: fresh.length ? '' : latestPath() })}${adCard(ad)}${pickSections(rows.slice(1))}${howItWorks()}</main>${[...fresh, ...recommended, ...yours].some(isYouTube) ? `<footer class="f">${YOUTUBE_TERMS}</footer>` : ''}`,
-    { scripts: [WATCHED_JS, SAVED_JS], share: { image: featured?.thumbnail, path: '/' } },
+    { scripts: [WATCHED_JS, SAVED_JS, PLAY_JS], share: { image: featured?.thumbnail, path: '/' } },
   );
 };
 
@@ -270,7 +274,7 @@ export function resultsPage({ q, src, dur, page, results, sources, hasMore, clos
       : `<p class="empty"><b>No videos for “${esc(q)}”.</b> Try other words${dur || src !== 'all' ? ', or <a href="' + esc(searchPath({ q })) + '">clear the filters</a>' : ''}.</p>`;
   const pager = page > 1 || hasMore ? `<nav class="pager" aria-label="Pages">${page > 1 ? searchButton('', { ...f, page: page - 1 }, 'Previous') : ''}${hasMore ? searchButton('', { ...f, page: page + 1 }, 'More videos') : ''}</nav>` : '';
   const open = src === 'all' ? `<div class="wider">${searchButton('btn', { q, src: 'open', dur }, `${ICON.search(16)}Search PeerTube and the Internet Archive too`, 'search_open')}<span>Anybody can upload there, and we do not check it.</span></div>` : '';
-  return shell(`${q} - videos.flisk.si`, `<header class="top">${logo(30)}${searchBox(q, f)}</header>${filters}<main><h1 class="sr">Videos for “${esc(q)}”</h1>${note}${body}${pager}${open}</main><footer class="f">Our videos are our own picks and the channels we follow. Wider searches also ask PeerTube (through SepiaSearch) and the Internet Archive.${results.some(isYouTube) ? ` ${YOUTUBE_TERMS}` : ''}</footer>`, { noindex: true, scripts: [SAVED_JS] });
+  return shell(`${q} - videos.flisk.si`, `<header class="top">${logo(30)}${searchBox(q, f)}</header>${filters}<main><h1 class="sr">Videos for “${esc(q)}”</h1>${note}${body}${pager}${open}</main><footer class="f">Our videos are our own picks and the channels we follow. Wider searches also ask PeerTube (through SepiaSearch) and the Internet Archive.${results.some(isYouTube) ? ` ${YOUTUBE_TERMS}` : ''}</footer>`, { noindex: true, scripts: [SAVED_JS, PLAY_JS] });
 }
 
 // Everything in the catalogue, newest first, a page at a time. The pager is buttons, for the reason given at searchButton().
@@ -290,7 +294,7 @@ export function latestVideosPage({ results, hasMore, group, about = null, popula
   return shell(
     `${name ? `${name}: ${popular ? 'popular' : 'latest'} videos` : 'Latest videos'} - videos.flisk.si`,
     `<header class="top">${logo(30)}${searchBox('')}</header>${kinds}<main><section class="rowsec"><h1>${esc(name || 'Latest videos')}<small>${popular ? 'most popular first' : 'newest first'}</small></h1></section>${how}${body}${pager}</main><footer class="f">These videos are our own picks and the channels we chose, and play in their own players.${results.some(isYouTube) ? ` ${YOUTUBE_TERMS}` : ''}</footer>`,
-    { share: { about: `The ${popular ? 'most popular' : 'newest'} videos of the channels we chose${popular ? '' : ', and our own picks'}${name ? `: ${about ? name : name.toLowerCase()}` : ''}.`, image: results.find((r) => r.thumbnail)?.thumbnail, path: latestPath({ group, about, popular, page }) }, scripts: [SAVED_JS] },
+    { share: { about: `The ${popular ? 'most popular' : 'newest'} videos of the channels we chose${popular ? '' : ', and our own picks'}${name ? `: ${about ? name : name.toLowerCase()}` : ''}.`, image: results.find((r) => r.thumbnail)?.thumbnail, path: latestPath({ group, about, popular, page }) }, scripts: [SAVED_JS, PLAY_JS] },
   );
 }
 
@@ -306,8 +310,8 @@ export function watchPage({ src, host, id, video, next = [], known = { title: ''
   const meta = video ? [video.views != null ? fmtViews(video.views, src === 'archive' ? 'download' : 'view') : '', fmtDate(video.published), video.duration != null ? fmtDuration(video.duration) : ''].filter(Boolean).join(' · ') : '';
   return shell(
     `${title} - videos.flisk.si`,
-    `${film ? filmData(target, video, known.thumbnail) : ''}<header class="top">${logo(30)}${searchBox('')}</header><main><div class="watch"><div class="player" data-key="${esc(videoKey(target))}" data-title="${esc(known.title)}" data-topics="${esc(known.topics)}">${known.thumbnail ? `<img src="${esc(known.thumbnail)}" alt="" referrerpolicy="no-referrer">` : ''}<iframe src="${esc(embedUrl(target))}" title="${esc(title)}" sandbox="allow-scripts allow-same-origin allow-popups allow-presentation" referrerpolicy="${src === 'youtube' ? 'strict-origin-when-cross-origin' : 'no-referrer'}" allow="fullscreen" loading="lazy"></iframe></div><h1>${esc(title)}</h1><p class="by">${video?.channel ? `<b>${esc(video.channel)}</b> · ` : ''}${esc(meta ? `${meta} · ` : '')}<span class="srcb ${esc(src)}">${esc(siteName(target))}</span>${badge(video)}</p><div class="acts"><a class="btn main" href="${esc(originalUrl(target))}" rel="noopener noreferrer" target="_blank">${ICON.external(16)}Open on ${esc(site)}</a>${video?.talk ? `<a class="btn" href="${esc(video.talk.url)}" rel="noopener noreferrer" target="_blank">${ICON.external(16)}More on ${esc(video.talk.name)}</a>` : ''}${similar ? searchButton('btn', similar, `${ICON.similar(16)}More like this`, 'more_like_this') : ''}${video ? saveButton({ ...target, title: video.title, channel: video.channel, duration: video.duration, thumbnail: known.thumbnail ?? (src === 'archive' ? archiveImage(id) : '') }) : ''}</div>${video?.description ? `<div class="desc">${esc(video.description)}</div>` : ''}${silent ? `<p class="note">${esc(site)} did not answer, so the player may not work right now. Try again in a minute.</p>` : ''}${rowSection('Watch next', '', next, { event: 'watch_next' })}</div></main><footer class="f">The player is embedded from ${esc(site)} and runs in a sandbox.${[src, ...next.map((r) => r.src)].includes('youtube') ? ` ${YOUTUBE_TERMS}` : ''}</footer>`,
-    { noindex: !film, scripts: [WATCHED_JS, SAVED_JS], share: { title, about: oneLine(video?.description), image: known.thumbnail, path: watchPath({ ...target, title: video?.title }) } },
+    `${film ? filmData(target, video, known.thumbnail) : ''}<header class="top">${logo(30)}${searchBox('')}</header><main><div class="watch"><div class="player" data-key="${esc(videoKey(target))}" data-title="${esc(known.title)}" data-topics="${esc(known.topics)}">${known.thumbnail ? `<img src="${esc(known.thumbnail)}" alt="" referrerpolicy="no-referrer">` : ''}<iframe src="${esc(watchUrl(embedUrl(target), src))}" title="${esc(title)}" sandbox="allow-scripts allow-same-origin allow-popups allow-presentation" referrerpolicy="${src === 'youtube' ? 'strict-origin-when-cross-origin' : 'no-referrer'}" allow="autoplay; fullscreen" loading="lazy"></iframe></div><h1>${esc(title)}</h1><p class="by">${video?.channel ? `<b>${esc(video.channel)}</b> · ` : ''}${esc(meta ? `${meta} · ` : '')}<span class="srcb ${esc(src)}">${esc(siteName(target))}</span>${badge(video)}</p><div class="acts"><a class="btn main" href="${esc(originalUrl(target))}" rel="noopener noreferrer" target="_blank">${ICON.external(16)}Open on ${esc(site)}</a>${video?.talk ? `<a class="btn" href="${esc(video.talk.url)}" rel="noopener noreferrer" target="_blank">${ICON.external(16)}More on ${esc(video.talk.name)}</a>` : ''}${similar ? searchButton('btn', similar, `${ICON.similar(16)}More like this`, 'more_like_this') : ''}${video ? saveButton({ ...target, title: video.title, channel: video.channel, duration: video.duration, thumbnail: known.thumbnail ?? (src === 'archive' ? archiveImage(id) : '') }) : ''}</div>${video?.description ? `<div class="desc">${esc(video.description)}</div>` : ''}${silent ? `<p class="note">${esc(site)} did not answer, so the player may not work right now. Try again in a minute.</p>` : ''}${rowSection('Watch next', '', next, { event: 'watch_next' })}</div></main><footer class="f">The player is embedded from ${esc(site)} and runs in a sandbox.${[src, ...next.map((r) => r.src)].includes('youtube') ? ` ${YOUTUBE_TERMS}` : ''}</footer>`,
+    { noindex: !film, scripts: [WATCHED_JS, SAVED_JS, PLAY_JS], share: { title, about: oneLine(video?.description), image: known.thumbnail, path: watchPath({ ...target, title: video?.title }) } },
   );
 }
 

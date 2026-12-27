@@ -122,7 +122,7 @@ describe('the pages', () => {
     expect(f.calls.map((c) => c.url)).toEqual([URL_OF_FILE]);
     const policy = res.headers.get('content-security-policy');
     expect(policy).toContain("img-src 'self' data: https://flisk.si https://i.vimeocdn.com https://i.ytimg.com;");
-    expect(policy).toContain('frame-src https://player.vimeo.com;');
+    expect(policy).toContain('frame-src https://player.vimeo.com');
   });
   test('the picture of one of our videos is behind its player, and the page allows it', async () => {
     const film = pick('The Last Repair Shop');

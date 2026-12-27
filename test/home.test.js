@@ -27,7 +27,7 @@ describe('home page', () => {
     expect(h).not.toContain('YouTube'); // only pages that show something of YouTube name it
     expect(h).toContain('https://flisk.si/assets/bar.js');
     expect(h).toContain('https://flisk.si/assets/footer.js');
-    expect(r.headers.get('content-security-policy')).toContain("frame-src 'none'");
+    expect(r.headers.get('content-security-policy')).not.toMatch(/frame-src[^;]*(\*|https:[ ;])/);
     for (const t of ['Science', 'History', 'Art']) expect(h).toContain(`<a class="chip" href="/search/${t.toLowerCase()}">${t}</a>`);
     expect(TOPICS).toEqual(['Science', 'Nature', 'Space', 'History', 'Music', 'Documentary', 'Education', 'Technology', 'AI', 'Art', 'Cooking', 'Sport', 'Travel']);
     expect(h).not.toContain('/search/space'); // none of our own films matches it, so the chip would open an empty page
@@ -113,7 +113,7 @@ describe('home cache and CSP', () => {
     const hosts = [...(await r.clone().text()).matchAll(/<img src="https:\/\/([^/"]+)\//g)].map((m) => m[1]);
     expect([...new Set(hosts)].sort()).toEqual(['archive.org', 'i.vimeocdn.com']);
     const policy = r.headers.get('content-security-policy');
-    for (const part of ["default-src 'none'", "style-src 'self' 'unsafe-inline' https://flisk.si", 'font-src https://raw.githubusercontent.com', 'script-src https://flisk.si https://flisk.sh', "connect-src 'self' https://analytics.flisk.si https://flisk.sh", "frame-src 'none'", "form-action 'self'", "frame-ancestors 'self' https://analytics.flisk.si", "base-uri 'none'"]) expect(policy).toContain(part);
+    for (const part of ["default-src 'none'", "style-src 'self' 'unsafe-inline' https://flisk.si", 'font-src https://raw.githubusercontent.com', 'script-src https://flisk.si https://flisk.sh', "connect-src 'self' https://analytics.flisk.si https://flisk.sh", 'frame-src https://player.vimeo.com', "form-action 'self'", "frame-ancestors 'self' https://analytics.flisk.si", "base-uri 'none'"]) expect(policy).toContain(part);
     expect(policy).not.toContain("frame-ancestors 'none'");
   });
   test('neither a home page without the catalogue nor a search page is kept by browsers', async () => {
