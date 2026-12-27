@@ -6,6 +6,7 @@
 // Without the key the YouTube channels are left out of the run. Why it works like this: docs/adr/0005-the-catalogue-grows-by-itself.md
 import { FEEDS, GROUPS, laneOf } from '../src/feeds.js';
 import { isBlocked, weakTitle } from '../src/quality.js';
+import { isAbout } from '../src/subjects.js';
 import { clean, getJson, plain } from '../src/sources.js';
 import { httpsImage, validHost, validId } from '../src/validate.js';
 
@@ -130,6 +131,7 @@ const AIE_DAYS = {
   'AI Engineer Europe 2026': '2026-04-08', 'AI Engineer Miami 2026': '2026-04-20', 'AI Engineer Singapore 2026': '2026-05-15', "AI Engineer World's Fair 2026": '2026-06-29', 'worldsfair-2026-online-track': '2026-06-29',
   'AI Engineer Paris 2026': '2026-09-23', 'AI Engineer New York 2026': '2026-10-12', 'AI Engineer NYC 2026 Online Talks': '2026-10-12', 'AI Engineer Shanghai 2026': '2026-11-05', 'AI Engineer Code Summit 2026': '2026-11-10',
 };
+const CHOICE = 2; // one more when takeInOrder() or aieEntry() changes, so the list is read again
 // Its topics that have a page here (NARROWER in src/feeds.js).
 const AIE_TOPICS = { 'model-context-protocol': 'mcp', 'rag-and-knowledge': 'rag', 'search-and-retrieval': 'rag', 'agent-engineering': 'agents', 'coding-agents': 'agents', 'multi-agent-systems': 'agents', 'agent-orchestration': 'agents' };
 const aieEntry = (feed, x, count, days) => {
@@ -149,15 +151,23 @@ const aieEntry = (feed, x, count, days) => {
 };
 
 const MANY_TALKS = 10;
-// The popular ones and the newest in turn, so both are there from the first day. A talk that was filmed twice comes once.
-function popularAndNewest(talks) {
+// The popular ones, the newest, and the newest about MCP and about RAG take turns, so each has something from the first day. Of
+// those last two, first the talks that say so in their title: the organiser also files talks there that only touch on it.
+// A talk that was filmed twice comes once.
+function takeInOrder(talks) {
   const titles = new Set();
   const once = talks.filter((v) => !titles.has(v.title) && titles.add(v.title));
+  const newest = once.toSorted((a, b) => b.published.localeCompare(a.published));
+  const about = (part) => newest.filter((v) => isAbout(v, part)).sort((a, b) => isAbout({ ...b, topics: '' }, part) - isAbout({ ...a, topics: '' }, part));
   const popular = once.filter((v) => v.count != null);
-  const newest = once.filter((v) => v.count == null).sort((a, b) => b.published.localeCompare(a.published)).slice(0, LIMITS.listSize - popular.length);
-  const out = [];
-  while (popular.length || newest.length) out.push(...popular.splice(0, 1), ...newest.splice(0, 1));
-  return out;
+  const queues = [popular, about('mcp'), about('rag'), newest].map((list) => list.values());
+  const order = new Set();
+  while (order.size < LIMITS.listSize) {
+    const before = order.size;
+    for (const queue of queues) for (const v of queue) if (!order.has(v)) { order.add(v); break; }
+    if (order.size === before) break;
+  }
+  return [...order].slice(0, LIMITS.listSize);
 }
 
 // One adapter for each kind of source.
@@ -238,10 +248,11 @@ export const ADAPTERS = {
   },
   'ai-engineer': {
     async talks(feed, held, { fetch, now }) {
-      if (held && now - Date.parse(held.at) < LIMITS.listHours * HOUR_MS) return held;
+      if (held?.version.endsWith(`/${CHOICE}`) && now - Date.parse(held.at) < LIMITS.listHours * HOUR_MS) return held;
       const at = new Date(now).toISOString();
-      const version = (await getJson(fetch, `${AIE}/status`)).data?.corpusVersion;
-      if (typeof version !== 'string') return null;
+      const { corpusVersion } = (await getJson(fetch, `${AIE}/status`)).data ?? {};
+      if (typeof corpusVersion !== 'string') return null;
+      const version = `${corpusVersion}/${CHOICE}`;
       if (version === held?.version) return { ...held, at };
       const { data } = await getJson(fetch, `${AIE}/talks?format=json`, { timeout: 90000 }); // 13 MB
       const all = data && typeof data === 'object' ? Object.values(data) : [];
@@ -251,7 +262,7 @@ export const ADAPTERS = {
       // Nothing in their documents promises that the list begins with the popular ones. When its start is sorted by title too, no talk has a place.
       const start = all.slice(0, LIMITS.listTop).map((x) => String(x?.title).toLowerCase());
       const hasOrder = start.some((t, i) => i > 1 && t < start[i - 1] && start[i - 1] < start[i - 2]);
-      const talks = popularAndNewest(all.map((x, i) => aieEntry(feed, x, hasOrder && i < LIMITS.listTop ? -i : undefined, days)).filter((v) => v && v.published > year));
+      const talks = takeInOrder(all.map((x, i) => aieEntry(feed, x, hasOrder && i < LIMITS.listTop ? -i : undefined, days)).filter((v) => v && v.published > year));
       const ids = all.filter((x) => iso(days[x?.event]) > year).map((x) => x.videoId);
       return talks.length ? { version, at, days, talks, ids } : null; // an empty list is a broken answer, not a reason to drop everything
     },
