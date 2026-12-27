@@ -419,10 +419,10 @@ describe('the pages', () => {
     const res = await (await filled()).get(`/watch/youtube/doc-140/${ytId(140)}`);
     const h = await res.text();
     expect(res.status).toBe(200);
-    expect(h).toContain(`src="https://www.youtube-nocookie.com/embed/${ytId(140)}"`);
-    expect(h).toContain('referrerpolicy="strict-origin-when-cross-origin" allow="fullscreen"');
+    expect(h).toContain(`src="https://www.youtube-nocookie.com/embed/${ytId(140)}?enablejsapi=1"`);
+    expect(h).toContain('referrerpolicy="strict-origin-when-cross-origin" allow="autoplay; fullscreen"');
     expect(h).toContain('YouTube Terms of Service');
-    expect(res.headers.get('content-security-policy')).toContain('frame-src https://www.youtube-nocookie.com;');
+    expect(res.headers.get('content-security-policy')).toContain('frame-src https://www.youtube-nocookie.com');
   });
 
   test('any other YouTube video is not found', async () => {

@@ -84,7 +84,7 @@ describe('the pages', () => {
     expect(body).toMatch(/<section class="rowsec" id="because" hidden>/);
     expect(body.match(/class="forget" hidden/g)).toHaveLength(2);
     const policy = res.headers.get('content-security-policy');
-    expect(policy).toContain('script-src https://flisk.si https://flisk.sh https://videos.flisk.si/watched.js https://videos.flisk.si/saved.js;');
+    expect(policy).toContain('script-src https://flisk.si https://flisk.sh https://videos.flisk.si/watched.js https://videos.flisk.si/saved.js https://videos.flisk.si/play.js;');
     const hosts = [...(await (await get('/cards')).text()).matchAll(/<img src="(https:\/\/[^/]+)/g)].map((m) => m[1]);
     expect(hosts.length).toBeGreaterThan(0);
     for (const h of new Set(hosts)) expect(policy).toContain(h);

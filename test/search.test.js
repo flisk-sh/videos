@@ -203,10 +203,10 @@ describe('result page', () => {
     expect(h).not.toContain('<script>alert(1)');
     expect(h).toContain('&quot;&gt;&lt;script&gt;alert(1)&lt;/script&gt;');
   });
-  test('the CSP lists exactly the thumbnail hosts on the page, and no frames', async () => {
+  test('the CSP lists exactly the thumbnail hosts on the page, and frames only the players of its cards', async () => {
     const policy = (await run('/search/ljubljana/open')).headers.get('content-security-policy');
-    expect(policy).toContain("img-src 'self' data: https://flisk.si https://archive.org https://sepiasearch.org;");
-    expect(policy).toContain("frame-src 'none';");
+    expect(policy).toContain("img-src 'self' data: https://flisk.si https://archive.org https://sepiasearch.org https://*.archive.org;");
+    expect(policy).not.toMatch(/frame-src[^;]*(\*|https:[ ;])/);
     expect(policy).not.toMatch(/img-src[^;]*\shttps:(\s|;)/);
     expect(policy).toContain("frame-ancestors 'self' https://analytics.flisk.si");
     const empty = (await run('/search/ljubljana/open', fakeFetch({ sepia: () => Response.json({ data: [] }), archive: () => Response.json({ response: { docs: [] } }) }))).headers.get('content-security-policy');

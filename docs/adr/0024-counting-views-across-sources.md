@@ -1,6 +1,6 @@
 # 0024. Counting views across sources
 
-- Status: proposed (the owner asked for this ADR on 2026-12-27; nothing is built)
+- Status: accepted by the owner on 2026-12-27
 - Date: 2026-12-27
 - Follows: [ADR 0004](0004-page-addresses-say-what-is-on-the-page.md), [ADR 0007](0007-what-to-watch-next.md), [ADR 0020](0020-technology-is-a-kind-of-its-own.md), [ADR 0023](0023-autoplay-a-preview-on-hover-and-open-after-ten-seconds.md), [Analytics ADR 0013](https://github.com/flisk-sh/analytics/blob/main/docs/adr/0013-the-public-trends-list.md)
 
@@ -30,8 +30,10 @@ One number is harder than it looks:
 
 | Source | A play is |
 | --- | --- |
-| Vimeo, PeerTube | the player reports 10 seconds of playing (half of a video shorter than 20 seconds), with the tab visible. The messages are read by our own script; nothing of theirs is loaded into our page |
-| YouTube, Internet Archive, media.ccc.de | somebody pressed in the player, as `public/watched.js` notices today |
+| Vimeo, YouTube, PeerTube, media.ccc.de in our `<video>` | the player reports 10 seconds of playing (half of a video shorter than 20 seconds), with the tab visible. The messages are read by our own script; nothing of theirs is loaded into our page |
+| Internet Archive, and media.ccc.de's own player when autoplay is off | somebody pressed in the player |
+
+PeerTube's reports do not say whether it is muted, so there a page that hovering opened counts only after a press.
 
 A silent autoplay is not a play until the visitor presses in the player or turns the sound on. So a page that opened by itself and was left alone counts as an open only. "Because you watched" uses the same rule, or autoplay would fill it with videos nobody chose.
 
@@ -55,6 +57,8 @@ In Flisk Analytics, not in a new database here. That needs a change and an ADR t
 
 This Worker reads the public list at most once an hour and keeps it in the Cache API. When it does not answer, the pages show no numbers.
 
+Built on 2026-12-27: points 1 to 3. "Popular here" (point 4) waits until there are numbers to order by.
+
 ## Consequences
 
 - Each play is one more request to Flisk Analytics, out of the 100,000 a day that all Flisk sites share ([ADR 0016](0016-fixed-files-do-not-run-the-worker.md)). With about 200 people a month that is nothing; it is checked again at 100 times that.
@@ -72,4 +76,4 @@ This Worker reads the public list at most once an hour and keeps it in the Cache
 
 ## Order of work
 
-1. ADR 0023's tries by hand. 2. `play` and `hover_open` events here. 3. Analytics ADR and list. 4. Numbers on the pages, once any video reaches 5 people.
+1. The `play` and `hover_open` events here (done with ADR 0023). 2. An ADR and the list in Analytics. 3. Numbers on the pages.
