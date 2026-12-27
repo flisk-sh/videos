@@ -167,11 +167,11 @@ async function store(cache, name, params, value, seconds) {
 }
 
 const FROM_SERVER = 20; // videos asked of one PeerTube server for one search
-// One slow server must not hold up the page: once half of them gave a list, the others get a little longer, and nobody waits for more than
+// One slow server must not hold up the page: once half of them gave videos, the others get a little longer, and nobody waits for more than
 // two seconds (search.flisk.si, which asks our API, waits 2.5). What comes later is kept for the next one who asks.
 const GRACE_MS = 400;
 const LONGEST_MS = 2000;
-// Each job gives true when its server gave a list; one that failed is no reason to hurry the others.
+// Each job gives true when its server had videos; one that failed or found nothing is no reason to hurry the others.
 function soonEnough(jobs) {
   return new Promise((resolve) => {
     let left = jobs.length;
@@ -204,7 +204,7 @@ const FETCHERS = {
       const jobs = PEERTUBE_HOSTS.map(async (host, i) => {
         const { data } = await getJson(fetch, peertubeUrl(host, { q, dur, count: FROM_SERVER }), { redirect: 'manual' });
         answers[i] = parsePeerTubeSearch(data, host)?.filter((r) => inBucket(r.duration, dur)) ?? null;
-        return answers[i] !== null;
+        return answers[i]?.length > 0;
       });
       let all = false;
       const last = Promise.all(jobs).then(() => { all = true; });
