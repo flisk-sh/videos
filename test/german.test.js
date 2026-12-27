@@ -80,7 +80,7 @@ describe('what search engines read', () => {
     }
   });
   test('a page they may not keep has no such tags, and its other language is behind a button', async () => {
-    for (const path of ['/de/search/natur', '/de/watch/peertube/x/tube.example.org/11111111-2222-4333-8444-555555555555']) {
+    for (const path of ['/de/search/natur', '/de/watch/archive/n1slv-september-29-2025/N1SLV_20250929_040000']) {
       const h = await page(path);
       expect(h).toContain('noindex');
       expect(h).not.toContain('rel="alternate"');
@@ -115,7 +115,7 @@ describe('the German pages', () => {
   });
   test('a video of ours with the typed word itself in its title is found too', async () => {
     const url = 'https://data.example.org/catalogue.json';
-    const videos = [['1', 'Klima und Netze'], ['2', 'Climate and grids'], ['3', 'Klima']].map(([n, title]) => ({ src: 'peertube', id: `11111111-2222-4333-8444-55555555555${n}`, host: 'tube.example.org', title, channel: 'C', duration: 600, published: '2026-12-01T00:00:00.000Z', topics: 'x' }));
+    const videos = [['1', 'Klima und Netze'], ['2', 'Climate and grids'], ['3', 'Klima']].map(([n, title]) => ({ src: 'peertube', id: `11111111-2222-4333-8444-55555555555${n}`, host: 'makertube.net', title, channel: 'C', duration: 600, published: '2026-12-01T00:00:00.000Z', topics: 'x' }));
     const fetch = fakeFetch({ over: (u) => (u === url ? Response.json({ videos }) : null) });
     const found = async (path) => [...(await (await handle(new Request(ORIGIN + path), { CATALOGUE_URL: url }, { fetch, cache: null })).text()).matchAll(/<h3><a[^>]*>([^<]*)/g)].map((m) => m[1]);
     const all = await found('/de/search/klima');
@@ -130,7 +130,7 @@ describe('the German pages', () => {
   test('another site gets the words as they were typed, and our own films stay above its videos', async () => {
     const fetch = fakeFetch();
     const h = await (await get('/de/search/musik/open', fetch)).text();
-    expect(fetch.calls.find((c) => c.url.includes('sepiasearch')).url).toContain('search=musik&');
+    expect(fetch.calls.find((c) => c.url.includes('/api/v1/search/videos')).url).toContain('search=musik&');
     expect(h).toContain('class="srcb vimeo"');
   });
   test('what is saved has the address without a language, so one list serves both', async () => {

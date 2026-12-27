@@ -1,15 +1,16 @@
 // Video search for videos.flisk.si. Two open, free sources searched live, no key, no scraping:
-//   peertube: SepiaSearch (sepiasearch.org), the search engine of the PeerTube network
-//   archive:  the Internet Archive's advanced search, restricted to mediatype:movies
+//   peertube: the search of each PeerTube server in src/trusted.js, for that server's own videos
+//   archive:  the Internet Archive's advanced search, restricted to movies in the collections of src/trusted.js
 //   vimeo:    the documentaries we picked by hand (src/picks.js), searched in memory, no request
 //   youtube, ccc: videos of the channels and conferences we follow (src/feeds.js), searched in our own catalogue; neither is asked anything here
-// Each source gets at most one request per page view, its answer
+// Each server and the Archive get at most one request per page view, the answer
 // is kept 10 minutes in the Cache API, and a source that fails never fails the page: the other one is shown.
 import { cleanQuery, validHost, validId, httpsImage, inBucket, DURATIONS, MAX_PAGE } from './validate.js';
 import { PICKS } from './picks.js';
 import { searchOurs } from './search.js';
 import { isBlocked } from './quality.js';
 import { channelOf } from './feeds.js';
+import { PEERTUBE_HOSTS, isTrustedHost, ARCHIVE_ONLY } from './trusted.js';
 
 export const UA = 'flisk-videos/1.0 (https://videos.flisk.si)';
 export const PAGE_SIZE = 20;
@@ -59,22 +60,34 @@ export function seconds(v) {
 }
 
 // ---- parsing: each returns an array of results (maybe empty), or null when the answer is not the shape we expect ----
-export function parseSepia(j) {
+// The picture of a video in a PeerTube server's answer. A server from 8.1 on lists it in several sizes: the smallest wide one
+// that fills a card, or the largest when all are smaller.
+const CARD_WIDTH = 640;
+export const peertubePicture = (host, x) => {
+  const all = (Array.isArray(x?.thumbnails) ? x.thumbnails : []).filter((t) => t?.width > 0 && httpsImage(t.fileUrl)).sort((a, b) => a.width - b.width);
+  const wide = all.filter((t) => t.width > t.height);
+  const some = wide.length ? wide : all;
+  const path = x?.previewPath || x?.thumbnailPath;
+  return httpsImage((some.find((t) => t.width >= CARD_WIDTH) ?? some.at(-1))?.fileUrl ?? (path && `https://${host}${path}`));
+};
+
+// The answer of one server's search. Only videos of that server: what it knows of others is not what we chose.
+export function parsePeerTubeSearch(j, host) {
   if (!j || !Array.isArray(j.data)) return null;
   const out = [];
   for (const x of j.data) {
-    if (!x || typeof x !== 'object' || x.isLive || x.nsfw === true) continue;
-    const host = x.channel?.host || x.account?.host;
+    if (!x || typeof x !== 'object' || x.isLive || x.nsfw === true || x.isLocal === false) continue;
+    const from = x.channel?.host || x.account?.host || host;
     const id = [x.uuid, x.shortUUID].find((v) => validId('peertube', v));
     const title = clean(x.name, 200);
-    if (!id || !validHost(host) || !title) continue;
+    if (!id || from !== host || !title) continue;
     out.push({
       id,
       src: 'peertube',
       host,
       title,
       channel: clean(x.channel?.displayName || x.account?.displayName || x.channel?.name, 100),
-      thumbnail: httpsImage(x.thumbnailUrl) || null,
+      thumbnail: peertubePicture(host, x) || null,
       duration: count(x.duration),
       views: count(x.views),
       published: isoDate(x.publishedAt),
@@ -125,9 +138,9 @@ export async function getJson(fetch, url, { redirect = 'follow', headers = {}, t
   }
 }
 
-export const sepiaUrl = ({ q, page, dur, per }) => {
+export const peertubeUrl = (host, { q, dur, count }) => {
   const b = DURATIONS[dur];
-  return `https://sepiasearch.org/api/v1/search/videos?search=${encodeURIComponent(q)}&count=${per}&start=${(page - 1) * per}&nsfw=false${b ? `&durationMin=${b.min}${b.max === Infinity ? '' : `&durationMax=${b.max}`}` : ''}`;
+  return `https://${host}/api/v1/search/videos?search=${encodeURIComponent(q)}&searchTarget=local&isLocal=true&count=${count}&start=0&nsfw=false&sort=-match${b ? `&durationMin=${b.min}${b.max === Infinity ? '' : `&durationMax=${b.max}`}` : ''}`;
 };
 // Lucene operators are dropped: the words are what matters, and a stray quote or colon must not break the query.
 export const archiveTerms = (q) => q.replace(/[+\-&|!(){}[\]^"~*?:\\/]/g, ' ').replace(/\s+/g, ' ').trim();
@@ -136,7 +149,7 @@ export const archiveUrl = ({ query, page, per, sort }) =>
 
 // ---- cache: the Cache API of the Worker's data centre (free, no binding). Failures are never cached. ----
 const cacheKey = (name, params) => new Request(`https://videos.flisk.si/cache/${name}/v1?${new URLSearchParams(params)}`);
-// `keep(value)` decides whether a finished value is worth storing (a partial answer is not); `seconds` is how long.
+// `keep(value)` decides whether a finished value is worth storing (a partial answer is not); `seconds` is how long, a number or seconds(value).
 export async function cached(cache, name, params, make, { seconds = CACHE_SECONDS, keep = (v) => v != null } = {}) {
   const key = cacheKey(name, params);
   try {
@@ -146,26 +159,35 @@ export async function cached(cache, name, params, make, { seconds = CACHE_SECOND
   const value = await make();
   if (value != null && keep(value)) {
     try {
-      await cache?.put(key, new Response(JSON.stringify(value), { headers: { 'content-type': 'application/json', 'cache-control': `public, max-age=${seconds}` } }));
+      await cache?.put(key, new Response(JSON.stringify(value), { headers: { 'content-type': 'application/json', 'cache-control': `public, max-age=${typeof seconds === 'function' ? seconds(value) : seconds}` } }));
     } catch {}
   }
   return value;
 }
 
-// One source, one request. { items, full } where `full` says the source may have more on the next page; null on failure.
+const FROM_SERVER = 20; // videos asked of one PeerTube server for one search
+const SERVER_TIMEOUT_MS = 3000; // the page waits for the slowest server
+// { items, full } where `full` says the source may have more on the next page; null on failure.
 const FETCHERS = {
-  peertube: ({ q, page, dur, per }, { fetch, cache }) =>
-    cached(cache, 'sepia', { q: q.toLowerCase(), page, dur: dur || '', per }, async () => {
-      const { data } = await getJson(fetch, sepiaUrl({ q, page, dur, per }));
-      const all = parseSepia(data);
-      if (!all) return null;
-      return { items: all.filter((r) => inBucket(r.duration, dur)).slice(0, per), full: Array.isArray(data.data) && data.data.length >= per };
-    }),
+  // One request to each server for its best matches; taken in turn they make one list, and each page is cut from that same list.
+  // A server that does not answer is left out. That list is `partial` and kept for a minute only.
+  peertube: async ({ q, page, dur, per }, { fetch, cache }) => {
+    const found = await cached(cache, 'peertube', { q: q.toLowerCase(), dur: dur || '' }, async () => {
+      const answers = await Promise.all(PEERTUBE_HOSTS.map(async (host) => {
+        const { data } = await getJson(fetch, peertubeUrl(host, { q, dur, count: FROM_SERVER }), { redirect: 'manual', timeout: SERVER_TIMEOUT_MS });
+        return parsePeerTubeSearch(data, host)?.filter((r) => inBucket(r.duration, dur));
+      }));
+      const ok = answers.filter(Boolean);
+      return ok.length ? { items: interleave(ok), partial: ok.length < answers.length } : null;
+    }, { seconds: (v) => (v.partial ? 60 : CACHE_SECONDS) });
+    const end = page * per;
+    return found && { items: found.items.slice(end - per, end), full: found.items.length > end, partial: found.partial };
+  },
   archive: async ({ q, page, dur, per }, { fetch, cache }) => {
     const terms = archiveTerms(q);
     if (!terms) return { items: [], full: false };
-    return cached(cache, 'archive', { q: terms.toLowerCase(), page, dur: dur || '', per }, async () => {
-      const { data } = await getJson(fetch, archiveUrl({ query: `(${terms}) AND mediatype:movies`, page, per }));
+    return cached(cache, 'trusted-archive', { q: terms.toLowerCase(), page, dur: dur || '', per }, async () => {
+      const { data } = await getJson(fetch, archiveUrl({ query: `(${terms}) AND mediatype:movies${ARCHIVE_ONLY}`, page, per }));
       const all = parseArchive(data);
       if (!all) return null;
       // The Archive cannot filter by length, so a length filter is applied here; items with no known runtime are left out.
@@ -210,9 +232,10 @@ function bothWays(typed, english) {
 
 // { results, sources: { peertube, archive, vimeo, youtube } each 'ok' | 'failed' | 'skipped', hasMore, page }
 // src 'all' is everything of ours: the picks and the catalogue, no request to a live source. 'open' adds PeerTube and the
-// Internet Archive, where anybody can upload anything (docs/adr/0006).
+// Internet Archive, from the places in src/trusted.js only (docs/adr/0026).
 // `catalogue()` gives the videos of the channels we follow (PeerTube, YouTube and media.ccc.de). `close` is true when no video of ours has every
 // word and the results are those that have some of them (src/search.js). Only a search of ours alone does that.
+// `partial` is true when some of the PeerTube servers did not answer.
 // vimeo is 'skipped' when no pick matches, and youtube when nothing in the catalogue does, so "every source failed" keeps its meaning.
 // `english`: the same words in English, when they were typed in another language (src/words.js). Our topics are English, so our own
 // videos are looked up with both; the live sources get the words as typed.
@@ -244,8 +267,8 @@ export async function searchVideos({ q, english = q, src = 'all', page = 1, dur 
   const lead = [...picks, ...spread(await first, FOLLOWED_FIRST)];
   if (lead.some((r) => r.src === 'youtube')) sources.youtube = 'ok';
   const known = new Set(lead.map((r) => `${r.src}:${r.id}`));
-  const live = interleave(ok.map((a) => a.items), PAGE_SIZE).filter((r) => !known.has(`${r.src}:${r.id}`) && !isBlocked(r));
-  return { results: [...lead, ...live], sources, hasMore: page < MAX_PAGE && ok.some((a) => a.full), page };
+  const live = interleave(ok.map((a) => a.items), PAGE_SIZE).filter((r) => !known.has(`${r.src}:${r.id}`) && !isBlocked(r) && (r.src !== 'peertube' || isTrustedHost(r.host)));
+  return { results: [...lead, ...live], sources, hasMore: page < MAX_PAGE && ok.some((a) => a.full), partial: ok.some((a) => a.partial), page };
 }
 
 export const HOME_CARDS = 12;

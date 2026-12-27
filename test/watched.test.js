@@ -63,7 +63,7 @@ describe('the choice', () => {
 describe('the pages', () => {
   const off = FEEDS.find((f) => f.offHome === true);
   const on = FEEDS.find((f) => !f.offHome);
-  const video = (id, feed, more = {}) => ({ src: 'peertube', host: 'tube.example.org', id, title: `Film ${id}`, channel: 'C', topics: feed.topics, feed: feed.key, published: '2026-12-01T00:00:00Z', thumbnail: null, ...more });
+  const video = (id, feed, more = {}) => ({ src: 'peertube', host: 'makertube.net', id, title: `Film ${id}`, channel: 'C', topics: feed.topics, feed: feed.key, published: '2026-12-01T00:00:00Z', thumbnail: null, ...more });
 
   test('what can be chosen is the picks and what is for the home page', () => {
     const list = yours([video('a', on), ...(off ? [video('b', off)] : [])], NOW);
@@ -98,11 +98,9 @@ describe('the pages', () => {
     expect(body).toContain(`data-topics="${pick.topics}"`);
     expect(res.headers.get('content-security-policy')).toContain('https://videos.flisk.si/watched.js ');
   });
-  test('a video whose source does not answer has no title to remember, not the stand-in on the page', async () => {
-    const id = '11111111-2222-4333-8444-555555555555';
-    const body = await htmlOf(await get(`/watch/peertube/video/tube.example.org/${id}`), expect);
-    expect(body).toContain('<h1>Video on tube.example.org</h1>');
-    expect(body).toContain(`data-key="peertube/${id}" data-title="" data-topics=""`);
+  test('a video whose source does not answer has no player, so there is nothing to remember', async () => {
+    const body = await (await get('/watch/peertube/video/makertube.net/11111111-2222-4333-8444-555555555555')).text();
+    expect(body).not.toContain('data-key=');
   });
   test('a page without cards gets no script, and a bad address cannot widen the policy', async () => {
     expect((await get('/nothing-here')).headers.get('content-security-policy')).toContain('script-src https://flisk.si https://flisk.sh;');

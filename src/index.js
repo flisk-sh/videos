@@ -9,7 +9,7 @@
 //   GET /cards            the cards that "Because you watched" chooses from (public/watched.js)
 //   GET /api/search       { q, results: [...] } for ?q= (&src= &dur= &page=)
 //   The icons, robots.txt, opensearch.xml, watched.js and saved.js are files in public/: Cloudflare answers those itself (docs/adr/0016)
-// Sources: SepiaSearch (the PeerTube network), the Internet Archive, and the documentaries in src/picks.js and the
+// Sources: the PeerTube servers and the collections of the Internet Archive in src/trusted.js (docs/adr/0026), and the documentaries in src/picks.js and the
 // catalogue that a scheduled job fills (scripts/collect.js). No database, no keys: free public
 // sources, answers kept 10 minutes in the Cache API.
 import { searchVideos } from './sources.js';
@@ -22,6 +22,7 @@ import { searchOurs } from './search.js';
 import { homeRows, similarSearch, titleAndTopics, watchNext, yours } from './recommend.js';
 import { isBlocked } from './quality.js';
 import { NARROWER } from './feeds.js';
+import { PEERTUBE_HOSTS } from './trusted.js';
 import { SAVED_JS, TOPICS, TOPIC_PAGES, WATCHED_JS, PLAY_JS, cardsPage, homePage, latestVideosPage, resultsPage, watchPage, messagePage } from './page.js';
 import { LANGS, inLang, parseLatestPath, searchPath, splitLang, watchPath, parseSearchPath, parseWatchPath } from './paths.js';
 import { WORDS } from './words.js';
@@ -31,7 +32,7 @@ const selfOrigin = (env) => String(env.PUBLIC_ORIGIN || 'https://videos.flisk.si
 
 // The Content-Security-Policy is built per response.
 //  - frame-src is 'none' everywhere except the watch page, where it is the one origin of the video's embed, never a wildcard.
-//  - img-src lists the exact hosts of the thumbnails that are on that very page (SepiaSearch's image proxy, archive.org),
+//  - img-src lists the exact hosts of the thumbnails that are on that very page (a PeerTube server we follow, archive.org),
 //    never https: in general. Thumbnails are loaded straight from those hosts, there is no image proxy of our own.
 //  - script-src has our own scripts, each by its full address, on the pages that use them (public/watched.js, public/saved.js).
 // All are re-checked here, so a bad value can never widen the policy.
@@ -71,10 +72,10 @@ export const csp = ({ imgHosts = [], frameOrigin = null, scripts = [], previews 
 
 const BASE_HEADERS = { 'x-content-type-options': 'nosniff', 'referrer-policy': 'strict-origin-when-cross-origin' };
 
-export const html = (body, { status = 200, imgHosts, frameOrigin, scripts, previews, cacheSeconds = 0 } = {}) =>
+export const html = (body, { status = 200, imgHosts, frameOrigin, scripts, previews, cacheSeconds = 0, private: own = false } = {}) =>
   new Response(body, {
     status,
-    headers: { ...BASE_HEADERS, 'content-type': 'text/html; charset=utf-8', 'content-security-policy': csp({ imgHosts, frameOrigin, scripts, previews }), 'cache-control': cacheSeconds ? `public, max-age=${cacheSeconds}` : 'no-store' },
+    headers: { ...BASE_HEADERS, 'content-type': 'text/html; charset=utf-8', 'content-security-policy': csp({ imgHosts, frameOrigin, scripts, previews }), 'cache-control': cacheSeconds ? `${own ? 'private' : 'public'}, max-age=${cacheSeconds}` : 'no-store' },
   });
 
 // Public data and no cookies, so any page may read it.
@@ -107,7 +108,7 @@ async function search(url, self, deps) {
   const failed = asked.filter((s) => s === 'failed').length;
   const body = { q, page, results: r.results.map((x) => apiResult(x, self)), hasMore: r.hasMore, sources };
   if (failed && failed === asked.length) return json({ ...body, error: 'the video sources did not answer, try again in a minute' }, 502);
-  return json(body, 200, !failed); // a partial answer is not worth keeping in other caches
+  return json(body, 200, !failed && !r.partial); // a partial answer is not worth keeping in other caches
 }
 
 // To the address in the path. What is not ours in the query (utm_source and the like) goes along, so the visit keeps its
@@ -135,15 +136,18 @@ async function watch(url, lang, self, deps) {
   if (isBlocked(target)) return html(messagePage(t, t.noVideo, t.takenOff), { status: 404 });
   const ours = loadCatalogue(deps); // never rejects; loads while the source answers
   const d = await videoDetails(target, { ...deps, catalogue: () => ours });
+  if (d.status === 'elsewhere') return html(messagePage(t, t.noVideo, t.elsewhere), { status: 404 });
   if (d.status === 'notfound') return html(messagePage(t, t.noVideo, t.unknown), { status: 404 });
-  const video = d.status === 'ok' ? d.video : null;
-  // One address per video, or its views would be spread over several. With no title known, the address stays as it is.
+  // Nobody could check it, and it is not one of ours: no player (docs/adr/0026).
+  if (d.status === 'unavailable') return html(messagePage(t, t.cannotOpen, t.later(target.host)), { status: 503 });
+  const { video } = d;
+  // One address per video, or its views would be spread over several.
   const path = watchPath({ ...target, title: video?.title });
-  if (old || (video && path !== url.pathname)) return redirect(lang, path, url, old ? ['src', 'host', 'id'] : []);
+  if (old || path !== url.pathname) return redirect(lang, path, url, old ? ['src', 'host', 'id'] : []);
   const catalogue = await ours;
   const next = watchNext(target, catalogue, { title: video?.title, now: (deps.now ?? Date.now)() });
   const known = titleAndTopics(target, catalogue, video?.title);
-  return html(watchPage({ ...target, lang, video, next: withPlays(next, await loadPlays(deps)), known, silent: !video || !!d.silent, similar: similarSearch(target, catalogue, video?.title) }), { imgHosts: thumbHosts([known, ...next]), frameOrigin: embedOrigin(target), previews: [...next, ...(src === 'ccc' ? [target] : [])], scripts: [self + WATCHED_JS, self + SAVED_JS, self + PLAY_JS] });
+  return html(watchPage({ ...target, lang, video, next: withPlays(next, await loadPlays(deps)), known, silent: !!d.silent, similar: similarSearch(target, catalogue, video?.title) }), { imgHosts: thumbHosts([known, ...next]), frameOrigin: embedOrigin(target), previews: [...next, ...(src === 'ccc' ? [target] : [])], scripts: [self + WATCHED_JS, self + SAVED_JS, self + PLAY_JS] });
 }
 
 const TOPIC_LEAST = 4; // a chip that opens one or two videos is a disappointment (docs/adr/0006)
@@ -156,10 +160,18 @@ const searchInQuery = (p) => {
   return q ? { q, src: SRC_VALUES.includes(src) ? src : 'all', dur: Object.hasOwn(DURATIONS, dur ?? '') ? dur : null, page: pageNumber(p.get('page')) ?? 1 } : null;
 };
 
+const topicsWith = (ours) => TOPICS.filter((t) => (TOPIC_PAGES[t] ? ofGroup(ours, TOPIC_PAGES[t].group, TOPIC_PAGES[t].about) : searchOurs(t, ours).videos).length >= TOPIC_LEAST);
+
+const INSTEAD = 8; // videos of ours under a search that found nothing
+
 async function results(asked, lang, self, deps) {
   const ours = loadCatalogue(deps); // never rejects
   const [r, catalogue, plays] = await Promise.all([searchVideos({ ...asked, english: WORDS[lang].search(asked.q) }, { ...deps, catalogue: () => ours }), ours, loadPlays(deps)]);
-  return html(resultsPage({ ...asked, ...r, lang, results: withPlays(r.results, plays), followed: new Set(catalogue.map((v) => v.src)) }), { imgHosts: thumbHosts(r.results), previews: r.results.filter((v) => v.src !== 'peertube' || catalogue.some((c) => c.host === v.host)), scripts: [self + SAVED_JS, self + PLAY_JS] });
+  const instead = r.results.length ? [] : yours(catalogue, (deps.now ?? Date.now)()).slice(0, INSTEAD);
+  const shown = [...r.results, ...instead];
+  const failed = r.partial || Object.values(r.sources).includes('failed');
+  // Kept by the visitor's browser for a few minutes, so that Back asks nobody again. A partial answer is not kept.
+  return html(resultsPage({ ...asked, ...r, lang, results: withPlays(r.results, plays), followed: new Set(catalogue.map((v) => v.src)), instead: withPlays(instead, plays), topics: instead.length ? topicsWith([...PICKS, ...catalogue]) : [] }), { imgHosts: thumbHosts(shown), previews: shown.filter((v) => v.src !== 'peertube' || catalogue.some((c) => c.host === v.host)), scripts: [self + SAVED_JS, self + PLAY_JS], cacheSeconds: !failed && catalogue.length ? 300 : 0, private: true });
 }
 
 async function latest(url, lang, self, deps) {
@@ -187,6 +199,12 @@ async function route(request, env, deps) {
   const t = WORDS[lang];
   const self = selfOrigin(env);
   if (request.method !== 'GET' && request.method !== 'HEAD') return new Response('Method not allowed', { status: 405, headers: { ...BASE_HEADERS, allow: 'GET, HEAD' } });
+  // One of our addresses with our own address pasted in front of it: /https://videos.flisk.si/latest
+  const pasted = /^\/https?:\/+([^/]+)(\/.*)?$/i.exec(pathname);
+  if (pasted && pasted[1].toLowerCase() === new URL(self).host) {
+    const meant = (pasted[2] ?? '/').replace(/^\/+/, '/');
+    return redirect(splitLang(meant).lang === LANGS[0] ? lang : LANGS[0], meant, url); // its own language goes first
+  }
   if (LANGS.slice(1).includes(url.pathname.slice(1))) return redirect(url.pathname.slice(1), '/', url);
   url.pathname = pathname;
   if (url.pathname.startsWith('/watch/')) return watch(url, lang, self, deps);
@@ -215,9 +233,9 @@ async function route(request, env, deps) {
       const { fresh, recommended } = homeRows(catalogue, now);
       const mine = yours(catalogue, now); // the script may show any of these, so the page has to allow their pictures
       const ours = [...PICKS, ...catalogue];
-      // What somebody saved can be any video of the catalogue, or come from a wider search. Its pictures are on one of these two hosts.
-      const saved = ['sepiasearch.org', 'archive.org'];
-      const topics = TOPICS.filter((t) => (TOPIC_PAGES[t] ? ofGroup(ours, TOPIC_PAGES[t].group, TOPIC_PAGES[t].about) : searchOurs(t, ours).videos).length >= TOPIC_LEAST);
+      // What somebody saved can be any video of the catalogue, or come from a wider search. Those pictures are on these hosts, or on sepiasearch.org when it was saved before docs/adr/0026.
+      const saved = [...PEERTUBE_HOSTS, 'sepiasearch.org', 'archive.org'];
+      const topics = topicsWith(ours);
       return html(homePage({ lang, picks: pickRows.map((row) => ({ ...row, results: counted(row.results) })), fresh: counted(fresh), recommended: counted(recommended), yours: mine, featured, topics, ad }), { imgHosts: [...saved, ...thumbHosts([...mine, ...catalogue, ...(ad ? [{ thumbnail: ad.image }] : [])])], previews: [...ours, ...(featured ? [featured] : []), { src: 'archive' }], scripts: [self + WATCHED_JS, self + SAVED_JS, self + PLAY_JS], cacheSeconds: catalogue.length ? 300 : 0 });
     }
     case '/cards': { // what "Because you watched" chooses from, in the visitor's browser: the same for everybody

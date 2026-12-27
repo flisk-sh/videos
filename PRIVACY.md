@@ -13,6 +13,8 @@ We have no database. Your browser keeps two lists and one choice for this site, 
 
 Flisk Analytics is told the address of each page, when you played a video for ten seconds (`play`) and when a page opened because your pointer rested on its card (`hover_open`).
 
+"Report this video" under a player opens a new issue on GitHub with the address of that page filled in. Nothing is sent before you press it there, and an issue is public.
+
 A card says how many people watched a video this week once 5 different people did. Our server reads that number from Flisk Analytics; nothing about you goes with the request.
 
 Flisk Analytics keeps a random number in `sessionStorage` (`_fa`), to know that two page views belong to one visit. It is gone when you close the tab.
@@ -34,13 +36,13 @@ The typeface, Flisk Sans, loads from GitHub (raw.githubusercontent.com, with its
 The pictures and players of videos come from the sites that host them, and each of those sites receives your IP address when a page shows its picture or its player. With a mouse, resting on a card for a moment starts a silent preview from that site, and on a video's page the player starts by itself. "Previews and autoplay" at the bottom of the home page turns both off.
 
 - Vimeo: pictures from i.vimeocdn.com, players from player.vimeo.com, with its "do not track" setting on.
-- PeerTube servers: the server of the video that you open or whose card is on the page. Pictures in wider searches come through sepiasearch.org. Players run with peer-to-peer sharing off, so other viewers do not see your IP address.
+- PeerTube servers: only the servers whose channels we follow: the server of the video that you open or whose card is on the page, also in wider searches. Players run with peer-to-peer sharing off, so other viewers do not see your IP address.
 - The Internet Archive (archive.org): pictures, players, and for a preview the item's file list and video file.
 - media.ccc.de, the video site of the Chaos Computer Club: pictures from static.media.ccc.de, players from media.ccc.de. Its player, or a preview, loads the film from one of several mirrors, for example at a university, and that one receives your IP address too. For that file your browser asks api.media.ccc.de.
 - YouTube (Google): pictures from i.ytimg.com, players from youtube-nocookie.com, YouTube's player for embedding. A preview or an autoplay starts it without a press, and YouTube may then set cookies. Only for talks of AI Engineer, on the pages of Technology, in searches, under other videos in "Watch next", and among what you saved.
 - ads.flisk.si: the picture of the partner's card on the home page.
 
-What you search for is sent to SepiaSearch and the Internet Archive only when you choose "Everything", "PeerTube" or "Internet Archive", or press "More like this" under a video that is not ours. Our server asks them, so they do not see your IP address in that request. The words are also part of the page's address, which Flisk Analytics counts.
+What you search for is sent to the PeerTube servers whose channels we follow and to the Internet Archive only when you choose "Everything", "PeerTube" or "Internet Archive", or press "More like this" under a video that is not ours. Our server asks them, so they do not see your IP address in that request. The words are also part of the page's address, which Flisk Analytics counts.
 
 ## Signing in
 

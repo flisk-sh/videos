@@ -61,8 +61,8 @@ describe('the pages', () => {
     expect(button).toContain(`data-path="${watchPath(pick)}"`);
     expect(button).toContain(`data-image="${pick.thumbnail}"`);
   });
-  test('a video that nobody could tell the title of cannot be saved', async () => {
-    const body = await htmlOf(await get('/watch/peertube/video/tube.example.org/11111111-2222-4333-8444-555555555555'), expect);
+  test('a video that nobody could check cannot be saved', async () => {
+    const body = await (await get('/watch/peertube/video/makertube.net/11111111-2222-4333-8444-555555555555')).text();
     expect(body).not.toContain('class="btn save"');
   });
 });

@@ -1,6 +1,6 @@
 // Local run without wrangler (wrangler dev cannot forward requests under Bun): bun scripts/dev.js
-// It talks to the real sources (SepiaSearch, the Internet Archive) with no cache, so keep manual use light:
-// one page view is one request per source.
+// It talks to the real sources (the PeerTube servers and collections in src/trusted.js) with no cache, so keep manual use light:
+// one page view is one request to each of them.
 import { handle } from '../src/index.js';
 const port = Number(process.env.PORT || 8803);
 const env = { PUBLIC_ORIGIN: `http://localhost:${port}` };
