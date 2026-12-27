@@ -172,6 +172,17 @@ describe('AI Engineer', () => {
     expect(r.catalogue.videos[0].published).toBe(new Date(NOW + 24 * HOUR).toISOString());
   });
 
+  test('MCP and RAG have a page from the first run, with the talks that say so in their title first', async () => {
+    const about = (from, slug) => range(from, from + 60).map((n) => film(n, { event: 'AI Engineer Europe 2026', topics: [{ slug }] }));
+    const w = world({ films: [...many(), ...about(400, 'model-context-protocol'), ...about(500, 'rag-and-knowledge'), film(600, { title: 'The Future of MCP', event: 'AI Engineer Europe 2026' })] });
+    let r = await go(w);
+    const videos = parseCatalogue(r.catalogue);
+    expect(videos.map((v) => v.title)).toContain('The Future of MCP');
+    for (const part of ['mcp', 'rag']) expect(videos.filter((v) => isAbout(v, part)).length).toBeGreaterThanOrEqual(5);
+    for (let h = 1; h < 60; h++) r = await go(w, r, h);
+    expect(titles(r)).toHaveLength(LIMITS.listSize);
+  });
+
   test('its topics become ours, and a list that is all sorted by title gives no talk a place', async () => {
     const w = world({ films: range(1, 40).map((n) => film(n, { topics: [{ slug: 'model-context-protocol' }, { slug: 'coding-agents' }, { slug: 'evals' }] })) });
     const r = await go(w);
