@@ -5,7 +5,7 @@
 export const PREVIEW_AFTER = 600;
 export const OPEN_AFTER = 10_000;
 export const PLAY_AFTER = 10_000; // ten seconds of playing is a play, half of a video shorter than twenty seconds
-export const KEY = 'videos:autoplay'; // 'on' or 'off'; without a choice: on, unless the browser asks for less
+export const KEY = 'videos:autoplay'; // 'on' or 'off'; without a choice: see enabled()
 const HOVERED = 'videos:hovered'; // the watch page that hovering opened, for that one page view
 const OPENED = 'videos:opened'; // the same, for the list: its card does not start again under a pointer that stayed
 
@@ -90,7 +90,24 @@ export function enabled(choice, { lessMotion = false, saveData = false } = {}) {
   if (choice === 'on' || choice === 'off') return choice === 'on';
   return !lessMotion && !saveData;
 }
-const isOn = () => enabled(stored(null, () => localStorage.getItem(KEY)), { lessMotion: matchMedia('(prefers-reduced-motion: reduce)').matches, saveData: !!navigator.connection?.saveData });
+const asked = (lessMotion) => enabled(stored(null, () => localStorage.getItem(KEY)), { lessMotion, saveData: !!navigator.connection?.saveData });
+const previewsOn = () => asked(matchMedia('(prefers-reduced-motion: reduce)').matches);
+// Less motion is about pictures that move by themselves between other things. Somebody who opens a video wants it to move.
+const autoplayOn = () => asked(false);
+
+// May a video start with sound on this page? Browsers want a click on this site first. Firefox says it; elsewhere an audio
+// context that may not make a sound begins suspended. When in doubt: no, because a silent start is always allowed.
+export function soundAllowed({ policy = globalThis.navigator?.getAutoplayPolicy?.('mediaelement'), Audio = globalThis.AudioContext } = {}) {
+  if (policy) return policy === 'allowed';
+  try {
+    const a = new Audio();
+    const yes = a.state === 'running';
+    a.close()?.catch?.(() => {});
+    return yes;
+  } catch {
+    return false;
+  }
+}
 const count = (name) => window.flisk?.(name);
 
 function frame(url, src) {
@@ -186,7 +203,7 @@ function cards() {
     }
     if (now && card === now.card) return;
     stop();
-    if (!card || card === blocked || !isOn() || document.hidden) return;
+    if (!card || card === blocked || !previewsOn() || document.hidden) return;
     const link = card.querySelector('a.th');
     const target = link && parseWatch(link.getAttribute('href'));
     if (target) start(card, link, target);
@@ -221,7 +238,8 @@ function watch(player) {
   const hovered = stored(null, () => sessionStorage.getItem(HOVERED)) === location.pathname;
   stored(null, () => sessionStorage.removeItem(HOVERED));
   if (hovered) addEventListener('DOMContentLoaded', () => count('hover_open')); // by then Analytics has run
-  const auto = isOn();
+  const auto = autoplayOn();
+  const quiet = auto && (hovered || !soundAllowed());
   let pressed = false;
   let said = false;
   const played = () => {
@@ -236,36 +254,51 @@ function watch(player) {
   addEventListener('blur', () => setTimeout(() => {
     if (document.activeElement !== shown) return;
     pressed = true;
+    if (target.src === 'peertube') heard(); // its own controls are in use, and it does not say when they turn the sound on
     // These two players tell us nothing (media.ccc.de's only when autoplay is off), so a press is all there is.
     if (target.src === 'archive' || (target.src === 'ccc' && shown.tagName === 'IFRAME')) played();
   }));
   const swap = (node) => { shown.replaceWith(node); shown = node; };
+  // A video that started without sound says so, right under the player: `unmute` turns the sound on.
+  let sound = null;
+  const offerSound = (unmute) => {
+    sound = document.createElement('button');
+    sound.type = 'button';
+    sound.className = 'btn sound';
+    sound.textContent = SOUND[document.documentElement.lang] ?? SOUND.en;
+    sound.addEventListener('click', () => { pressed = true; heard(); unmute(); });
+    player.after(sound);
+  };
+  const heard = () => { sound?.remove(); sound = null; };
 
   if (target.src === 'ccc') {
     if (!auto) return;
     fileList(target).then((list) => {
       const file = videoFile('ccc', target.id, list, { best: true });
       if (!file) return; // its own player stays
-      const v = video(file, hovered);
+      const v = video(file, quiet);
       v.controls = true;
       v.poster = player.querySelector('img')?.src ?? '';
       v.addEventListener('timeupdate', () => tick(!v.paused, v.muted, v.duration));
       const player_ = shown;
-      v.addEventListener('error', () => swap(player_)); // the file did not come: back to their player
+      v.addEventListener('error', () => { heard(); swap(player_); }); // the file did not come: back to their player
+      v.addEventListener('volumechange', () => v.muted || heard());
       swap(v);
+      if (quiet) offerSound(() => { v.muted = false; });
     }).catch(() => {});
     return;
   }
 
   // The page came with a player that waits, so that nothing starts for somebody who turned that off. Start it here.
+  const loud = watchUrl(shown.src, target.src, { again: true });
   if (auto) {
     const node = shown.cloneNode();
-    node.src = watchUrl(shown.src, target.src, { muted: hovered, again: true });
+    node.src = watchUrl(shown.src, target.src, { muted: quiet, again: true });
     swap(node);
   }
   const origin = new URL(shown.src).origin;
   const send = (m) => shown.contentWindow?.postMessage(typeof m === 'string' || target.src === 'vimeo' ? m : JSON.stringify(m), origin);
-  const state = { muted: hovered, playing: false, duration: 0 };
+  const state = { muted: quiet, playing: false, duration: 0, at: 0 };
   const hello = () => {
     if (target.src === 'vimeo') for (const value of ['timeupdate', 'pause', 'volumechange']) send({ method: 'addEventListener', value });
     if (target.src === 'vimeo') send({ method: 'getMuted' });
@@ -280,11 +313,11 @@ function watch(player) {
     if (target.src === 'vimeo') {
       if (m.event === 'ready') hello();
       if (m.event === 'volumechange') send({ method: 'getMuted' });
-      if (m.method === 'getMuted') state.muted = !!m.value;
+      if (m.method === 'getMuted') { state.muted = !!m.value; if (!state.muted) heard(); }
       if (m.event === 'pause') tick(false, state.muted, state.duration);
       if (m.event === 'timeupdate') { state.duration = m.data?.duration ?? 0; tick(true, state.muted, state.duration); }
     } else if (target.src === 'youtube' && m.info) {
-      if (typeof m.info.muted === 'boolean') state.muted = m.info.muted;
+      if (typeof m.info.muted === 'boolean') { state.muted = m.info.muted; if (!state.muted) heard(); }
       if (m.info.duration) state.duration = m.info.duration;
       if (m.info.playerState != null) state.playing = m.info.playerState === 1;
       if (m.info.currentTime != null || m.info.playerState != null) tick(state.playing, state.muted, state.duration);
@@ -295,22 +328,37 @@ function watch(player) {
         send({ id: 1, method: 'peertube::addEventListener', params: 'playbackStatusUpdate' });
       }
       // Its volume says nothing about mute, so what counts is whether we started it silent.
-      if (m.method === 'peertube::playbackStatusUpdate') tick(m.params?.playbackState === 'playing', hovered, m.params?.duration);
+      if (m.method === 'peertube::playbackStatusUpdate') { state.at = m.params?.position ?? 0; tick(m.params?.playbackState === 'playing', state.muted, m.params?.duration); }
     }
   });
-  if (target.src !== 'archive') {
-    shown.addEventListener('load', hello);
-    hello();
-  }
+  if (target.src === 'archive') return; // its player has no address for a silent start, and takes no messages
+  shown.addEventListener('load', hello);
+  hello();
+  if (quiet) offerSound(() => {
+    if (target.src === 'vimeo') send({ method: 'setMuted', value: false });
+    if (target.src === 'youtube') send({ event: 'command', func: 'unMute', args: [] });
+    if (target.src === 'peertube') { // it takes no message for this, so it starts again, with sound, where it was
+      const node = shown.cloneNode();
+      node.src = `${loud}&start=${Math.floor(state.at)}s`;
+      node.addEventListener('load', hello);
+      state.muted = false;
+      swap(node);
+    }
+  });
 }
 
-const SWITCH = { en: ['Previews and autoplay: on', 'Previews and autoplay: off'], de: ['Vorschau und automatische Wiedergabe: an', 'Vorschau und automatische Wiedergabe: aus'] };
+const SOUND = { en: 'Turn the sound on', de: 'Ton einschalten' };
+const SWITCH = {
+  en: ['Previews and autoplay: on', 'Previews and autoplay: off', 'Autoplay: on, previews: off'],
+  de: ['Vorschau und automatische Wiedergabe: an', 'Vorschau und automatische Wiedergabe: aus', 'Automatische Wiedergabe: an, Vorschau: aus'],
+};
 function toggle(button) {
-  const [on, off] = SWITCH[document.documentElement.lang] ?? SWITCH.en;
-  const say = () => { button.textContent = isOn() ? on : off; button.setAttribute('aria-pressed', String(isOn())); };
+  const [on, off, half] = SWITCH[document.documentElement.lang] ?? SWITCH.en;
+  // `half`: no choice yet, in a browser that asks for less motion. A press then turns everything off.
+  const say = () => { button.textContent = previewsOn() ? on : autoplayOn() ? half : off; button.setAttribute('aria-pressed', String(autoplayOn())); };
   button.hidden = false;
   say();
-  button.addEventListener('click', () => { stored(null, () => localStorage.setItem(KEY, isOn() ? 'off' : 'on')); say(); });
+  button.addEventListener('click', () => { stored(null, () => localStorage.setItem(KEY, autoplayOn() ? 'off' : 'on')); say(); });
 }
 
 if (typeof document !== 'undefined') {

@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import { csp } from '../src/index.js';
 import { embedUrl } from '../src/watch.js';
 import { watchPath } from '../src/paths.js';
-import { enabled, parseWatch, playCounter, previewUrl, stills, videoFile, watchUrl } from '../public/play.js';
+import { enabled, parseWatch, playCounter, previewUrl, soundAllowed, stills, videoFile, watchUrl } from '../public/play.js';
 
 const targets = [
   { src: 'vimeo', host: 'vimeo.com', id: '1251800528' },
@@ -75,6 +75,15 @@ describe('the watch page', () => {
     expect(enabled(null, { saveData: true })).toBe(false);
     expect(enabled('on', { lessMotion: true })).toBe(true);
     expect(enabled('off')).toBe(false);
+  });
+
+  test('a video starts with sound only where the browser surely allows it', () => {
+    const audio = (state) => class { state = state; close() { return Promise.resolve(); } };
+    expect(soundAllowed({ Audio: audio('running') })).toBe(true);
+    expect(soundAllowed({ Audio: audio('suspended') })).toBe(false);
+    expect(soundAllowed({ policy: 'allowed', Audio: audio('suspended') })).toBe(true);
+    expect(soundAllowed({ policy: 'allowed-muted', Audio: audio('running') })).toBe(false);
+    expect(soundAllowed({ Audio: class { constructor() { throw new Error('no'); } } })).toBe(false);
   });
 
   test('a play is ten seconds of playing, counted once; a pause and a jump add nothing', () => {

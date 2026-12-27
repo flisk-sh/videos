@@ -40,8 +40,10 @@ For YouTube, only one player ever plays at a time, it takes no clicks, and the l
 
 ### On the watch page
 
-1. The page comes with a player that waits. The script adds `autoplay=1`, so nothing starts for somebody who turned it off. The browser decides about sound. When it refuses, the player shows its play button.
-2. When hovering opened the page, the player is silent (`muted=1`, `mute=1` for YouTube), so it moves at once.
+1. The page comes with a player that waits. The script adds `autoplay=1`, so nothing starts for somebody who turned it off.
+2. **It starts with sound where the browser allows that, and silently where it does not** (changed on 2026-12-27, see below). A click on a card counts as a press, so the next page has sound. An address opened directly, from a link or in a new tab, has had no press. Under a silent player stands a button, "Turn the sound on".
+3. When hovering opened the page, the player is silent too (`muted=1`, `mute=1` for YouTube), with the same button.
+4. The Internet Archive has no address for a silent start. There the browser decides, and the player may wait for a press.
 
 ### On a card
 
@@ -54,7 +56,7 @@ For YouTube, only one player ever plays at a time, it takes no clicks, and the l
 
 ### It can be turned off
 
-One switch on the home page, "Previews and autoplay", kept in `localStorage` (`videos:autoplay`), on by default. It is off without a choice when the browser asks for less motion (`prefers-reduced-motion`) or to save data.
+One switch on the home page, "Previews and autoplay", kept in `localStorage` (`videos:autoplay`), on by default. Without a choice, both are off when the browser asks to save data. When it asks for less motion (`prefers-reduced-motion`), only the previews are off: a video that somebody opened is what they came for.
 
 ## How it is built
 
@@ -67,6 +69,15 @@ One switch on the home page, "Previews and autoplay", kept in `localStorage` (`v
 Previews of Vimeo, PeerTube, YouTube and media.ccc.de start silently on a card and the page opens after ten seconds. Not tried: Safari, Firefox, and whether Vimeo counts a silent preview as a view.
 
 In a search of the open sources, a PeerTube video is previewed only when its server is one we follow: a resting pointer does not call a server nobody checked.
+
+## Changed on 2026-12-27: videos did not start
+
+The owner opened a video and it waited. There were two reasons:
+
+1. **The computer was set to less motion**, and we read that as no autoplay at all. Nothing on the site said so. Now it turns off only the previews, and the switch says "Autoplay: on, previews: off".
+2. **The page was opened from a link.** We asked for a start with sound, the browser refused, and the player waited. Now the page asks the browser first (`navigator.getAutoplayPolicy` in Firefox, the state of a new `AudioContext` elsewhere) and starts silently when the answer is not a clear yes.
+
+The button sends Vimeo and YouTube a message. PeerTube has none for this, so its player loads again with sound at the same second. In Chrome, the real players of Vimeo, YouTube and PeerTube were seen to start silently; the messages turned the sound on, and PeerTube started again at the given second. The Archive's player only loaded, with and without autoplay, in the time we waited. Not tried: Safari and Firefox.
 
 ## Consequences
 
