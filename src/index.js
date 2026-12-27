@@ -2,6 +2,7 @@
 //   GET /                 home (topic chips, our rows, how it works)
 //   GET /search/...       results: /search/<words>[/open|peertube|archive|vimeo|youtube|ccc][/short|medium|long][/page-N]
 //   GET /watch/...        our own watch page: /watch/archive/<title>/<identifier>, /watch/vimeo/<title>/<number> (only films in src/picks.js), /watch/youtube/<title>/<id> and /watch/ccc/<title>/<id> (only videos in the catalogue) or /watch/peertube/<title>/<host>/<uuid|shortid>
+//   GET /de/...           each of these pages in German (docs/adr/0025). The API has no language
 //   Old and typed addresses (/?q=, /search?q=, /watch?src=&host=&id=) redirect to these. Why: docs/adr/0004
 //   GET /latest[/<group>][/page-N]  the newest videos of the channels we follow (src/feeds.js). /latest/technology also has
 //                         /ai, /agents, /mcp and /rag, and each of them /popular (docs/adr/0020)
@@ -21,7 +22,8 @@ import { homeRows, similarSearch, titleAndTopics, watchNext, yours } from './rec
 import { isBlocked } from './quality.js';
 import { NARROWER } from './feeds.js';
 import { SAVED_JS, TOPICS, TOPIC_PAGES, WATCHED_JS, cardsPage, homePage, latestVideosPage, resultsPage, watchPage, messagePage } from './page.js';
-import { parseLatestPath, searchPath, watchPath, parseSearchPath, parseWatchPath } from './paths.js';
+import { LANGS, inLang, parseLatestPath, searchPath, splitLang, watchPath, parseSearchPath, parseWatchPath } from './paths.js';
+import { WORDS } from './words.js';
 import { cleanQuery, validHost, validId, pageNumber, DURATIONS, SEARCH_FILTERS, SOURCES } from './validate.js';
 
 const selfOrigin = (env) => String(env.PUBLIC_ORIGIN || 'https://videos.flisk.si').replace(/\/$/, '');
@@ -91,37 +93,39 @@ async function search(url, self, deps) {
 }
 
 // To the address in the path. What is not ours in the query (utm_source and the like) goes along, so the visit keeps its
-// source. 302, not 301: a browser keeps a 301 for good, and the title in an address can change.
-const redirect = (path, url, ours = []) => {
+// source. 302, not 301: a browser keeps a 301 for good, and the title in an address can change. It stays in the visitor's language.
+const redirect = (lang, to, url, ours = []) => {
+  const path = inLang(lang, to);
   const rest = new URLSearchParams(url.search);
   for (const k of ours) rest.delete(k);
   const query = rest.toString();
   return new Response(null, { status: 302, headers: { ...BASE_HEADERS, location: query ? `${path}${path.includes('?') ? '&' : '?'}${query}` : path, 'cache-control': 'no-store' } });
 };
 
-async function watch(url, self, deps) {
+async function watch(url, lang, self, deps) {
+  const t = WORDS[lang];
   const p = url.searchParams;
   const old = url.pathname === '/watch';
   const asked = old ? { src: p.get('src'), host: p.get('host'), id: p.get('id') } : parseWatchPath(url.pathname);
-  const bad = (text) => html(messagePage('Cannot open this video.', text), { status: 400 });
-  if (!asked) return bad('That address is not complete.');
+  const bad = (text) => html(messagePage(t, t.cannotOpen, text), { status: 400 });
+  if (!asked) return bad(t.incomplete);
   const { src, host, id } = asked;
-  if (!SOURCES.includes(src)) return bad('The source must be peertube, archive, vimeo, youtube or ccc.');
-  if (!validId(src, id)) return bad('That video id is not valid.');
-  if (src === 'peertube' && !validHost(host)) return bad('That PeerTube host is not valid.');
+  if (!SOURCES.includes(src)) return bad(t.badSource);
+  if (!validId(src, id)) return bad(t.badId);
+  if (src === 'peertube' && !validHost(host)) return bad(t.badHost);
   const target = src === 'peertube' ? { src, host, id } : { src, host: HOSTS[src], id };
-  if (isBlocked(target)) return html(messagePage('Video not found.', 'We took it off this site.'), { status: 404 });
+  if (isBlocked(target)) return html(messagePage(t, t.noVideo, t.takenOff), { status: 404 });
   const ours = loadCatalogue(deps); // never rejects; loads while the source answers
   const d = await videoDetails(target, { ...deps, catalogue: () => ours });
-  if (d.status === 'notfound') return html(messagePage('Video not found.', 'The source does not know it, or it is private or gone.'), { status: 404 });
+  if (d.status === 'notfound') return html(messagePage(t, t.noVideo, t.unknown), { status: 404 });
   const video = d.status === 'ok' ? d.video : null;
   // One address per video, or its views would be spread over several. With no title known, the address stays as it is.
   const path = watchPath({ ...target, title: video?.title });
-  if (old || (video && path !== url.pathname)) return redirect(path, url, old ? ['src', 'host', 'id'] : []);
+  if (old || (video && path !== url.pathname)) return redirect(lang, path, url, old ? ['src', 'host', 'id'] : []);
   const catalogue = await ours;
   const next = watchNext(target, catalogue, { title: video?.title, now: (deps.now ?? Date.now)() });
   const known = titleAndTopics(target, catalogue, video?.title);
-  return html(watchPage({ ...target, video, next, known, silent: !video || !!d.silent, similar: similarSearch(target, catalogue, video?.title) }), { imgHosts: thumbHosts([known, ...next]), frameOrigin: embedOrigin(target), scripts: [self + WATCHED_JS, self + SAVED_JS] });
+  return html(watchPage({ ...target, lang, video, next, known, silent: !video || !!d.silent, similar: similarSearch(target, catalogue, video?.title) }), { imgHosts: thumbHosts([known, ...next]), frameOrigin: embedOrigin(target), scripts: [self + WATCHED_JS, self + SAVED_JS] });
 }
 
 const TOPIC_LEAST = 4; // a chip that opens one or two videos is a disappointment (docs/adr/0006)
@@ -134,18 +138,21 @@ const searchInQuery = (p) => {
   return q ? { q, src: SRC_VALUES.includes(src) ? src : 'all', dur: Object.hasOwn(DURATIONS, dur ?? '') ? dur : null, page: pageNumber(p.get('page')) ?? 1 } : null;
 };
 
-async function results(asked, self, deps) {
+async function results(asked, lang, self, deps) {
+  // Our own videos have English topics, so a German word for one of them is looked up in English. Other sites get the words as typed.
+  const wanted = ['open', 'peertube', 'archive'].includes(asked.src) ? asked : { ...asked, q: WORDS[lang].search(asked.q) };
   const ours = loadCatalogue(deps); // never rejects
-  const [r, catalogue] = await Promise.all([searchVideos(asked, { ...deps, catalogue: () => ours }), ours]);
-  return html(resultsPage({ ...asked, ...r, followed: new Set(catalogue.map((v) => v.src)) }), { imgHosts: thumbHosts(r.results), scripts: [self + SAVED_JS] });
+  const [r, catalogue] = await Promise.all([searchVideos(wanted, { ...deps, catalogue: () => ours }), ours]);
+  return html(resultsPage({ ...asked, ...r, lang, followed: new Set(catalogue.map((v) => v.src)) }), { imgHosts: thumbHosts(r.results), scripts: [self + SAVED_JS] });
 }
 
-async function latest(url, self, deps) {
+async function latest(url, lang, self, deps) {
+  const t = WORDS[lang];
   const asked = parseLatestPath(url.pathname);
   // The first page has one address, and a slash at the end is not another page.
   const short = url.pathname.replace(/\/$/, '').replace(/\/page-1$/, '');
-  if (!asked && short !== url.pathname && parseLatestPath(short)) return redirect(short, url);
-  if (!asked) return html(messagePage('Page not found.', 'There is no such page of new videos.'), { status: 404 });
+  if (!asked && short !== url.pathname && parseLatestPath(short)) return redirect(lang, short, url);
+  if (!asked) return html(messagePage(t, t.noPage, t.noLatest), { status: 404 });
   // With our picks, so that a kind that no channel feeds is not an empty page.
   const catalogue = await loadCatalogue(deps);
   const all = [...catalogue, ...PICKS].sort((a, b) => b.published.localeCompare(a.published));
@@ -153,29 +160,34 @@ async function latest(url, self, deps) {
   // A button that leads to one or two videos is a disappointment, so only what has enough gets one.
   const enough = (change) => latestPage(all, { ...asked, ...change, page: 1 }, (deps.now ?? Date.now)()).results.length >= TOPIC_LEAST;
   const narrower = Object.keys(NARROWER[asked.group] ?? {}).filter((about) => enough({ about }));
-  return html(latestVideosPage({ ...r, narrower, hasPopular: !!NARROWER[asked.group] && enough({ popular: true }) }), { imgHosts: thumbHosts(r.results), scripts: [self + SAVED_JS], cacheSeconds: catalogue.length ? 300 : 0 });
+  return html(latestVideosPage({ ...r, lang, narrower, hasPopular: !!NARROWER[asked.group] && enough({ popular: true }) }), { imgHosts: thumbHosts(r.results), scripts: [self + SAVED_JS], cacheSeconds: catalogue.length ? 300 : 0 });
 }
 
 async function route(request, env, deps) {
   const url = new URL(request.url);
+  // From here on url.pathname is the address without its language.
+  const { lang, path: pathname } = splitLang(url.pathname);
+  const t = WORDS[lang];
   const self = selfOrigin(env);
   if (request.method !== 'GET' && request.method !== 'HEAD') return new Response('Method not allowed', { status: 405, headers: { ...BASE_HEADERS, allow: 'GET, HEAD' } });
-  if (url.pathname.startsWith('/watch/')) return watch(url, self, deps);
+  if (LANGS.slice(1).includes(url.pathname.slice(1))) return redirect(url.pathname.slice(1), '/', url);
+  url.pathname = pathname;
+  if (url.pathname.startsWith('/watch/')) return watch(url, lang, self, deps);
   if (url.pathname.startsWith('/search/')) {
     const asked = parseSearchPath(url.pathname);
     const path = searchPath(asked ?? {});
-    return path === url.pathname ? results(asked, self, deps) : redirect(path, url);
+    return path === url.pathname ? results(asked, lang, self, deps) : redirect(lang, path, url);
   }
-  if (url.pathname === '/latest' || url.pathname.startsWith('/latest/')) return latest(url, self, deps);
+  if (url.pathname === '/latest' || url.pathname.startsWith('/latest/')) return latest(url, lang, self, deps);
   switch (url.pathname) {
     case '/':
     case '/search': {
       const asked = searchInQuery(url.searchParams);
       if (asked) {
         const path = searchPath(asked);
-        return path.startsWith('/search/') ? redirect(path, url, SEARCH_PARAMS) : results(asked, self, deps);
+        return path.startsWith('/search/') ? redirect(lang, path, url, SEARCH_PARAMS) : results(asked, lang, self, deps);
       }
-      if (url.pathname === '/search') return redirect('/', url, SEARCH_PARAMS);
+      if (url.pathname === '/search') return redirect(lang, '/', url, SEARCH_PARAMS);
       // Only our own videos: no request to a live source, and one each for the catalogue and the partner's card, kept 10 minutes. Without it the row of
       // new videos is left out. A topic with fewer than TOPIC_LEAST videos has no chip.
       // The partner whose topics fit the film on screen (the pick of the day, the same for everybody) goes first; nothing is sent about it.
@@ -188,19 +200,20 @@ async function route(request, env, deps) {
       // What somebody saved can be any video of the catalogue, or come from a wider search. Its pictures are on one of these two hosts.
       const saved = ['sepiasearch.org', 'archive.org'];
       const topics = TOPICS.filter((t) => (TOPIC_PAGES[t] ? ofGroup(ours, TOPIC_PAGES[t].group, TOPIC_PAGES[t].about) : searchOurs(t, ours).videos).length >= TOPIC_LEAST);
-      return html(homePage({ picks: pickRows, fresh, recommended, yours: mine, featured, topics, ad }), { imgHosts: [...saved, ...thumbHosts([...mine, ...catalogue, ...(ad ? [{ thumbnail: ad.image }] : [])])], scripts: [self + WATCHED_JS, self + SAVED_JS], cacheSeconds: catalogue.length ? 300 : 0 });
+      return html(homePage({ lang, picks: pickRows, fresh, recommended, yours: mine, featured, topics, ad }), { imgHosts: [...saved, ...thumbHosts([...mine, ...catalogue, ...(ad ? [{ thumbnail: ad.image }] : [])])], scripts: [self + WATCHED_JS, self + SAVED_JS], cacheSeconds: catalogue.length ? 300 : 0 });
     }
     case '/cards': { // what "Because you watched" chooses from, in the visitor's browser: the same for everybody
       const catalogue = await loadCatalogue(deps);
-      return html(cardsPage(yours(catalogue, (deps.now ?? Date.now)())), { cacheSeconds: catalogue.length ? 300 : 0 });
+      return html(cardsPage(yours(catalogue, (deps.now ?? Date.now)()), lang), { cacheSeconds: catalogue.length ? 300 : 0 });
     }
     case '/watch':
-      return watch(url, self, deps);
+      return watch(url, lang, self, deps);
     case '/api/search':
+      if (lang !== LANGS[0]) return redirect(LANGS[0], '/api/search', url);
       return search(url, self, deps);
     default:
       if (url.pathname.startsWith('/api/')) return json({ error: 'not found, the API is /api/search?q=' }, 404);
-      return html(messagePage('Page not found.', 'There is nothing at this address.'), { status: 404 });
+      return html(messagePage(t, t.noPage, t.noAddress), { status: 404 });
   }
 }
 
