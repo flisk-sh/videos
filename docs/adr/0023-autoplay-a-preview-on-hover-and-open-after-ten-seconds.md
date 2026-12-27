@@ -40,7 +40,7 @@ For YouTube, only one player ever plays at a time, it takes no clicks, and the l
 
 ### On the watch page
 
-1. The player gets `autoplay=1` and `allow="autoplay; fullscreen"`. The browser decides about sound. When it refuses, the player shows its play button.
+1. The page comes with a player that waits. The script adds `autoplay=1`, so nothing starts for somebody who turned it off. The browser decides about sound. When it refuses, the player shows its play button.
 2. When hovering opened the page, the player is silent (`muted=1`, `mute=1` for YouTube), so it moves at once.
 
 ### On a card
@@ -66,13 +66,15 @@ One switch on the home page, "Previews and autoplay", kept in `localStorage` (`v
 
 Previews of Vimeo, PeerTube, YouTube and media.ccc.de start silently on a card and the page opens after ten seconds. Not tried: Safari, Firefox, and whether Vimeo counts a silent preview as a view.
 
+In a search of the open sources, a PeerTube video is previewed only when its server is one we follow: a resting pointer does not call a server nobody checked.
+
 ## Consequences
 
 - Somebody who leaves the pointer on a card while reading is taken to another page. That is what was asked for; the line warns, the switch turns it off, and Back returns.
 - Video sites are asked for players that nobody pressed. A visitor on a slow line downloads video they did not ask for.
 - A speaker on YouTube gets no view from a preview or an autoplay: [YouTube counts neither](https://support.google.com/youtube/answer/171780).
 - YouTube may set cookies once a preview or autoplay runs. The privacy page no longer says it waits for a press.
-- Some Archive items have no public video file (its TV news), and some only one very large one. Those keep the picture.
+- Some Archive items have no public video file (its TV news), and some only one very large one. Their preview is the Archive's still frames, one after another.
 - A source can change its player or its rules. A preview that does not load leaves the picture, so nothing breaks.
 - How many previews open a page is counted: [ADR 0024](0024-counting-views-across-sources.md).
 

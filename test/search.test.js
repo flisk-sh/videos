@@ -205,7 +205,7 @@ describe('result page', () => {
   });
   test('the CSP lists exactly the thumbnail hosts on the page, and frames only the players of its cards', async () => {
     const policy = (await run('/search/ljubljana/open')).headers.get('content-security-policy');
-    expect(policy).toContain("img-src 'self' data: https://flisk.si https://archive.org https://sepiasearch.org;");
+    expect(policy).toContain("img-src 'self' data: https://flisk.si https://archive.org https://sepiasearch.org https://*.archive.org;");
     expect(policy).not.toMatch(/frame-src[^;]*(\*|https:[ ;])/);
     expect(policy).not.toMatch(/img-src[^;]*\shttps:(\s|;)/);
     expect(policy).toContain("frame-ancestors 'self' https://analytics.flisk.si");

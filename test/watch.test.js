@@ -116,7 +116,7 @@ describe('/watch for a PeerTube video', () => {
   test('the player is one sandboxed, lazy, no-referrer iframe on the embed URL', async () => {
     const h = await (await run(path)).text();
     expect(h.match(/<iframe/g)).toHaveLength(1);
-    expect(h).toContain(`<iframe src="https://video.igem.org/videos/embed/${UUID}?p2p=0&amp;autoplay=1&amp;api=1"`);
+    expect(h).toContain(`<iframe src="https://video.igem.org/videos/embed/${UUID}?p2p=0&amp;api=1"`);
     expect(h).toContain('sandbox="allow-scripts allow-same-origin allow-popups allow-presentation"');
     expect(h).toContain('referrerpolicy="no-referrer"');
     expect(h).toContain('allow="autoplay; fullscreen"');
@@ -147,7 +147,7 @@ describe('/watch for a PeerTube video', () => {
   test('the short id works too', async () => {
     const r = await run(`/watch/peertube/a-script-alert-1-script-video/video.igem.org/${SHORT}`);
     expect(r.status).toBe(200);
-    expect(await r.text()).toContain(`/videos/embed/${SHORT}?p2p=0&amp;autoplay=1&amp;api=1"`);
+    expect(await r.text()).toContain(`/videos/embed/${SHORT}?p2p=0&amp;api=1"`);
   });
   test('404 from the host is a 404 page with no player; other failures keep the player and say details are missing', async () => {
     for (const status of [404, 403, 401, 410]) {
@@ -183,7 +183,7 @@ describe('/watch for an Internet Archive video', () => {
     const r = await run(path);
     expect(r.status).toBe(200);
     const h = await r.text();
-    expect(h).toContain('<iframe src="https://archive.org/embed/N1SLV_20250929_040000?autoplay=1"');
+    expect(h).toContain('<iframe src="https://archive.org/embed/N1SLV_20250929_040000"');
     expect(h).toContain('sandbox="allow-scripts allow-same-origin allow-popups allow-presentation"');
     expect(directive(r.headers.get('content-security-policy'), 'frame-src')).toBe('frame-src https://archive.org https://player.vimeo.com');
     expect(h).toContain('href="https://archive.org/details/N1SLV_20250929_040000"');
@@ -208,7 +208,7 @@ describe('/watch for an Internet Archive video', () => {
     expect(await none.text()).not.toContain('<iframe');
     const down = await run(path, fakeFetch({ archive: () => new Response('', { status: 503 }) }));
     expect(down.status).toBe(200);
-    expect(await down.text()).toContain('<iframe src="https://archive.org/embed/N1SLV_20250929_040000?autoplay=1"');
+    expect(await down.text()).toContain('<iframe src="https://archive.org/embed/N1SLV_20250929_040000"');
   });
   test('a host parameter is ignored for the Archive: the embed origin is always archive.org', async () => {
     const r = await run(`${path}?host=evil.example.org`);

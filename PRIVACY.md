@@ -13,6 +13,8 @@ We have no database. Your browser keeps two lists and one choice for this site, 
 
 Flisk Analytics is told the address of each page, when you played a video for ten seconds (`play`) and when a page opened because your pointer rested on its card (`hover_open`).
 
+A card says how many people watched a video this week once 5 different people did. Our server reads that number from Flisk Analytics; nothing about you goes with the request.
+
 Flisk Analytics keeps a random number in `sessionStorage` (`_fa`), to know that two page views belong to one visit. It is gone when you close the tab.
 
 ## Cookies

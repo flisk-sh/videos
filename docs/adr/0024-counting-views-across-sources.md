@@ -57,6 +57,8 @@ In Flisk Analytics, not in a new database here. That needs a change and an ADR t
 
 This Worker reads the public list at most once an hour and keeps it in the Cache API. When it does not answer, the pages show no numbers.
 
+Built on 2026-12-27: points 1 to 3. "Popular here" (point 4) waits until there are numbers to order by.
+
 ## Consequences
 
 - Each play is one more request to Flisk Analytics, out of the 100,000 a day that all Flisk sites share ([ADR 0016](0016-fixed-files-do-not-run-the-worker.md)). With about 200 people a month that is nothing; it is checked again at 100 times that.

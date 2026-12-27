@@ -14,6 +14,7 @@
 import { searchVideos } from './sources.js';
 import { latestPage, loadCatalogue, ofGroup } from './catalogue.js';
 import { loadAd } from './ad.js';
+import { loadPlays, withPlays } from './plays.js';
 import { videoDetails, embedOrigin } from './watch.js';
 import { PICKS, pickRows, pickOfTheDay } from './picks.js';
 import { searchOurs } from './search.js';
@@ -35,15 +36,15 @@ const selfOrigin = (env) => String(env.PUBLIC_ORIGIN || 'https://videos.flisk.si
 // What the previews of these videos need (public/play.js): the players' origins, and for the two sources whose preview is
 // the video file itself, its list and its file. media.ccc.de sends a file from one of many mirrors, so there it is any https.
 const previewNeeds = (videos) => {
-  const frames = [], media = [], connect = [];
+  const frames = [], media = [], connect = [], images = [];
   for (const v of videos) {
     if (v.src === 'vimeo') frames.push('https://player.vimeo.com');
     if (v.src === 'youtube') frames.push('https://www.youtube-nocookie.com');
     if (v.src === 'peertube' && validHost(v.host)) frames.push(`https://${v.host}`);
-    if (v.src === 'archive') { media.push('https://archive.org', 'https://*.archive.org'); connect.push('https://archive.org'); }
+    if (v.src === 'archive') { media.push('https://archive.org', 'https://*.archive.org'); connect.push('https://archive.org'); images.push('https://*.archive.org'); }
     if (v.src === 'ccc') { media.push('https:'); connect.push('https://api.media.ccc.de'); }
   }
-  return { frames: [...new Set(frames)].sort(), media: [...new Set(media)].sort(), connect: [...new Set(connect)].sort() };
+  return { frames: [...new Set(frames)].sort(), media: [...new Set(media)].sort(), connect: [...new Set(connect)].sort(), images: [...new Set(images)] };
 };
 
 export const csp = ({ imgHosts = [], frameOrigin = null, scripts = [], previews = [] } = {}) => {
@@ -55,7 +56,7 @@ export const csp = ({ imgHosts = [], frameOrigin = null, scripts = [], previews 
     "style-src 'self' 'unsafe-inline' https://flisk.si",
     "font-src https://raw.githubusercontent.com",
     `script-src https://flisk.si https://flisk.sh${scripts.filter((s) => /^https?:\/\/[a-z0-9.:-]+\/[a-z]+\.js$/.test(s)).map((s) => ` ${s}`).join('')}`,
-    `img-src ${["'self'", 'data:', 'https://flisk.si', ...images].join(' ')}`,
+    `img-src ${["'self'", 'data:', 'https://flisk.si', ...images, ...need.images].join(' ')}`,
     `connect-src ${["'self'", 'https://analytics.flisk.si', 'https://flisk.sh', ...need.connect].join(' ')}`,
     `frame-src ${[...new Set([...(frame === "'none'" ? [] : [frame]), ...need.frames])].join(' ') || "'none'"}`,
     ...(need.media.length ? [`media-src ${need.media.join(' ')}`] : []),
@@ -137,7 +138,7 @@ async function watch(url, self, deps) {
   const catalogue = await ours;
   const next = watchNext(target, catalogue, { title: video?.title, now: (deps.now ?? Date.now)() });
   const known = titleAndTopics(target, catalogue, video?.title);
-  return html(watchPage({ ...target, video, next, known, silent: !video || !!d.silent, similar: similarSearch(target, catalogue, video?.title) }), { imgHosts: thumbHosts([known, ...next]), frameOrigin: embedOrigin(target), previews: [...next, ...(src === 'ccc' ? [target] : [])], scripts: [self + WATCHED_JS, self + SAVED_JS, self + PLAY_JS] });
+  return html(watchPage({ ...target, video, next: withPlays(next, await loadPlays(deps)), known, silent: !video || !!d.silent, similar: similarSearch(target, catalogue, video?.title) }), { imgHosts: thumbHosts([known, ...next]), frameOrigin: embedOrigin(target), previews: [...next, ...(src === 'ccc' ? [target] : [])], scripts: [self + WATCHED_JS, self + SAVED_JS, self + PLAY_JS] });
 }
 
 const TOPIC_LEAST = 4; // a chip that opens one or two videos is a disappointment (docs/adr/0006)
@@ -152,8 +153,8 @@ const searchInQuery = (p) => {
 
 async function results(asked, self, deps) {
   const ours = loadCatalogue(deps); // never rejects
-  const [r, catalogue] = await Promise.all([searchVideos(asked, { ...deps, catalogue: () => ours }), ours]);
-  return html(resultsPage({ ...asked, ...r, followed: new Set(catalogue.map((v) => v.src)) }), { imgHosts: thumbHosts(r.results), previews: r.results, scripts: [self + SAVED_JS, self + PLAY_JS] });
+  const [r, catalogue, plays] = await Promise.all([searchVideos(asked, { ...deps, catalogue: () => ours }), ours, loadPlays(deps)]);
+  return html(resultsPage({ ...asked, ...r, results: withPlays(r.results, plays), followed: new Set(catalogue.map((v) => v.src)) }), { imgHosts: thumbHosts(r.results), previews: r.results.filter((v) => v.src !== 'peertube' || catalogue.some((c) => c.host === v.host)), scripts: [self + SAVED_JS, self + PLAY_JS] });
 }
 
 async function latest(url, self, deps) {
@@ -169,7 +170,8 @@ async function latest(url, self, deps) {
   // A button that leads to one or two videos is a disappointment, so only what has enough gets one.
   const enough = (change) => latestPage(all, { ...asked, ...change, page: 1 }, (deps.now ?? Date.now)()).results.length >= TOPIC_LEAST;
   const narrower = Object.keys(NARROWER[asked.group] ?? {}).filter((about) => enough({ about }));
-  return html(latestVideosPage({ ...r, narrower, hasPopular: !!NARROWER[asked.group] && enough({ popular: true }) }), { imgHosts: thumbHosts(r.results), previews: r.results, scripts: [self + SAVED_JS, self + PLAY_JS], cacheSeconds: catalogue.length ? 300 : 0 });
+  const plays = await loadPlays(deps);
+  return html(latestVideosPage({ ...r, results: withPlays(r.results, plays), narrower, hasPopular: !!NARROWER[asked.group] && enough({ popular: true }) }), { imgHosts: thumbHosts(r.results), previews: r.results, scripts: [self + SAVED_JS, self + PLAY_JS], cacheSeconds: catalogue.length ? 300 : 0 });
 }
 
 async function route(request, env, deps) {
@@ -197,14 +199,15 @@ async function route(request, env, deps) {
       // The partner whose topics fit the film on screen (the pick of the day, the same for everybody) goes first; nothing is sent about it.
       const now = (deps.now ?? Date.now)();
       const featured = pickOfTheDay(now);
-      const [catalogue, ad] = await Promise.all([loadCatalogue(deps), loadAd({ ...deps, film: featured })]);
+      const [catalogue, ad, plays] = await Promise.all([loadCatalogue(deps), loadAd({ ...deps, film: featured }), loadPlays(deps)]);
+      const counted = (videos) => withPlays(videos, plays);
       const { fresh, recommended } = homeRows(catalogue, now);
       const mine = yours(catalogue, now); // the script may show any of these, so the page has to allow their pictures
       const ours = [...PICKS, ...catalogue];
       // What somebody saved can be any video of the catalogue, or come from a wider search. Its pictures are on one of these two hosts.
       const saved = ['sepiasearch.org', 'archive.org'];
       const topics = TOPICS.filter((t) => (TOPIC_PAGES[t] ? ofGroup(ours, TOPIC_PAGES[t].group, TOPIC_PAGES[t].about) : searchOurs(t, ours).videos).length >= TOPIC_LEAST);
-      return html(homePage({ picks: pickRows, fresh, recommended, yours: mine, featured, topics, ad }), { imgHosts: [...saved, ...thumbHosts([...mine, ...catalogue, ...(ad ? [{ thumbnail: ad.image }] : [])])], previews: [...ours, ...(featured ? [featured] : []), { src: 'archive' }], scripts: [self + WATCHED_JS, self + SAVED_JS, self + PLAY_JS], cacheSeconds: catalogue.length ? 300 : 0 });
+      return html(homePage({ picks: pickRows.map((row) => ({ ...row, results: counted(row.results) })), fresh: counted(fresh), recommended: counted(recommended), yours: mine, featured, topics, ad }), { imgHosts: [...saved, ...thumbHosts([...mine, ...catalogue, ...(ad ? [{ thumbnail: ad.image }] : [])])], previews: [...ours, ...(featured ? [featured] : []), { src: 'archive' }], scripts: [self + WATCHED_JS, self + SAVED_JS, self + PLAY_JS], cacheSeconds: catalogue.length ? 300 : 0 });
     }
     case '/cards': { // what "Because you watched" chooses from, in the visitor's browser: the same for everybody
       const catalogue = await loadCatalogue(deps);
@@ -221,7 +224,7 @@ async function route(request, env, deps) {
 }
 
 export async function handle(request, env = {}, deps = {}) {
-  const res = await route(request, env, { catalogueUrl: env.CATALOGUE_URL, adsUrl: env.ADS_URL, ...deps });
+  const res = await route(request, env, { catalogueUrl: env.CATALOGUE_URL, adsUrl: env.ADS_URL, playsUrl: env.PLAYS_URL, ...deps });
   // HEAD gets exactly the headers GET would, and no body.
   return request.method === 'HEAD' ? new Response(null, { status: res.status, headers: res.headers }) : res;
 }
