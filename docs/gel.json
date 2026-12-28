@@ -1,5 +1,6 @@
 {
   "mode": "report",
+  "finished": { "what": "Played a video", "event": ["play"] },
   "guards": {
     "secret-scan": "report",
     "pinned-actions": "report",
