@@ -7,7 +7,9 @@ import { SERVERS, ARCHIVE, fakeFetch, fakeCache, htmlOf, expectEscapedTitles } f
 import { FEEDS } from '../src/feeds.js';
 import { PEERTUBE_HOSTS, isTrustedHost, ARCHIVE_ONLY } from '../src/trusted.js';
 
-const run = (path, fetch = fakeFetch(), init, cache = null) => handle(new Request(`https://videos.flisk.si${path}`, init), {}, { fetch, cache });
+// The films of the day change with the date, and so do the hosts in the policy: these tests have a day of their own.
+const now = () => Date.parse('2026-12-27T12:00:00Z');
+const run = (path, fetch = fakeFetch(), init, cache = null) => handle(new Request(`https://videos.flisk.si${path}`, init), {}, { fetch, cache, now });
 
 const SEARCH = '/api/v1/search/videos';
 const ALL = PEERTUBE_HOSTS.length + 1; // each trusted server and the Archive

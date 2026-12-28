@@ -12,7 +12,9 @@ import { ARCHIVE_ONLY } from '../src/trusted.js';
 const UUID = 'ea93f187-4ac1-4d1a-acdb-5d9ff733563f';
 const SHORT = 'uY4UNAootBt25BeiVyf8tn';
 const peertube = () => Response.json(PEERTUBE_VIDEO);
-const run = (path, fetch = fakeFetch({ peertube }), init) => handle(new Request(`https://videos.flisk.si${path}`, init), {}, { fetch, cache: null });
+// The films of the day change with the date, and so do the hosts in the policy: these tests have a day of their own.
+const now = () => Date.parse('2026-12-27T12:00:00Z');
+const run = (path, fetch = fakeFetch({ peertube }), init) => handle(new Request(`https://videos.flisk.si${path}`, init), {}, { fetch, cache: null, now });
 const directive = (policy, name) => policy.split('; ').find((d) => d.startsWith(`${name} `));
 
 describe('host validation', () => {
