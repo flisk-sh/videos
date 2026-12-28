@@ -7,7 +7,7 @@ import { similarSearch, titleAndTopics } from '../src/recommend.js';
 import { PICKS } from '../src/picks.js';
 import { searchOurs } from '../src/search.js';
 import { fakeFetch, fakeCache, ARCHIVE, SERVERS, PEERTUBE_VIDEO } from './fakes.js';
-import { ARCHIVE_ONLY } from '../src/trusted.js';
+import { archiveOnly } from '../src/trusted.js';
 
 const UUID = 'ea93f187-4ac1-4d1a-acdb-5d9ff733563f';
 const SHORT = 'uY4UNAootBt25BeiVyf8tn';
@@ -202,7 +202,7 @@ describe('/watch for an Internet Archive video', () => {
     expect(f.calls).toHaveLength(1);
     const u = new URL(f.calls[0].url);
     expect(u.host).toBe('archive.org');
-    expect(u.searchParams.get('q')).toBe(`identifier:"N1SLV_20250929_040000" AND mediatype:movies${ARCHIVE_ONLY}`);
+    expect(u.searchParams.get('q')).toBe(`identifier:"N1SLV_20250929_040000" AND mediatype:movies${archiveOnly()}`);
     expect(u.searchParams.get('rows')).toBe('1');
   });
   test('an identifier the Archive does not know is a 404; after an Archive failure it says to try again', async () => {

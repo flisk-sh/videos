@@ -1,3 +1,4 @@
+import { RULES_URL } from '../src/ethics.js';
 // Shared fakes for the tests: a fetch that answers like the PeerTube servers and the Archive, and an in-memory Cache API.
 export const SERVERS = {
   total: 3,
@@ -26,6 +27,7 @@ export function fakeFetch({ servers = () => Response.json(SERVERS), archive = ()
   const calls = [];
   const f = async (url, init) => {
     const u = String(url);
+    if (u === RULES_URL) return new Response('no', { status: 503 }); // the copy of the list is used
     calls.push({ url: u, init });
     if (over) {
       const r = over(u, init);

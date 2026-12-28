@@ -10,7 +10,7 @@ import { PICKS } from './picks.js';
 import { searchOurs } from './search.js';
 import { isBlocked } from './quality.js';
 import { channelOf } from './feeds.js';
-import { PEERTUBE_HOSTS, isTrustedHost, ARCHIVE_ONLY } from './trusted.js';
+import { peertubeHosts, isTrustedHost, archiveOnly } from './trusted.js';
 
 export const UA = 'flisk-videos/1.0 (https://videos.flisk.si)';
 export const PAGE_SIZE = 20;
@@ -195,13 +195,14 @@ const FETCHERS = {
     const params = { q: q.toLowerCase(), dur: dur || '' };
     const seconds = (v) => (v.partial ? 60 : CACHE_SECONDS);
     const found = await cached(cache, 'peertube', params, async () => {
-      const answers = PEERTUBE_HOSTS.map(() => null);
+      const hosts = peertubeHosts();
+      const answers = hosts.map(() => null);
       // `shown` is the list that went out already: it stays in front, so that the next page follows the one somebody has seen.
       const list = (shown = []) => {
         const ok = answers.filter(Boolean);
         return ok.length ? { items: interleave([[...shown, ...interleave(ok)]]), partial: ok.length < answers.length } : null;
       };
-      const jobs = PEERTUBE_HOSTS.map(async (host, i) => {
+      const jobs = hosts.map(async (host, i) => {
         const { data } = await getJson(fetch, peertubeUrl(host, { q, dur, count: FROM_SERVER }), { redirect: 'manual' });
         answers[i] = parsePeerTubeSearch(data, host)?.filter((r) => inBucket(r.duration, dur)) ?? null;
         return answers[i]?.length > 0;
@@ -218,9 +219,10 @@ const FETCHERS = {
   },
   archive: async ({ q, page, dur, per }, { fetch, cache }) => {
     const terms = archiveTerms(q);
-    if (!terms) return { items: [], full: false };
+    const only = archiveOnly();
+    if (!terms || !only) return { items: [], full: false };
     return cached(cache, 'trusted-archive', { q: terms.toLowerCase(), page, dur: dur || '', per }, async () => {
-      const { data } = await getJson(fetch, archiveUrl({ query: `(${terms}) AND mediatype:movies${ARCHIVE_ONLY}`, page, per }));
+      const { data } = await getJson(fetch, archiveUrl({ query: `(${terms}) AND mediatype:movies${only}`, page, per }));
       const all = parseArchive(data);
       if (!all) return null;
       // The Archive cannot filter by length, so a length filter is applied here; items with no known runtime are left out.
