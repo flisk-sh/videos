@@ -23,7 +23,7 @@ import { searchOurs } from './search.js';
 import { homeRows, similarSearch, titleAndTopics, watchNext, yours } from './recommend.js';
 import { isBlocked } from './quality.js';
 import { NARROWER } from './feeds.js';
-import { PEERTUBE_HOSTS } from './trusted.js';
+import { peertubeHosts, readRules } from './trusted.js';
 import { SAVED_JS, TOPICS, TOPIC_PAGES, WATCHED_JS, PLAY_JS, cardsPage, homePage, latestVideosPage, resultsPage, watchPage, messagePage } from './page.js';
 import { LANGS, inLang, parseLatestPath, searchPath, splitLang, watchPath, parseSearchPath, parseWatchPath } from './paths.js';
 import { WORDS } from './words.js';
@@ -237,7 +237,7 @@ async function route(request, env, deps) {
       const mine = yours(catalogue, now); // the script may show any of these, so the page has to allow their pictures
       const ours = [...PICKS, ...catalogue];
       // What somebody saved can be any video of the catalogue, or come from a wider search. Those pictures are on these hosts, or on sepiasearch.org when it was saved before docs/adr/0026.
-      const saved = [...PEERTUBE_HOSTS, 'sepiasearch.org', 'archive.org'];
+      const saved = [...peertubeHosts(), 'sepiasearch.org', 'archive.org'];
       const topics = topicsWith(ours);
       return html(homePage({ lang, picks: pickRows.map((row) => ({ ...row, results: counted(row.results) })), fresh: counted(fresh), recommended: counted(recommended), yours: mine, featured, topics, ad }), { imgHosts: [...saved, ...thumbHosts([...mine, ...catalogue, ...(ad ? [{ thumbnail: ad.image }] : [])])], previews: [...ours, ...(featured ? [featured] : []), { src: 'archive' }], scripts: [self + WATCHED_JS, self + SAVED_JS, self + PLAY_JS], cacheSeconds: catalogue.length ? 300 : 0 });
     }
@@ -261,6 +261,7 @@ export async function handle(request, env = {}, deps = {}) {
   const api = new URL(request.url).pathname === '/api/search';
   // Our own catalogue is a file, so reading it does not count.
   const { fetch, catalogueUrl } = all; // called on its own: a Worker refuses its fetch as a method of another object
+  await readRules(fetch, all.cache === undefined ? globalThis.caches?.default : all.cache);
   const res = await withinLimit(request, api && env.DAILY, (counted) => {
     const limited = counted(fetch);
     return route(request, env, { ...all, fetch: (url, init) => (String(url) === catalogueUrl ? fetch(url, init) : limited(url, init)) });

@@ -5,14 +5,14 @@ import { fmtDuration, fmtViews, fmtDate } from '../src/page.js';
 import { MAX_PAGE } from '../src/validate.js';
 import { SERVERS, ARCHIVE, fakeFetch, fakeCache, htmlOf, expectEscapedTitles } from './fakes.js';
 import { FEEDS } from '../src/feeds.js';
-import { PEERTUBE_HOSTS, isTrustedHost, ARCHIVE_ONLY } from '../src/trusted.js';
+import { peertubeHosts, isTrustedHost, archiveOnly } from '../src/trusted.js';
 
 // The films of the day change with the date, and so do the hosts in the policy: these tests have a day of their own.
 const now = () => Date.parse('2026-12-27T12:00:00Z');
 const run = (path, fetch = fakeFetch(), init, cache = null) => handle(new Request(`https://videos.flisk.si${path}`, init), {}, { fetch, cache, now });
 
 const SEARCH = '/api/v1/search/videos';
-const ALL = PEERTUBE_HOSTS.length + 1; // each trusted server and the Archive
+const ALL = peertubeHosts().length + 1; // each trusted server and the Archive
 // Servers that each answer with `n` videos, and the Archive with as many as it was asked for.
 const fullPage = (n = 10) => fakeFetch({
   servers: (u) => Response.json({
@@ -97,7 +97,7 @@ describe('searchVideos', () => {
   test('asks each trusted server and the Archive once, in parallel, with a descriptive user-agent and no personal data', async () => {
     const f = fakeFetch();
     const r = await searchVideos({ q: 'ljubljana', src: 'open' }, { fetch: f, cache: null });
-    expect(f.calls.map((c) => new URL(c.url).host).sort()).toEqual(['archive.org', ...PEERTUBE_HOSTS].sort());
+    expect(f.calls.map((c) => new URL(c.url).host).sort()).toEqual(['archive.org', ...peertubeHosts()].sort());
     for (const c of f.calls) {
       expect(c.init.headers['user-agent']).toBe(UA);
       expect(UA).toBe('flisk-videos/1.0 (https://videos.flisk.si)');
@@ -113,7 +113,7 @@ describe('searchVideos', () => {
     const server = new URL(f.calls.find((c) => c.url.includes(SEARCH)).url);
     expect(['search', 'count', 'start', 'nsfw', 'searchTarget', 'isLocal'].map((k) => server.searchParams.get(k))).toEqual(['a "b" +c', '20', '0', 'false', 'local', 'true']);
     const ia = new URL(f.calls.find((c) => c.url.includes('archive.org')).url);
-    expect(ia.searchParams.get('q')).toBe(`(a b c) AND mediatype:movies${ARCHIVE_ONLY}`); // Lucene operators are not passed on
+    expect(ia.searchParams.get('q')).toBe(`(a b c) AND mediatype:movies${archiveOnly()}`); // Lucene operators are not passed on
     expect(ia.searchParams.getAll('fl[]')).toEqual(['identifier', 'title', 'creator', 'description', 'date', 'downloads', 'runtime']);
     expect([ia.searchParams.get('rows'), ia.searchParams.get('page'), ia.searchParams.get('output')]).toEqual(['10', '3', 'json']);
     const one = fakeFetch();
@@ -153,8 +153,8 @@ describe('searchVideos', () => {
 
 describe('the wider search asks trusted places only', () => {
   test('the trusted servers are those of the channels we follow', () => {
-    expect(PEERTUBE_HOSTS).toEqual([...new Set(FEEDS.filter((f) => f.type === 'peertube').map((f) => f.host))]);
-    expect(isTrustedHost(PEERTUBE_HOSTS[0])).toBe(true);
+    expect(peertubeHosts()).toEqual([...new Set(FEEDS.filter((f) => f.type === 'peertube').map((f) => f.host))]);
+    expect(isTrustedHost(peertubeHosts()[0])).toBe(true);
     expect(isTrustedHost('other.example.org')).toBe(false);
   });
   test('pages of several servers follow each other without a gap or a repeat', async () => {

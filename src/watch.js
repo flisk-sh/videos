@@ -9,7 +9,7 @@
 //   youtube and ccc: what the catalogue says (src/catalogue.js), and an id that is not there is not found either
 //   archive:  the Archive's advanced search for that one identifier (the metadata endpoint can be megabytes for big items)
 import { getJson, cached, clean, plain, lines, parseArchive, seconds, archiveUrl } from './sources.js';
-import { isTrustedHost, ARCHIVE_ONLY } from './trusted.js';
+import { isTrustedHost, archiveOnly } from './trusted.js';
 import { validId } from './validate.js';
 import { findPick } from './picks.js';
 
@@ -83,9 +83,10 @@ export async function videoDetails({ src, host, id }, { fetch = globalThis.fetch
     return hit.elsewhere ? { status: 'elsewhere' } : hit.notFound ? { status: 'notfound' } : { status: 'ok', video: hit.video };
   }
   if (src === 'archive' && validId('archive', id)) {
-    const only = (await catalogue()).some((x) => x.src === src && x.id === id) ? '' : ARCHIVE_ONLY;
+    const only = (await catalogue()).some((x) => x.src === src && x.id === id) ? null : archiveOnly();
+    if (only === '') return { status: 'elsewhere' };
     const hit = await cached(cache, 'watch', { src, id, only: only ? 1 : 0 }, async () => {
-      const { data } = await getJson(fetch, archiveUrl({ query: `identifier:"${id}" AND mediatype:movies${only}`, page: 1, per: 1 }));
+      const { data } = await getJson(fetch, archiveUrl({ query: `identifier:"${id}" AND mediatype:movies${only ?? ''}`, page: 1, per: 1 }));
       const v = parseArchiveDetails(data);
       return v?.notFound ? { notFound: true } : v ? { video: v } : null;
     });

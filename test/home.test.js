@@ -1,4 +1,4 @@
-import { PEERTUBE_HOSTS } from '../src/trusted.js';
+import { peertubeHosts } from '../src/trusted.js';
 import { describe, expect, test } from 'bun:test';
 import { handle } from '../src/index.js';
 import { spread } from '../src/sources.js';
@@ -109,7 +109,7 @@ describe('home cache and CSP', () => {
   });
   test('img-src lists exactly the thumbnail hosts on the page, never https: in general, and the rest of the policy is unchanged', async () => {
     const r = await run('/');
-    expect(imgSrc(r)).toBe(`'self' data: https://flisk.si ${['archive.org', 'i.vimeocdn.com', 'sepiasearch.org', ...PEERTUBE_HOSTS].sort().map((h) => `https://${h}`).join(' ')} https://*.archive.org`);
+    expect(imgSrc(r)).toBe(`'self' data: https://flisk.si ${['archive.org', 'i.vimeocdn.com', 'sepiasearch.org', ...peertubeHosts()].sort().map((h) => `https://${h}`).join(' ')} https://*.archive.org`);
     expect(imgSrc(r)).not.toMatch(/\shttps:(\s|$)/);
     const hosts = [...(await r.clone().text()).matchAll(/<img src="https:\/\/([^/"]+)\//g)].map((m) => m[1]);
     expect([...new Set(hosts)].sort()).toEqual(['archive.org', 'i.vimeocdn.com']);
