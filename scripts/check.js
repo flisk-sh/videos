@@ -1,5 +1,5 @@
 // Has the collector run lately? Run once a day by .github/workflows/check-catalogue.yml, which fails when it has not, so that
-// GitHub tells somebody (docs/adr/0008). It also asks for one player of media.ccc.de: when that stops, our talks do not play, and
+// GitHub tells somebody (docs/adr/0008). It also asks for a player of media.ccc.de: when that stops, our talks do not play, and
 // nothing else would show it (docs/adr/0021). Without it a collector that stopped looks like a quiet day.
 //   bun scripts/check.js
 import { EVERY } from './collect.js';
@@ -18,6 +18,17 @@ export async function playerWorks(talk, fetch = globalThis.fetch) {
   return !!res?.ok && !res.headers.get('x-frame-options') && !/frame-ancestors/.test(res.headers.get('content-security-policy') ?? '') && /<video\b/.test(await res.text());
 }
 
+// A talk can be taken down between two runs of the collector, so one that is gone says nothing about the player: three are tried,
+// from the newest to the oldest, one at a time.
+export function talksToTry(videos) {
+  const talks = videos.filter((v) => v.src === 'ccc');
+  return [...new Set([talks[0], talks[Math.floor(talks.length / 2)], talks.at(-1)])].filter(Boolean);
+}
+export async function anyPlayerWorks(talks, fetch = globalThis.fetch) {
+  for (const talk of talks) if (await playerWorks(talk, fetch)) return true;
+  return false;
+}
+
 if (import.meta.main) {
   const res = await fetch(`${CATALOGUE}/state.json`, { signal: AbortSignal.timeout(20000) });
   if (!res.ok) throw new Error(`state.json did not load: ${res.status}`);
@@ -29,9 +40,9 @@ if (import.meta.main) {
     process.exitCode = 1;
   }
   const { videos } = await fetch(`${CATALOGUE}/catalogue.json`, { signal: AbortSignal.timeout(20000) }).then((r) => r.json());
-  const talk = videos.find((v) => v.src === 'ccc');
-  if (talk && !(await playerWorks(talk))) {
-    console.log(`::error::The player of media.ccc.de did not load, or no longer wants to be on another site: ${embedUrl(talk)}`);
+  const talks = talksToTry(videos);
+  if (talks.length && !(await anyPlayerWorks(talks))) {
+    console.log(`::error::The player of media.ccc.de did not load, or no longer wants to be on another site: ${talks.map(embedUrl).join(' ')}`);
     process.exitCode = 1;
   }
 }
