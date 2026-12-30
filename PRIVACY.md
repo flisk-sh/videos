@@ -19,6 +19,10 @@ A card says how many people watched a video this week once 5 different people di
 
 Flisk Analytics keeps a random number in `sessionStorage` (`_fa`), to know that two page views belong to one visit. It is gone when you close the tab.
 
+## The microphone
+
+Press the microphone and talk, and your words are typed into the box. Nothing is sent by itself. A small frame of inference.flisk.si listens, only after you press it. It writes the words in your browser where it can, and then your voice stays on your device; the mic says so. Where it cannot, or while the model still loads, the sound goes to Flisk, which writes it down and does not keep it. Videos never gets the sound.
+
 ## Cookies
 
 The code of this site sets none. The bar at the top, which all Flisk sites share, keeps small cookies for a year, readable by every flisk.si site, and only after you use it: the look you chose, whether you turned its map off, and the tools you pinned or opened last. The players of other sites, listed below, may set their own.
