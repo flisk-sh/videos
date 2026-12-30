@@ -13,6 +13,7 @@ export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&a
 
 const svg = (d, size = 20, extra = '') => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ${extra}>${d}</svg>`;
 export const ICON = {
+  mic: (n) => '<svg viewBox="0 0 24 24"  fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>'.replace('<svg ', `<svg width="${n}" height="${n}" `),
   search: (s) => svg('<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>', s),
   play: (s) => svg('<path d="M7 4.5v15l12.5-7.5z" fill="currentColor"/>', s),
   external: (s) => svg('<path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>', s),
@@ -39,6 +40,7 @@ const bar = (t) => `<script src="https://flisk.si/assets/bar.js" data-product="V
 export const WATCHED_JS = '/watched.js'; // public/watched.js
 export const SAVED_JS = '/saved.js'; // public/saved.js
 export const PLAY_JS = '/play.js'; // public/play.js
+export const VOICE_JS = '/voice-mic.js'; // public/voice-mic.js
 // Before ANALYTICS: they wait for the page and then run in this order, and ours have to see a click first.
 const scriptTags = (files) => files.map((f) => `<script type="module" src="${f}"></script>`).join('');
 const ANALYTICS = '<script defer data-domain="videos.flisk.si" src="https://flisk.sh/a.js"></script>';
@@ -51,6 +53,7 @@ a{color:#be123c;text-decoration:none}a:hover{text-decoration:underline}
 .box input{flex:1;min-width:0;border:0;outline:0;font:inherit;font-size:16px;background:transparent;color:inherit}
 .ib{display:inline-grid;place-items:center;width:36px;height:36px;border-radius:50%;border:0;background:transparent;color:#4d5156;cursor:pointer;flex:none}
 .ib:hover{background:#f1f3f4;text-decoration:none}.ib.go{color:#e11d48}
+.ib[hidden]{display:none}.ib.mic[aria-pressed=true]{background:#e11d48;color:#fff}
 .logo{font-weight:700;font-size:22px;letter-spacing:-.02em;color:#1f2328;display:inline-flex;align-items:center;gap:8px}.logo b{font-weight:inherit}.logo span{color:#e11d48}.logo:hover{text-decoration:none}
 .logo img{display:block}
 .home{display:flex;flex-direction:column;align-items:center;padding:28px 24px 8px}
@@ -180,7 +183,9 @@ const topBar = (t, path, button, box) => `<header class="top">${logo(t, 30)}${la
 
 // The filters (source, length) ride along as hidden fields, so a new search keeps them. A form can only write a query, so
 // /search answers with a redirect to the address in the path.
-const searchBox = (t, q, { src, dur } = {}, autofocus = false) => `<form class="box" action="${to(t, '/search')}" method="get" role="search"><input name="q" value="${esc(q)}" aria-label="${esc(t.searchLabel)}" placeholder="${esc(t.searchHint)}" autocomplete="off" maxlength="200"${autofocus ? ' autofocus' : ''}>${src && src !== 'all' ? `<input type="hidden" name="src" value="${esc(src)}">` : ''}${dur ? `<input type="hidden" name="dur" value="${esc(dur)}">` : ''}<button class="ib go" type="submit" aria-label="${esc(t.searchButton)}">${ICON.search(20)}</button></form>`;
+// The microphone's words in the page's language, by their English text (public/voice-mic.js, a copy of flisk-sh/gel's).
+const VOICE_WORDS = {"de": {"Talk": "Sprechen", "Stop": "Stopp", "Opening the microphone…": "Mikrofon wird geöffnet…", "Listening. Your voice stays on this device.": "Ich höre zu. Deine Stimme bleibt auf diesem Gerät.", "Listening. Flisk writes it down and does not keep the sound.": "Ich höre zu. Flisk schreibt mit und speichert den Ton nicht.", "Your browser wants one more tap:": "Dein Browser braucht noch einen Tipp:", "Writing…": "Schreibt…", "I heard nothing. Press and try again.": "Ich habe nichts gehört. Drück und versuch es noch einmal.", "The last part is missing.": "Der letzte Teil fehlt.", "The microphone is blocked. Allow it for this site in your browser.": "Das Mikrofon ist blockiert. Erlaube es für diese Seite in deinem Browser.", "No microphone was found.": "Kein Mikrofon gefunden.", "Voice is busy now. Try again in a minute.": "Die Spracheingabe ist gerade ausgelastet. Versuch es in einer Minute noch einmal.", "That did not work. Press again.": "Das hat nicht geklappt. Drück noch einmal."}};
+const searchBox = (t, q, { src, dur } = {}, autofocus = false) => `<form class="box" action="${to(t, '/search')}" method="get" role="search"><input name="q" value="${esc(q)}" aria-label="${esc(t.searchLabel)}" placeholder="${esc(t.searchHint)}" autocomplete="off" maxlength="200"${autofocus ? ' autofocus' : ''}><button class="ib mic" type="button" data-voice-mic aria-label="Talk" data-voice-words="${esc(JSON.stringify(VOICE_WORDS[t.lang] || {}))}" hidden>${ICON.mic(20)}</button>${src && src !== 'all' ? `<input type="hidden" name="src" value="${esc(src)}">` : ''}${dur ? `<input type="hidden" name="dur" value="${esc(dur)}">` : ''}<button class="ib go" type="submit" aria-label="${esc(t.searchButton)}">${ICON.search(20)}</button></form>`;
 
 // The topic chips on the home page, each a plain search link, or a page of its own where a topic has one (docs/adr/0020).
 // "Surprise me" picks one of them.
@@ -250,7 +255,7 @@ export const homePage = ({ picks = [], fresh = [], recommended = [], yours = [],
     t.homeTitle,
     `<div class="home">${langSwitch(t, '/')}<h1 class="sr">${esc(t.homeHeading)}</h1>${logo(t, 44)}${searchBox(t, '', {}, true)}<p class="tag">${esc(t.tag)}</p><nav class="chips" aria-label="${esc(t.topicsLabel)}">${topics.map((topic) => `<a class="chip" href="${topicPath(t, topic)}">${esc(topicName(t, topic))}</a>`).join('')}<a href="${topicPath(t, topics[Math.floor(random() * topics.length)])}">${esc(t.surprise)}</a></nav></div>` +
       `<main>${featuredCard(t, featured)}${savedSection(t)}${becauseSection(t)}${pickSections(t, rows.slice(0, 1))}${rowSection(t, t.fresh, t.freshNote, fresh, { more: latestPath() })}${rowSection(t, t.recommended, t.recommendedNote, recommended, { event: 'recommended', more: fresh.length ? '' : latestPath() })}${adCard(t, ad)}${pickSections(t, rows.slice(1))}${howItWorks(t)}</main>${[...fresh, ...recommended, ...yours].some(isYouTube) ? `<footer class="f">${youtubeTerms(t)}</footer>` : ''}`,
-    { scripts: [WATCHED_JS, SAVED_JS, PLAY_JS], share: { image: featured?.thumbnail, path: '/' } },
+    { scripts: [VOICE_JS, WATCHED_JS, SAVED_JS, PLAY_JS], share: { image: featured?.thumbnail, path: '/' } },
   );
 };
 
@@ -291,7 +296,7 @@ export function resultsPage({ q, src, dur, page, results, sources, hasMore, clos
   const open = src === 'all' ? `<div class="wider">${searchButton(t, 'btn', { q, src: 'open', dur }, `${ICON.search(16)}${esc(t.wider)}`, 'search_open')}<span>${esc(t.widerNote)}</span></div>` : '';
   // A search that found nothing still leads somewhere: a few videos of ours and the topics.
   const elsewhere = instead.length ? `<section class="rowsec"><h2>${esc(t.instead)}</h2><div class="row">${instead.map((r) => card(t, r)).join('')}</div></section><nav class="chips" aria-label="${esc(t.topicsLabel)}">${topics.map((topic) => `<a class="chip" href="${topicPath(t, topic)}">${esc(topicName(t, topic))}</a>`).join('')}</nav>` : '';
-  return shell(t, `${q} - videos.flisk.si`, `${topBar(t, (other) => searchPath({ ...f, q: WORDS[other].topic(t.search(q)), page }), true, searchBox(t, q, f))}${filters}<main><h1 class="sr">${esc(t.resultsFor(q))}</h1>${note}${body}${pager}${open}${elsewhere}</main><footer class="f">${esc(t.resultsFoot)}${[...results, ...instead].some(isYouTube) ? ` ${youtubeTerms(t)}` : ''}</footer>`, { noindex: true, scripts: [SAVED_JS, PLAY_JS] });
+  return shell(t, `${q} - videos.flisk.si`, `${topBar(t, (other) => searchPath({ ...f, q: WORDS[other].topic(t.search(q)), page }), true, searchBox(t, q, f))}${filters}<main><h1 class="sr">${esc(t.resultsFor(q))}</h1>${note}${body}${pager}${open}${elsewhere}</main><footer class="f">${esc(t.resultsFoot)}${[...results, ...instead].some(isYouTube) ? ` ${youtubeTerms(t)}` : ''}</footer>`, { noindex: true, scripts: [VOICE_JS, SAVED_JS, PLAY_JS] });
 }
 
 // Everything in the catalogue, newest first, a page at a time. The pager is buttons, for the reason given at searchButton().
@@ -314,7 +319,7 @@ export function latestVideosPage({ results, hasMore, group, about = null, popula
     t,
     `${t.latestTitle(name, popular)} - videos.flisk.si`,
     `${topBar(t, path, false, searchBox(t, ''))}${kinds}<main><section class="rowsec"><h1>${esc(name || t.latest)}<small>${esc(t.latestOrder(popular))}</small></h1></section>${how}${body}${pager}</main><footer class="f">${esc(t.latestFoot)}${results.some(isYouTube) ? ` ${youtubeTerms(t)}` : ''}</footer>`,
-    { share: { about: t.latestAbout(name, popular, !!about), image: results.find((r) => r.thumbnail)?.thumbnail, path }, scripts: [SAVED_JS, PLAY_JS] },
+    { share: { about: t.latestAbout(name, popular, !!about), image: results.find((r) => r.thumbnail)?.thumbnail, path }, scripts: [VOICE_JS, SAVED_JS, PLAY_JS] },
   );
 }
 

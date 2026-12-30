@@ -24,7 +24,7 @@ import { homeRows, similarSearch, titleAndTopics, watchNext, yours } from './rec
 import { isBlocked } from './quality.js';
 import { NARROWER } from './feeds.js';
 import { peertubeHosts, readRules } from './trusted.js';
-import { SAVED_JS, TOPICS, TOPIC_PAGES, WATCHED_JS, PLAY_JS, cardsPage, homePage, latestVideosPage, resultsPage, watchPage, messagePage } from './page.js';
+import { SAVED_JS, TOPICS, TOPIC_PAGES, WATCHED_JS, PLAY_JS, VOICE_JS, cardsPage, homePage, latestVideosPage, resultsPage, watchPage, messagePage } from './page.js';
 import { LANGS, inLang, parseLatestPath, searchPath, splitLang, watchPath, parseSearchPath, parseWatchPath } from './paths.js';
 import { WORDS } from './words.js';
 import { cleanQuery, validHost, validId, pageNumber, DURATIONS, SEARCH_FILTERS, SOURCES } from './validate.js';
@@ -58,14 +58,16 @@ export const csp = ({ imgHosts = [], frameOrigin = null, scripts = [], previews 
   const need = previewNeeds(previews);
   const frame = typeof frameOrigin === 'string' && /^https:\/\/[^/]+$/.test(frameOrigin) && validHost(frameOrigin.slice(8)) ? frameOrigin : "'none'";
   const images = [...new Set(imgHosts.filter(validHost))].sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0)).map((h) => `https://${h}`);
+  // The pages with a search box load the microphone, which listens in a frame of Flisk Inference.
+  const voice = scripts.some((s) => String(s).endsWith('/voice-mic.js')) ? ['https://inference.flisk.si'] : [];
   return [
     "default-src 'none'",
     "style-src 'self' 'unsafe-inline' https://flisk.si",
     "font-src https://raw.githubusercontent.com",
-    `script-src https://flisk.si https://flisk.sh${scripts.filter((s) => /^https?:\/\/[a-z0-9.:-]+\/[a-z]+\.js$/.test(s)).map((s) => ` ${s}`).join('')}`,
+    `script-src https://flisk.si https://flisk.sh${scripts.filter((s) => /^https?:\/\/[a-z0-9.:-]+\/[a-z]+(-[a-z]+)?\.js$/.test(s)).map((s) => ` ${s}`).join('')}`,
     `img-src ${["'self'", 'data:', 'https://flisk.si', ...images, ...need.images].join(' ')}`,
     `connect-src ${["'self'", 'https://analytics.flisk.si', 'https://flisk.sh', ...need.connect].join(' ')}`,
-    `frame-src ${[...new Set([...(frame === "'none'" ? [] : [frame]), ...need.frames])].join(' ') || "'none'"}`,
+    `frame-src ${[...new Set([...(frame === "'none'" ? [] : [frame]), ...need.frames, ...voice])].join(' ') || "'none'"}`,
     ...(need.media.length ? [`media-src ${need.media.join(' ')}`] : []),
     "form-action 'self'",
     "frame-ancestors 'self' https://analytics.flisk.si",
@@ -174,7 +176,7 @@ async function results(asked, lang, self, deps) {
   const shown = [...r.results, ...instead];
   const failed = r.partial || Object.values(r.sources).includes('failed');
   // Kept by the visitor's browser for a few minutes, so that Back asks nobody again. A partial answer is not kept.
-  return html(resultsPage({ ...asked, ...r, lang, results: withPlays(r.results, plays), followed: new Set(catalogue.map((v) => v.src)), instead: withPlays(instead, plays), topics: instead.length ? topicsWith([...PICKS, ...catalogue]) : [] }), { imgHosts: thumbHosts(shown), previews: shown.filter((v) => v.src !== 'peertube' || catalogue.some((c) => c.host === v.host)), scripts: [self + SAVED_JS, self + PLAY_JS], cacheSeconds: !failed && catalogue.length ? 300 : 0, private: true });
+  return html(resultsPage({ ...asked, ...r, lang, results: withPlays(r.results, plays), followed: new Set(catalogue.map((v) => v.src)), instead: withPlays(instead, plays), topics: instead.length ? topicsWith([...PICKS, ...catalogue]) : [] }), { imgHosts: thumbHosts(shown), previews: shown.filter((v) => v.src !== 'peertube' || catalogue.some((c) => c.host === v.host)), scripts: [self + VOICE_JS, self + SAVED_JS, self + PLAY_JS], cacheSeconds: !failed && catalogue.length ? 300 : 0, private: true });
 }
 
 async function latest(url, lang, self, deps) {
@@ -192,7 +194,7 @@ async function latest(url, lang, self, deps) {
   const enough = (change) => latestPage(all, { ...asked, ...change, page: 1 }, (deps.now ?? Date.now)()).results.length >= TOPIC_LEAST;
   const narrower = Object.keys(NARROWER[asked.group] ?? {}).filter((about) => enough({ about }));
   const plays = await loadPlays(deps);
-  return html(latestVideosPage({ ...r, lang, results: withPlays(r.results, plays), narrower, hasPopular: !!NARROWER[asked.group] && enough({ popular: true }) }), { imgHosts: thumbHosts(r.results), previews: r.results, scripts: [self + SAVED_JS, self + PLAY_JS], cacheSeconds: catalogue.length ? 300 : 0 });
+  return html(latestVideosPage({ ...r, lang, results: withPlays(r.results, plays), narrower, hasPopular: !!NARROWER[asked.group] && enough({ popular: true }) }), { imgHosts: thumbHosts(r.results), previews: r.results, scripts: [self + VOICE_JS, self + SAVED_JS, self + PLAY_JS], cacheSeconds: catalogue.length ? 300 : 0 });
 }
 
 async function route(request, env, deps) {
@@ -239,7 +241,7 @@ async function route(request, env, deps) {
       // What somebody saved can be any video of the catalogue, or come from a wider search. Those pictures are on these hosts, or on sepiasearch.org when it was saved before docs/adr/0026.
       const saved = [...peertubeHosts(), 'sepiasearch.org', 'archive.org'];
       const topics = topicsWith(ours);
-      return html(homePage({ lang, picks: pickRows.map((row) => ({ ...row, results: counted(row.results) })), fresh: counted(fresh), recommended: counted(recommended), yours: mine, featured, topics, ad }), { imgHosts: [...saved, ...thumbHosts([...mine, ...catalogue, ...(ad ? [{ thumbnail: ad.image }] : [])])], previews: [...ours, ...(featured ? [featured] : []), { src: 'archive' }], scripts: [self + WATCHED_JS, self + SAVED_JS, self + PLAY_JS], cacheSeconds: catalogue.length ? 300 : 0 });
+      return html(homePage({ lang, picks: pickRows.map((row) => ({ ...row, results: counted(row.results) })), fresh: counted(fresh), recommended: counted(recommended), yours: mine, featured, topics, ad }), { imgHosts: [...saved, ...thumbHosts([...mine, ...catalogue, ...(ad ? [{ thumbnail: ad.image }] : [])])], previews: [...ours, ...(featured ? [featured] : []), { src: 'archive' }], scripts: [self + VOICE_JS, self + WATCHED_JS, self + SAVED_JS, self + PLAY_JS], cacheSeconds: catalogue.length ? 300 : 0 });
     }
     case '/cards': { // what "Because you watched" chooses from, in the visitor's browser: the same for everybody
       const catalogue = await loadCatalogue(deps);
