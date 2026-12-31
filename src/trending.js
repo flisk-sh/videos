@@ -12,7 +12,7 @@ const PLACES = [
 ];
 
 function entry(x) {
-  const title = clean(x?.title, 200).replace(/\s*\[(video|audio)\]$/i, '');
+  const title = clean(x?.title, 200).replace(/\[(video|audio)\]$/i, '').trim();
   const url = String(x?.url ?? '');
   const place = PLACES.find((p) => p.at.test(url));
   if (!title || !place || isBlocked({ src: place.src, host: place.host, id: place.at.exec(url)[1], title })) return null;
