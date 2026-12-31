@@ -6,6 +6,8 @@ Disallow: /?
 Disallow: /search
 Disallow: /watch
 Disallow: /cards
+Disallow: /trending
+Disallow: /de/trending
 Disallow: /api/
 Disallow: /de/?
 Disallow: /de/search
