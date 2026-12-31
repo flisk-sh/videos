@@ -19,6 +19,8 @@ CATALOGUE_URL = "https://raw.githubusercontent.com/flisk-sh/videos/catalogue/cat
 ADS_URL = "https://ads.flisk.si/api/place/videos-home"
 # How many watched a video, from 5 people on (docs/adr/0024). Empty: no numbers.
 PLAYS_URL = "https://analytics.flisk.si/api/trends"
+# What is trending today, scanned by Ranker (docs/adr/0027). Empty: no row.
+TRENDING_URL = "https://ranker.flisk.si/api/v1/videos"
 
 # Counts the API calls that ask another service (src/daily.js).
 [[durable_objects.bindings]]

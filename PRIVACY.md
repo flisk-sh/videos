@@ -40,6 +40,7 @@ The typeface, Flisk Sans, loads from GitHub (raw.githubusercontent.com, with its
 The pictures and players of videos come from the sites that host them, and each of those sites receives your IP address when a page shows its picture or its player. With a mouse, resting on a card for a moment starts a silent preview from that site, and on a video's page the player starts by itself. "Previews and autoplay" at the bottom of the home page turns both off.
 
 - Vimeo: pictures from i.vimeocdn.com, players from player.vimeo.com, with its "do not track" setting on.
+- ranker.flisk.si: our server asks it for the list of what is trending, for all visitors together. The row "Trending today" loads pictures from i.ytimg.com (YouTube), i.vimeocdn.com (Vimeo) and static.media.ccc.de, so they receive your IP address, and its cards open on those sites.
 - PeerTube servers: only the servers whose channels we follow: the server of the video that you open or whose card is on the page, also in wider searches. Players run with peer-to-peer sharing off, so other viewers do not see your IP address.
 - The Internet Archive (archive.org): pictures, players, and for a preview the item's file list and video file.
 - media.ccc.de, the video site of the Chaos Computer Club: pictures from static.media.ccc.de, players from media.ccc.de. Its player, or a preview, loads the film from one of several mirrors, for example at a university, and that one receives your IP address too. For that file your browser asks api.media.ccc.de.

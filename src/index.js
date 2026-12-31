@@ -6,6 +6,7 @@
 //   Old and typed addresses (/?q=, /search?q=, /watch?src=&host=&id=) redirect to these. Why: docs/adr/0004
 //   GET /latest[/<group>][/page-N]  the newest videos of the channels we follow (src/feeds.js). /latest/technology also has
 //                         /ai, /agents, /mcp and /rag, and each of them /popular (docs/adr/0020)
+//   GET /trending         what Ranker's scanner found trending today (docs/adr/0027)
 //   GET /cards            the cards that "Because you watched" chooses from (public/watched.js)
 //   GET /api/search       { q, results: [...] } for ?q= (&src= &dur= &page=)
 //   The icons, robots.txt, opensearch.xml, watched.js and saved.js are files in public/: Cloudflare answers those itself (docs/adr/0016)
@@ -15,6 +16,7 @@
 import { searchVideos } from './sources.js';
 import { latestPage, loadCatalogue, ofGroup } from './catalogue.js';
 import { loadAd } from './ad.js';
+import { loadTrending } from './trending.js';
 import { DailyCalls, withinLimit } from './daily.js';
 import { loadPlays, withPlays } from './plays.js';
 import { videoDetails, embedOrigin } from './watch.js';
@@ -24,7 +26,7 @@ import { homeRows, similarSearch, titleAndTopics, watchNext, yours } from './rec
 import { isBlocked } from './quality.js';
 import { NARROWER } from './feeds.js';
 import { peertubeHosts, readRules } from './trusted.js';
-import { SAVED_JS, TOPICS, TOPIC_PAGES, WATCHED_JS, PLAY_JS, VOICE_JS, cardsPage, homePage, latestVideosPage, resultsPage, watchPage, messagePage } from './page.js';
+import { SAVED_JS, TOPICS, TOPIC_PAGES, WATCHED_JS, PLAY_JS, VOICE_JS, cardsPage, homePage, latestVideosPage, resultsPage, watchPage, messagePage, trendingPage } from './page.js';
 import { LANGS, inLang, parseLatestPath, searchPath, splitLang, watchPath, parseSearchPath, parseWatchPath } from './paths.js';
 import { WORDS } from './words.js';
 import { cleanQuery, validHost, validId, pageNumber, DURATIONS, SEARCH_FILTERS, SOURCES } from './validate.js';
@@ -233,7 +235,7 @@ async function route(request, env, deps) {
       // The partner whose topics fit the film on screen (the pick of the day, the same for everybody) goes first; nothing is sent about it.
       const now = (deps.now ?? Date.now)();
       const featured = pickOfTheDay(now);
-      const [catalogue, ad, plays] = await Promise.all([loadCatalogue(deps), loadAd({ ...deps, film: featured }), loadPlays(deps)]);
+      const [catalogue, ad, plays, trending] = await Promise.all([loadCatalogue(deps), loadAd({ ...deps, film: featured }), loadPlays(deps), loadTrending(deps)]);
       const counted = (videos) => withPlays(videos, plays);
       const { fresh, recommended } = homeRows(catalogue, now);
       const mine = yours(catalogue, now); // the script may show any of these, so the page has to allow their pictures
@@ -241,7 +243,15 @@ async function route(request, env, deps) {
       // What somebody saved can be any video of the catalogue, or come from a wider search. Those pictures are on these hosts, or on sepiasearch.org when it was saved before docs/adr/0026.
       const saved = [...peertubeHosts(), 'sepiasearch.org', 'archive.org'];
       const topics = topicsWith(ours);
-      return html(homePage({ lang, picks: pickRows.map((row) => ({ ...row, results: counted(row.results) })), fresh: counted(fresh), recommended: counted(recommended), yours: mine, featured, topics, ad }), { imgHosts: [...saved, ...thumbHosts([...mine, ...catalogue, ...(ad ? [{ thumbnail: ad.image }] : [])])], previews: [...ours, ...(featured ? [featured] : []), { src: 'archive' }], scripts: [self + VOICE_JS, self + WATCHED_JS, self + SAVED_JS, self + PLAY_JS], cacheSeconds: catalogue.length ? 300 : 0 });
+      // Half talked about, half new talks, in turn (docs/adr/0027).
+      const longer = Math.max(trending.talked.length, trending.talks.length);
+      const hot = Array.from({ length: longer }, (_, i) => [trending.talked[i], trending.talks[i]]).flat().filter(Boolean).slice(0, 14);
+      return html(homePage({ lang, picks: pickRows.map((row) => ({ ...row, results: counted(row.results) })), fresh: counted(fresh), recommended: counted(recommended), yours: mine, featured, topics, ad, trending: hot }), { imgHosts: [...saved, ...thumbHosts([...hot.map((v) => ({ thumbnail: v.image })), ...mine, ...catalogue, ...(ad ? [{ thumbnail: ad.image }] : [])])], previews: [...ours, ...(featured ? [featured] : []), { src: 'archive' }], scripts: [self + VOICE_JS, self + WATCHED_JS, self + SAVED_JS, self + PLAY_JS], cacheSeconds: catalogue.length ? 300 : 0 });
+    }
+    case '/trending': {
+      const found = await loadTrending(deps);
+      const shown = [...found.talked, ...found.talks];
+      return html(trendingPage({ ...found, lang }), { imgHosts: thumbHosts(shown.map((v) => ({ thumbnail: v.image }))), scripts: [self + VOICE_JS], cacheSeconds: shown.length ? 300 : 0 });
     }
     case '/cards': { // what "Because you watched" chooses from, in the visitor's browser: the same for everybody
       const catalogue = await loadCatalogue(deps);
@@ -259,7 +269,7 @@ async function route(request, env, deps) {
 }
 
 export async function handle(request, env = {}, deps = {}) {
-  const all = { catalogueUrl: env.CATALOGUE_URL, adsUrl: env.ADS_URL, playsUrl: env.PLAYS_URL, fetch: globalThis.fetch, ...deps };
+  const all = { catalogueUrl: env.CATALOGUE_URL, adsUrl: env.ADS_URL, playsUrl: env.PLAYS_URL, trendingUrl: env.TRENDING_URL, fetch: globalThis.fetch, ...deps };
   const api = new URL(request.url).pathname === '/api/search';
   // Our own catalogue is a file, so reading it does not count.
   const { fetch, catalogueUrl } = all; // called on its own: a Worker refuses its fetch as a method of another object
