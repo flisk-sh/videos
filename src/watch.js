@@ -63,9 +63,10 @@ export async function videoDetails({ src, host, id }, { fetch = globalThis.fetch
   if (pick) return { status: 'ok', video: { title: pick.title, description: pick.snippet, channel: pick.channel, duration: pick.duration, views: null, published: pick.published, badge: pick.badge } };
   const collected = async () => {
     const v = (await catalogue()).find((x) => x.src === src && x.id === id && (src !== 'peertube' || x.host === host));
-    return v ? { status: 'ok', video: { title: v.title, description: v.snippet, channel: v.channel, duration: v.duration, views: null, published: v.published, talk: v.talk } } : null;
+    return v ? { status: 'ok', video: { title: v.title, description: v.snippet, channel: v.channel, duration: v.duration, views: null, published: v.published, talk: v.talk, found: v.found } } : null;
   };
-  if (src === 'youtube' || src === 'ccc') return (await collected()) ?? { status: 'notfound' };
+  // Vimeo only when the daily scanner found it (docs/adr/0027); any other number stays unknown.
+  if (src === 'youtube' || src === 'ccc' || src === 'vimeo') return (await collected()) ?? { status: 'notfound' };
   if (src === 'peertube') {
     if (!isTrustedHost(host)) return { status: 'elsewhere' };
     const hit = await cached(cache, 'trusted-watch', { src, host, id }, async () => {

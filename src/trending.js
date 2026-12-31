@@ -1,6 +1,6 @@
 // What Ranker's daily scanner found trending (docs/adr/0027): videos voted up on Hacker News and new conference talks. They are
-// not of our channels and nobody here has watched them, so they stand in their own row and each card opens on the video's own
-// site. The answer comes from another server, so every entry is checked again before it can reach a page.
+// not of our channels and nobody here has watched them, so they stand in their own row. A card is like any other: it previews,
+// can be saved and opens our watch page. The answer comes from another server, so every entry is checked again before it can reach a page.
 import { cached, clean, getJson } from './sources.js';
 import { isBlocked } from './quality.js';
 
@@ -18,15 +18,21 @@ function entry(x) {
   if (!title || !place || isBlocked({ src: place.src, host: place.host, id: place.at.exec(url)[1], title })) return null;
   const image = String(x.image ?? '');
   const count = (n) => (Number.isInteger(n) && n >= 0 ? n : null);
+  const id = place.at.exec(url)[1];
   return {
     src: place.src,
+    host: place.host,
+    id,
     url,
     title,
-    image: image.startsWith(place.picture) ? image : null,
-    by: clean(x.by, 100),
+    thumbnail: image.startsWith(place.picture) ? image : '',
+    channel: clean(x.by, 100),
+    snippet: clean(x.about, 240),
+    duration: null,
     points: count(x.points),
     views: count(x.views),
     published: /^\d{4}-\d{2}-\d{2}$/.test(x.published ?? '') ? x.published : '',
+    found: true,
   };
 }
 
