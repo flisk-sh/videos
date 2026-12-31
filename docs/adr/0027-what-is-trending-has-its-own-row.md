@@ -23,3 +23,7 @@ The owner asked to see something new in Videos every day: Ranker scans for what 
 
 - Something here may not be to our taste. The page says it was not picked by us.
 - Without an answer from Ranker the row is left out and the page is as before.
+
+## Changed on 2026-12-31: they play here
+
+The owner: a card only linked out, without the preview on hover and the rest. So a trending video is now an ordinary card: preview, save, and our own watch page, for as long as the scan lists it. This replaces what is above about a card leading to the video's own site. It is still in its own row, is never recommended beside another video, and its watch page is kept out of search.

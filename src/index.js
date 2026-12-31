@@ -142,7 +142,9 @@ async function watch(url, lang, self, deps) {
   const target = src === 'peertube' ? { src, host, id } : { src, host: HOSTS[src], id };
   if (isBlocked(target)) return html(messagePage(t, t.noVideo, t.takenOff), { status: 404 });
   const ours = loadCatalogue(deps); // never rejects; loads while the source answers
-  const d = await videoDetails(target, { ...deps, catalogue: () => ours });
+  // With what is trending, which plays here too but is never recommended beside another video (docs/adr/0027).
+  const playable = Promise.all([ours, loadTrending(deps)]).then(([list, { talked, talks }]) => [...list, ...talked, ...talks]);
+  const d = await videoDetails(target, { ...deps, catalogue: () => playable });
   if (d.status === 'elsewhere') return html(messagePage(t, t.noVideo, t.elsewhere), { status: 404 });
   if (d.status === 'notfound') return html(messagePage(t, t.noVideo, t.unknown), { status: 404 });
   // Nobody could check it, and it is not one of ours: no player (docs/adr/0026).
@@ -153,7 +155,7 @@ async function watch(url, lang, self, deps) {
   if (old || path !== url.pathname) return redirect(lang, path, url, old ? ['src', 'host', 'id'] : []);
   const catalogue = await ours;
   const next = watchNext(target, catalogue, { title: video?.title, now: (deps.now ?? Date.now)() });
-  const known = titleAndTopics(target, catalogue, video?.title);
+  const known = titleAndTopics(target, await playable, video?.title);
   return html(watchPage({ ...target, lang, video, next: withPlays(next, await loadPlays(deps)), known, silent: !!d.silent, similar: similarSearch(target, catalogue, video?.title) }), { imgHosts: thumbHosts([known, ...next]), frameOrigin: embedOrigin(target), previews: [...next, ...(src === 'ccc' ? [target] : [])], scripts: [self + WATCHED_JS, self + SAVED_JS, self + PLAY_JS] });
 }
 
@@ -246,12 +248,12 @@ async function route(request, env, deps) {
       // Half talked about, half new talks, in turn (docs/adr/0027).
       const longer = Math.max(trending.talked.length, trending.talks.length);
       const hot = Array.from({ length: longer }, (_, i) => [trending.talked[i], trending.talks[i]]).flat().filter(Boolean).slice(0, 14);
-      return html(homePage({ lang, picks: pickRows.map((row) => ({ ...row, results: counted(row.results) })), fresh: counted(fresh), recommended: counted(recommended), yours: mine, featured, topics, ad, trending: hot }), { imgHosts: [...saved, ...thumbHosts([...hot.map((v) => ({ thumbnail: v.image })), ...mine, ...catalogue, ...(ad ? [{ thumbnail: ad.image }] : [])])], previews: [...ours, ...(featured ? [featured] : []), { src: 'archive' }], scripts: [self + VOICE_JS, self + WATCHED_JS, self + SAVED_JS, self + PLAY_JS], cacheSeconds: catalogue.length ? 300 : 0 });
+      return html(homePage({ lang, picks: pickRows.map((row) => ({ ...row, results: counted(row.results) })), fresh: counted(fresh), recommended: counted(recommended), yours: mine, featured, topics, ad, trending: hot }), { imgHosts: [...saved, ...thumbHosts([...hot, ...mine, ...catalogue, ...(ad ? [{ thumbnail: ad.image }] : [])])], previews: [...hot, ...ours, ...(featured ? [featured] : []), { src: 'archive' }], scripts: [self + VOICE_JS, self + WATCHED_JS, self + SAVED_JS, self + PLAY_JS], cacheSeconds: catalogue.length ? 300 : 0 });
     }
     case '/trending': {
       const found = await loadTrending(deps);
       const shown = [...found.talked, ...found.talks];
-      return html(trendingPage({ ...found, lang }), { imgHosts: thumbHosts(shown.map((v) => ({ thumbnail: v.image }))), scripts: [self + VOICE_JS], cacheSeconds: shown.length ? 300 : 0 });
+      return html(trendingPage({ ...found, lang }), { imgHosts: thumbHosts(shown), previews: shown, scripts: [self + VOICE_JS, self + SAVED_JS, self + PLAY_JS], cacheSeconds: shown.length ? 300 : 0 });
     }
     case '/cards': { // what "Because you watched" chooses from, in the visitor's browser: the same for everybody
       const catalogue = await loadCatalogue(deps);

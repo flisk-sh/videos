@@ -90,7 +90,7 @@ footer.f{padding:0 24px 40px;color:#5a5f64;font-size:12px;max-width:720px}
 .player{position:relative;aspect-ratio:16/9;background:#000;border-radius:12px;overflow:hidden}.player iframe,.player video,.player img{position:absolute;inset:0;width:100%;height:100%;border:0}.player iframe{color-scheme:light}.player img{object-fit:cover;filter:blur(28px) brightness(.35);transform:scale(1.12)}
 .watch h1{font-size:22px;line-height:1.3;margin:16px 0 6px;overflow-wrap:anywhere}
 .watch section.rowsec{margin:28px 0 0}
-.trend{min-width:0;scroll-snap-align:start}.trend a{display:block;color:#1f2328;text-decoration:none}.trend .th{display:block;position:relative;aspect-ratio:16/9;border-radius:12px;overflow:hidden;background:#111}.trend .th img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.trend h3{margin:8px 0 2px;font-size:15px;font-weight:450;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}.trend p{margin:0;color:#4d5156;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.trends{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:22px 18px}.watch .by{color:#4d5156;font-size:14px;margin:0 0 12px}.watch .by b{color:#1f2328;font-weight:600}
+.watch .by{color:#4d5156;font-size:14px;margin:0 0 12px}.watch .by b{color:#1f2328;font-weight:600}
 .btn.sound{margin:12px 0 0;background:#e11d48;border-color:#e11d48;color:#fff;font-family:inherit;cursor:pointer}
 .acts{display:flex;gap:10px;flex-wrap:wrap;margin:12px 0 18px}
 .btn{display:inline-flex;align-items:center;gap:8px;padding:8px 16px;border-radius:20px;border:1px solid #e1e3e6;color:#1f2328;font-weight:500;font-size:14px}.btn:hover{border-color:#c4c7cc;text-decoration:none}
@@ -234,19 +234,11 @@ const adCard = (t, c) =>
 
 const pickSections = (t, rows) => rows.map((row) => t.row(row)).map((r) => rowSection(t, r.title, r.note, r.results)).join('');
 
-// A card of what is trending (src/trending.js). It leads to the video's own site, so it is not a `.v` card: no preview and no saving.
-const trendCard = (t, v) => {
-  const meta = [v.points != null ? t.points(v.points) : v.views != null ? t.views(v.views) : '', v.by, v.published ? t.date(v.published) : ''].filter(Boolean).join(' · ');
-  return `<article class="trend"><a href="${esc(v.url)}" target="_blank" rel="noopener nofollow" data-flisk-event="trending"><span class="th">${v.image ? `<img src="${esc(v.image)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ''}</span><h3>${esc(v.title)}</h3></a><p>${esc(meta)}</p></article>`;
-};
 const TRENDING_ON_HOME = 14;
-const trendingRow = (t, title, note, videos, more = '') =>
-  videos.length ? `<section class="rowsec"><h2>${esc(title)}${note ? `<small>${esc(note)}</small>` : ''}${more ? `<a class="all" href="${to(t, more)}">${esc(t.seeAll)}</a>` : ''}</h2><div class="row">${videos.map((v) => trendCard(t, v)).join('')}</div></section>` : '';
-
 export function trendingPage({ talked, talks, lang = LANGS[0] }) {
   const t = WORDS[lang];
-  const grid = (title, videos) => (videos.length ? `<section class="rowsec"><h2>${esc(title)}</h2><div class="trends">${videos.map((v) => trendCard(t, v)).join('')}</div></section>` : '');
-  return shell(t, t.trending, `${topBar(t, '/trending', false, searchBox(t, ''))}<main><h1>${esc(t.trending)}</h1><p>${esc(t.trendingAbout)}</p>${grid(t.trendingTalked, talked)}${grid(t.trendingTalks, talks)}${talked.length || talks.length ? '' : `<p>${esc(t.trendingNone)}</p>`}</main>`, { scripts: [VOICE_JS], share: { about: t.trendingAbout, image: talked[0]?.image, path: '/trending' } });
+  const grid = (title, videos) => (videos.length ? `<section class="rowsec"><h2>${esc(title)}</h2><div class="grid">${videos.map((v) => card(t, v, 'trending', true)).join('')}</div></section>` : '');
+  return shell(t, t.trending, `${topBar(t, '/trending', false, searchBox(t, ''))}<main><h1>${esc(t.trending)}</h1><p>${esc(t.trendingAbout)}</p>${grid(t.trendingTalked, talked)}${grid(t.trendingTalks, talks)}${talked.length || talks.length ? '' : `<p>${esc(t.trendingNone)}</p>`}</main>`, { scripts: [VOICE_JS, SAVED_JS, PLAY_JS], share: { about: t.trendingAbout, image: talked[0]?.thumbnail, path: '/trending' } });
 }
 
 // `fresh` are the newest videos of the catalogue that grows by itself (src/catalogue.js), empty when it could not be read.
@@ -270,7 +262,7 @@ export const homePage = ({ picks = [], fresh = [], recommended = [], yours = [],
     t,
     t.homeTitle,
     `<div class="home">${langSwitch(t, '/')}<h1 class="sr">${esc(t.homeHeading)}</h1>${logo(t, 44)}${searchBox(t, '', {}, true)}<p class="tag">${esc(t.tag)}</p><nav class="chips" aria-label="${esc(t.topicsLabel)}">${topics.map((topic) => `<a class="chip" href="${topicPath(t, topic)}">${esc(topicName(t, topic))}</a>`).join('')}<a href="${topicPath(t, topics[Math.floor(random() * topics.length)])}">${esc(t.surprise)}</a></nav></div>` +
-      `<main>${featuredCard(t, featured)}${savedSection(t)}${becauseSection(t)}${trendingRow(t, t.trending, t.trendingNote, trending.slice(0, TRENDING_ON_HOME), '/trending')}${pickSections(t, rows.slice(0, 1))}${rowSection(t, t.fresh, t.freshNote, fresh, { more: latestPath() })}${rowSection(t, t.recommended, t.recommendedNote, recommended, { event: 'recommended', more: fresh.length ? '' : latestPath() })}${adCard(t, ad)}${pickSections(t, rows.slice(1))}${howItWorks(t)}</main>${[...fresh, ...recommended, ...yours].some(isYouTube) ? `<footer class="f">${youtubeTerms(t)}</footer>` : ''}`,
+      `<main>${featuredCard(t, featured)}${savedSection(t)}${becauseSection(t)}${rowSection(t, t.trending, t.trendingNote, trending.slice(0, TRENDING_ON_HOME), { more: '/trending', event: 'trending' })}${pickSections(t, rows.slice(0, 1))}${rowSection(t, t.fresh, t.freshNote, fresh, { more: latestPath() })}${rowSection(t, t.recommended, t.recommendedNote, recommended, { event: 'recommended', more: fresh.length ? '' : latestPath() })}${adCard(t, ad)}${pickSections(t, rows.slice(1))}${howItWorks(t)}</main>${[...fresh, ...recommended, ...yours].some(isYouTube) ? `<footer class="f">${youtubeTerms(t)}</footer>` : ''}`,
     { scripts: [VOICE_JS, WATCHED_JS, SAVED_JS, PLAY_JS], share: { image: featured?.thumbnail, path: '/' } },
   );
 };
@@ -286,7 +278,7 @@ const card = (t, video, event = '', site = false) => {
   const r = t.film(video);
   const path = to(t, watchPath(r));
   const tag = event ? ` data-flisk-event="${esc(event)}"` : '';
-  return `<article class="v"><a class="th" href="${path}"${tag} aria-label="${esc(t.watchIt(r.title))}">${r.thumbnail ? `<img src="${esc(r.thumbnail)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ''}${r.duration != null ? `<span class="dur">${esc(fmtDuration(r.duration))}</span>` : ''}${badge(r)}</a><h3><a href="${path}"${tag}>${esc(r.title)}</a></h3>${r.about ? `<p class="about">${esc(r.about)}</p>` : ''}<p class="by">${[r.people ? `<span>${esc(t.people(r.people))}</span>` : '', r.channel ? `<span class="ch">${esc(r.channel)}</span>` : '', `<span>${esc([r.src === 'archive' ? t.downloads(r.views) : t.views(r.views), t.date(r.published)].filter(Boolean).join(' · '))}</span>`].join('')}</p>${site || r.src === 'youtube' ? `<span class="srcb ${esc(r.src)}">${esc(siteName(r))}</span>` : ''}</article>`;
+  return `<article class="v"><a class="th" href="${path}"${tag} aria-label="${esc(t.watchIt(r.title))}">${r.thumbnail ? `<img src="${esc(r.thumbnail)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ''}${r.duration != null ? `<span class="dur">${esc(fmtDuration(r.duration))}</span>` : ''}${badge(r)}</a><h3><a href="${path}"${tag}>${esc(r.title)}</a></h3>${r.about ? `<p class="about">${esc(r.about)}</p>` : ''}<p class="by">${[r.people ? `<span>${esc(t.people(r.people))}</span>` : '', r.channel ? `<span class="ch">${esc(r.channel)}</span>` : '', `<span>${esc([r.points != null ? t.points(r.points) : r.src === 'archive' ? t.downloads(r.views) : t.views(r.views), t.date(r.published)].filter(Boolean).join(' · '))}</span>`].join('')}</p>${site || r.src === 'youtube' ? `<span class="srcb ${esc(r.src)}">${esc(siteName(r))}</span>` : ''}</article>`;
 };
 
 export function resultsPage({ q, src, dur, page, results, sources, hasMore, close = false, followed = new Set(), instead = [], topics = [], lang = LANGS[0] }) {
@@ -349,7 +341,7 @@ export function watchPage({ src, host, id, video: found, next = [], known = { ti
   const video = found && t.film({ ...found, ...target });
   const title = video?.title || (src === 'peertube' ? t.videoOn(host) : id);
   const site = host;
-  const film = src === 'vimeo' && !!video; // our own picks, the only pages of videos that robots may read (docs/adr/0014)
+  const film = src === 'vimeo' && !!video && !found.found; // our own picks, the only pages of videos that robots may read (docs/adr/0014)
   const meta = video ? [video.views != null ? src === 'archive' ? t.downloads(video.views) : t.views(video.views) : '', t.date(video.published), video.duration != null ? fmtDuration(video.duration) : ''].filter(Boolean).join(' · ') : '';
   const path = watchPath({ ...target, title: video?.title });
   return shell(
