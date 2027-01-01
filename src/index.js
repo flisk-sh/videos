@@ -7,6 +7,7 @@
 //   GET /latest[/<group>][/page-N]  the newest videos of the channels we follow (src/feeds.js). /latest/technology also has
 //                         /ai, /agents, /mcp and /rag, and each of them /popular (docs/adr/0020)
 //   GET /trending         what Ranker's scanner found trending today (docs/adr/0027)
+//   GET /app              how to install the site as an app (flisk-sh/.github ADR 0026)
 //   GET /cards            the cards that "Because you watched" chooses from (public/watched.js)
 //   GET /api/search       { q, results: [...] } for ?q= (&src= &dur= &page=)
 //   The icons, robots.txt, opensearch.xml, watched.js and saved.js are files in public/: Cloudflare answers those itself (docs/adr/0016)
@@ -26,7 +27,7 @@ import { homeRows, similarSearch, titleAndTopics, watchNext, yours } from './rec
 import { isBlocked } from './quality.js';
 import { NARROWER } from './feeds.js';
 import { peertubeHosts, readRules } from './trusted.js';
-import { SAVED_JS, TOPICS, TOPIC_PAGES, WATCHED_JS, PLAY_JS, VOICE_JS, cardsPage, homePage, latestVideosPage, resultsPage, watchPage, messagePage, trendingPage } from './page.js';
+import { SAVED_JS, TOPICS, TOPIC_PAGES, WATCHED_JS, PLAY_JS, VOICE_JS, cardsPage, homePage, latestVideosPage, resultsPage, watchPage, messagePage, trendingPage, appPage, INSTALL_JS } from './page.js';
 import { LANGS, inLang, parseLatestPath, searchPath, splitLang, watchPath, parseSearchPath, parseWatchPath } from './paths.js';
 import { WORDS } from './words.js';
 import { cleanQuery, validHost, validId, pageNumber, DURATIONS, SEARCH_FILTERS, SOURCES } from './validate.js';
@@ -64,6 +65,7 @@ export const csp = ({ imgHosts = [], frameOrigin = null, scripts = [], previews 
   const voice = scripts.some((s) => String(s).endsWith('/voice-mic.js')) ? ['https://inference.flisk.si'] : [];
   return [
     "default-src 'none'",
+    "manifest-src 'self'",
     "style-src 'self' 'unsafe-inline' https://flisk.si",
     "font-src https://raw.githubusercontent.com",
     `script-src https://flisk.si https://flisk.sh${scripts.filter((s) => /^https?:\/\/[a-z0-9.:-]+\/[a-z]+(-[a-z]+)?\.js$/.test(s)).map((s) => ` ${s}`).join('')}`,
@@ -250,6 +252,8 @@ async function route(request, env, deps) {
       const hot = Array.from({ length: longer }, (_, i) => [trending.talked[i], trending.talks[i]]).flat().filter(Boolean).slice(0, 14);
       return html(homePage({ lang, picks: pickRows.map((row) => ({ ...row, results: counted(row.results) })), fresh: counted(fresh), recommended: counted(recommended), yours: mine, featured, topics, ad, trending: hot }), { imgHosts: [...saved, ...thumbHosts([...hot, ...mine, ...catalogue, ...(ad ? [{ thumbnail: ad.image }] : [])])], previews: [...hot, ...ours, ...(featured ? [featured] : []), { src: 'archive' }], scripts: [self + VOICE_JS, self + WATCHED_JS, self + SAVED_JS, self + PLAY_JS], cacheSeconds: catalogue.length ? 300 : 0 });
     }
+    case '/app':
+      return html(appPage({ lang }), { scripts: [self + VOICE_JS, self + INSTALL_JS], cacheSeconds: 300 });
     case '/trending': {
       const found = await loadTrending(deps);
       const shown = [...found.talked, ...found.talks];

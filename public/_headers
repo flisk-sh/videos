@@ -1,4 +1,8 @@
 # Files that change only with a deploy: a browser keeps them for a day. Why they are files: docs/adr/0016
+/manifest.webmanifest
+  Cache-Control: public, max-age=86400
+  Content-Type: application/manifest+json
+  X-Content-Type-Options: nosniff
 /icon.svg
   Cache-Control: public, max-age=86400
   X-Content-Type-Options: nosniff
