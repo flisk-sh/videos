@@ -1,5 +1,11 @@
 # videos.flisk.si
 
+[![Android](https://img.shields.io/badge/Android-Install-3DDC84?style=for-the-badge&logo=android&logoColor=white)](https://videos.flisk.si/app)
+[![iPhone and iPad](https://img.shields.io/badge/iPhone_and_iPad-Install-000000?style=for-the-badge&logo=apple&logoColor=white)](https://videos.flisk.si/app)
+[![Windows](https://img.shields.io/badge/Windows-Install-0078D6?style=for-the-badge)](https://videos.flisk.si/app)
+[![Mac](https://img.shields.io/badge/Mac-Install-555555?style=for-the-badge&logo=apple&logoColor=white)](https://videos.flisk.si/app)
+[![Linux](https://img.shields.io/badge/Linux-Install-FCC624?style=for-the-badge&logo=linux&logoColor=black)](https://videos.flisk.si/app)
+
 Hand-picked documentaries, short films and music, and a search of open video sources, from the browser's address bar. A Cloudflare Worker with no database, no keys and no dependencies.
 
 Nothing is scraped. YouTube is used only through its official API, for a list of channels we chose, or for talks that their organiser lists itself.
