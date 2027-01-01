@@ -41,6 +41,7 @@ export const WATCHED_JS = '/watched.js'; // public/watched.js
 export const SAVED_JS = '/saved.js'; // public/saved.js
 export const PLAY_JS = '/play.js'; // public/play.js
 export const VOICE_JS = '/voice-mic.js'; // public/voice-mic.js
+export const INSTALL_JS = '/install.js'; // public/install.js
 // Before ANALYTICS: they wait for the page and then run in this order, and ours have to see a click first.
 const scriptTags = (files) => files.map((f) => `<script type="module" src="${f}"></script>`).join('');
 const ANALYTICS = '<script defer data-domain="videos.flisk.si" src="https://flisk.sh/a.js"></script>';
@@ -81,7 +82,8 @@ main{padding:18px 24px 60px}.sr{position:absolute;width:1px;height:1px;margin:-1
 .srcb.archive{background:#eff6ff;color:#1e40af}.srcb.peertube{background:#fff1f2;color:#9f1239}.srcb.vimeo{background:#ecfeff;color:#155e75}.srcb.youtube{background:#fef2f2;color:#991b1b}
 .pager{display:flex;gap:10px;margin-top:28px}.pager button{padding:8px 18px;border:1px solid #e1e3e6;border-radius:20px;color:#1f2328;font-weight:500}.pager button:hover{border-color:#c4c7cc}
 form.go{display:contents}
-.lang{order:1;margin-left:auto;padding:7px 8px;border:0;color:#4d5156;font-size:14px}.home{position:relative}.home .lang{position:absolute;top:14px;right:16px}
+.side{order:1;margin-left:auto;display:flex;align-items:center;gap:4px}.lang,.getapp{padding:7px 8px;border:0;color:#4d5156;font-size:14px;white-space:nowrap}.home{position:relative}.home .side{position:absolute;top:14px;right:16px}
+.apps{width:100%;max-width:760px;border-collapse:collapse}.apps th,.apps td{text-align:left;vertical-align:top;padding:10px 12px 10px 0;border-bottom:1px solid #8884}.apps th[scope=row]{white-space:nowrap}.apps .btn{background:none;font-family:inherit;cursor:pointer;margin-bottom:6px}.apps .btn[hidden]{display:none}
 :where(form.go button){font-family:inherit;font-size:inherit;line-height:inherit;background:transparent;cursor:pointer}
 .wider{display:flex;gap:8px 14px;align-items:center;flex-wrap:wrap;margin:28px 0 0;color:#5a5f64;font-size:13px}
 .empty{color:#4d5156}.empty b{color:#202124}
@@ -127,15 +129,15 @@ section.rowsec{margin:0 0 30px}#because .last::after{content:attr(data-title)}.m
 @media (max-width:760px){section.feat{grid-template-columns:1fr;gap:16px}.feat h2{font-size:24px}}
 @media (max-width:520px){.ad{grid-template-columns:1fr;gap:10px}}
 @media (max-width:899px){.how .cols{grid-template-columns:1fr}}
-@media (max-width:380px){.home .logo{align-self:flex-start}}
-@media (max-width:700px){header.top,.filters,main,footer.f{padding-left:16px;padding-right:16px}header.top{padding-top:14px}.lang{order:0}.home{padding:20px 16px 4px}.home .logo{font-size:30px}.chips{justify-content:flex-start;align-self:stretch;margin-inline:-16px;padding:0 16px;max-width:none}.rowsec h2 small{display:none}}
+@media (max-width:620px){.home .side{position:static;align-self:flex-end;margin-bottom:6px}}
+@media (max-width:700px){header.top,.filters,main,footer.f{padding-left:16px;padding-right:16px}header.top{padding-top:14px}.side{order:0}.home{padding:20px 16px 4px}.home .logo{font-size:30px}.chips{justify-content:flex-start;align-self:stretch;margin-inline:-16px;padding:0 16px;max-width:none}.rowsec h2 small{display:none}}
 :root{color-scheme:light dark}
 @media (prefers-color-scheme:dark){
 body{color:#e6e8eb;background:#0f1115}a{color:#fb7185}
 .box{background:#171a20;border-color:#2a2e35;box-shadow:none}.box:focus-within{border-color:#fb7185;box-shadow:none}
 .ib{color:#b4bac0}.ib:hover{background:#23272e}.ib.go{color:#fb7185}
 .logo,.v h3 a,.watch .by b,.pager button,.btn{color:#e6e8eb}.empty b{color:#f1f3f4}
-.wider,.lang,.home .tag,.v p,.watch .by,.empty,.meta,.filters .of,footer.f,section.rowsec h1 small,section.rowsec h2 small{color:#b4bac0}
+.wider,.lang,.getapp,.home .tag,.v p,.watch .by,.empty,.meta,.filters .of,footer.f,section.rowsec h1 small,section.rowsec h2 small{color:#b4bac0}
 .chip{background:#171a20;border-color:#2a2e35;color:#d2d5d9}.chip:hover{border-color:#4a4f58}
 .pill{border-color:#2a2e35;color:#d2d5d9}.pill:hover{border-color:#4a4f58}.pill.on{background:#3b1220;border-color:#9f1239;color:#fecdd3}
 .note{background:#2a1a0c;border-color:#7c3a12;color:#fdba74}
@@ -170,7 +172,7 @@ const filmData = (target, video, image) =>
 // `share` is what a shared link shows: { title, about, image, path }, each with a fallback. `path` is also the page's own address
 // for search engines, on the pages they may keep. Those also name the same page in each language (docs/adr/0025).
 const alternates = (path) => [...LANGS.map((lang) => [lang, lang]), ['x-default', LANGS[0]]].map(([code, lang]) => `<link rel="alternate" hreflang="${code}" href="${esc(ORIGIN + inLang(lang, path))}">`).join('');
-const shell = (t, title, body, { noindex = false, scripts = [], share = {} } = {}) => `<!doctype html><html lang="${t.lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title><meta name="description" content="${esc(share.about || t.aboutUs)}">${shareTags({ title, ...share, about: share.about || t.aboutUs, path: share.path && inLang(t.lang, share.path) })}${noindex ? '<meta name="robots" content="noindex">' : share.path ? `<link rel="canonical" href="${esc(ORIGIN + inLang(t.lang, share.path))}">${alternates(share.path)}` : ''}<link rel="icon" href="/icon.svg"><link rel="apple-touch-icon" href="/icon-512.png">${t.lang === LANGS[0] ? SEARCH_LINK : ''}${FONTS}<style>${STYLE[t.lang]}</style>${scriptTags(scripts)}${ANALYTICS}</head><body>${bar(t)}${body}</body></html>`;
+const shell = (t, title, body, { noindex = false, scripts = [], share = {} } = {}) => `<!doctype html><html lang="${t.lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title><meta name="description" content="${esc(share.about || t.aboutUs)}">${shareTags({ title, ...share, about: share.about || t.aboutUs, path: share.path && inLang(t.lang, share.path) })}${noindex ? '<meta name="robots" content="noindex">' : share.path ? `<link rel="canonical" href="${esc(ORIGIN + inLang(t.lang, share.path))}">${alternates(share.path)}` : ''}<link rel="icon" href="/icon.svg"><link rel="apple-touch-icon" href="/icon-512.png"><link rel="manifest" href="/manifest.webmanifest">${t.lang === LANGS[0] ? SEARCH_LINK : ''}${FONTS}<style>${STYLE[t.lang]}</style>${scriptTags(scripts)}${ANALYTICS}</head><body>${bar(t)}${body}</body></html>`;
 
 const logo = (t, size) => `<a class="logo" href="${to(t, '/')}"><img src="/icon.svg" width="${size}" height="${size}" alt=""><b>videos<span>.</span>flisk</b></a>`;
 
@@ -180,7 +182,9 @@ const langSwitch = (t, path, button = false) =>
   LANGS.filter((lang) => lang !== t.lang).map((lang) => [lang, esc(inLang(lang, typeof path === 'function' ? path(lang) : path))]).map(([lang, href]) => (button
     ? `<form class="go" action="${href}" method="get"><button class="lang" type="submit" lang="${lang}" data-flisk-event="language_${lang}">${esc(WORDS[lang].name)}</button></form>`
     : `<a class="lang" href="${href}" hreflang="${lang}" lang="${lang}" data-flisk-event="language_${lang}">${esc(WORDS[lang].name)}</a>`)).join('');
-const topBar = (t, path, button, box) => `<header class="top">${logo(t, 30)}${langSwitch(t, path, button)}${box}</header>`;
+// "Get the app" and the other language, at the top right of every page (flisk-sh/.github ADR 0026).
+const side = (t, path, button) => `<div class="side"><a class="getapp" href="${to(t, '/app')}" data-flisk-event="get_app">${esc(t.getApp)}</a>${langSwitch(t, path, button)}</div>`;
+const topBar = (t, path, button, box) => `<header class="top">${logo(t, 30)}${side(t, path, button)}${box}</header>`;
 
 // The filters (source, length) ride along as hidden fields, so a new search keeps them. A form can only write a query, so
 // /search answers with a redirect to the address in the path.
@@ -235,6 +239,14 @@ const adCard = (t, c) =>
 const pickSections = (t, rows) => rows.map((row) => t.row(row)).map((r) => rowSection(t, r.title, r.note, r.results)).join('');
 
 const TRENDING_ON_HOME = 14;
+// What can be installed today, by device. Only what exists is listed (flisk-sh/.github ADR 0026).
+export function appPage({ lang = LANGS[0] }) {
+  const t = WORDS[lang];
+  const button = `<button class="btn" type="button" data-install data-flisk-event="install" hidden>${esc(t.install)}</button>`;
+  const rows = t.appRows.map(([platform, how, prompt]) => `<tr><th scope="row">${esc(platform)}</th><td>${prompt ? button : ''}<div>${esc(how)}</div></td></tr>`).join('');
+  return shell(t, `${t.getApp} - videos.flisk.si`, `${topBar(t, '/app', false, searchBox(t, ''))}<main><h1>${esc(t.getApp)}</h1><p>${esc(t.appAbout)}</p><table class="apps"><thead><tr><th scope="col">${esc(t.appDevice)}</th><th scope="col">${esc(t.appHow)}</th></tr></thead><tbody>${rows}</tbody></table></main>`, { scripts: [VOICE_JS, INSTALL_JS], share: { about: t.appAbout, path: '/app' } });
+}
+
 export function trendingPage({ talked, talks, lang = LANGS[0] }) {
   const t = WORDS[lang];
   const grid = (title, videos) => (videos.length ? `<section class="rowsec"><h2>${esc(title)}</h2><div class="grid">${videos.map((v) => card(t, v, 'trending', true)).join('')}</div></section>` : '');
@@ -261,7 +273,7 @@ export const homePage = ({ picks = [], fresh = [], recommended = [], yours = [],
   return shell(
     t,
     t.homeTitle,
-    `<div class="home">${langSwitch(t, '/')}<h1 class="sr">${esc(t.homeHeading)}</h1>${logo(t, 44)}${searchBox(t, '', {}, true)}<p class="tag">${esc(t.tag)}</p><nav class="chips" aria-label="${esc(t.topicsLabel)}">${topics.map((topic) => `<a class="chip" href="${topicPath(t, topic)}">${esc(topicName(t, topic))}</a>`).join('')}<a href="${topicPath(t, topics[Math.floor(random() * topics.length)])}">${esc(t.surprise)}</a></nav></div>` +
+    `<div class="home">${side(t, '/')}<h1 class="sr">${esc(t.homeHeading)}</h1>${logo(t, 44)}${searchBox(t, '', {}, true)}<p class="tag">${esc(t.tag)}</p><nav class="chips" aria-label="${esc(t.topicsLabel)}">${topics.map((topic) => `<a class="chip" href="${topicPath(t, topic)}">${esc(topicName(t, topic))}</a>`).join('')}<a href="${topicPath(t, topics[Math.floor(random() * topics.length)])}">${esc(t.surprise)}</a></nav></div>` +
       `<main>${featuredCard(t, featured)}${savedSection(t)}${becauseSection(t)}${rowSection(t, t.trending, t.trendingNote, trending.slice(0, TRENDING_ON_HOME), { more: '/trending', event: 'trending' })}${pickSections(t, rows.slice(0, 1))}${rowSection(t, t.fresh, t.freshNote, fresh, { more: latestPath() })}${rowSection(t, t.recommended, t.recommendedNote, recommended, { event: 'recommended', more: fresh.length ? '' : latestPath() })}${adCard(t, ad)}${pickSections(t, rows.slice(1))}${howItWorks(t)}</main>${[...fresh, ...recommended, ...yours].some(isYouTube) ? `<footer class="f">${youtubeTerms(t)}</footer>` : ''}`,
     { scripts: [VOICE_JS, WATCHED_JS, SAVED_JS, PLAY_JS], share: { image: featured?.thumbnail, path: '/' } },
   );

@@ -21,6 +21,10 @@ The watch page (`/watch/peertube/<title>/<host>/<id>` `/watch/archive/<title>/<i
 
 A shared link shows the title, a line of text and the picture of the page ([ADR 0013](docs/adr/0013-a-shared-link-shows-the-video.md)).
 
+## Get the app
+
+[videos.flisk.si/app](https://videos.flisk.si/app) shows how to install the site on Android, iPhone, iPad, Windows, Mac and Linux. It installs from the browser, free and without a store.
+
 ## Addresses
 
 What is on a page is in the path of its address, because Flisk Analytics counts paths and drops the query ([ADR 0004](docs/adr/0004-page-addresses-say-what-is-on-the-page.md)).

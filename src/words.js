@@ -9,6 +9,18 @@ const en = {
   lang: 'en',
   name: 'English',
   bar: 'Search open video sources and watch the result.',
+  getApp: 'Get the app',
+  install: 'Install',
+  appAbout: 'Videos installs from your browser, with its own icon and window. It is free and needs no store.',
+  appDevice: 'Your device',
+  appHow: 'How to install',
+  appRows: [
+    ['Android', 'In Chrome, open the menu and choose "Add to home screen", then "Install".', true],
+    ['iPhone, iPad', 'In Safari, press Share, then "Add to Home Screen".', false],
+    ['Windows', 'In Chrome or Edge, press the install icon at the right of the address bar.', true],
+    ['Mac', 'In Safari, choose File, then "Add to Dock". In Chrome or Edge, press the install icon in the address bar.', true],
+    ['Linux', 'In Chrome or Edge, press the install icon at the right of the address bar.', true],
+  ],
   aboutUs: 'videos.flisk.si: hand-picked documentaries, and a search of open video sources (PeerTube and the Internet Archive).',
 
   // numbers and dates
@@ -169,6 +181,18 @@ const de = {
   lang: 'de',
   name: 'Deutsch',
   bar: 'Freie Videoquellen durchsuchen und das Ergebnis ansehen.',
+  getApp: 'App holen',
+  install: 'Installieren',
+  appAbout: 'Videos lässt sich direkt aus dem Browser installieren, mit eigenem Symbol und Fenster. Kostenlos und ohne Store.',
+  appDevice: 'Dein Gerät',
+  appHow: 'So installierst du sie',
+  appRows: [
+    ['Android', 'Öffne in Chrome das Menü und wähle „Zum Startbildschirm hinzufügen“, dann „Installieren“.', true],
+    ['iPhone, iPad', 'Tippe in Safari auf Teilen, dann auf „Zum Home-Bildschirm“.', false],
+    ['Windows', 'Klicke in Chrome oder Edge auf das Installieren-Symbol rechts in der Adressleiste.', true],
+    ['Mac', 'Wähle in Safari „Ablage“, dann „Zum Dock hinzufügen“. In Chrome oder Edge klicke auf das Installieren-Symbol in der Adressleiste.', true],
+    ['Linux', 'Klicke in Chrome oder Edge auf das Installieren-Symbol rechts in der Adressleiste.', true],
+  ],
   aboutUs: 'videos.flisk.si: von Hand ausgewählte Dokumentarfilme und eine Suche in freien Videoquellen (PeerTube und das Internet Archive).',
 
   views: (n) => (Number.isFinite(n) ? `${compact.format(n)} ${n === 1 ? 'Aufruf' : 'Aufrufe'}` : ''),
