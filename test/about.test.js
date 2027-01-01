@@ -8,7 +8,9 @@ import { fakeFetch } from './fakes.js';
 
 const FILE = 'https://data.example.org/catalogue.json';
 const video = (n, text) => ({ id: `yt_-${String(n).padStart(7, '0')}`, src: 'youtube', host: 'www.youtube.com', title: `Doc ${n}`, channel: `Channel ${n}`, thumbnail: 'https://i.ytimg.com/vi/x/hqdefault.jpg', duration: 900, published: '2026-12-01T00:00:00Z', topics: 'documentary', text });
-const page = async (path, videos = []) => (await handle(new Request(`https://videos.flisk.si${path}`), { CATALOGUE_URL: FILE }, { fetch: fakeFetch({ over: (u) => (u === FILE ? Response.json({ videos }) : null) }), cache: null })).text();
+// A day of the tests' own: the film of the day changes daily, and it has no card in the rows below it.
+const NOW = Date.parse('2027-01-01T12:00:00Z');
+const page = async (path, videos = []) => (await handle(new Request(`https://videos.flisk.si${path}`), { CATALOGUE_URL: FILE }, { fetch: fakeFetch({ over: (u) => (u === FILE ? Response.json({ videos }) : null) }), cache: null, now: () => NOW })).text();
 const cardOf = (html, title) => html.split('<article').find((a) => a.includes(`>${title}</a></h3>`))?.split('</article>')[0];
 
 describe('aboutOf', () => {
