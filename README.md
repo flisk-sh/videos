@@ -1,10 +1,11 @@
 # videos.flisk.si
 
-[![Android](https://img.shields.io/badge/Android-Install-3DDC84?style=for-the-badge&logo=android&logoColor=white)](https://videos.flisk.si/app)
-[![iPhone and iPad](https://img.shields.io/badge/iPhone_and_iPad-Install-000000?style=for-the-badge&logo=apple&logoColor=white)](https://videos.flisk.si/app)
-[![Windows](https://img.shields.io/badge/Windows-Install-0078D6?style=for-the-badge)](https://videos.flisk.si/app)
-[![Mac](https://img.shields.io/badge/Mac-Install-555555?style=for-the-badge&logo=apple&logoColor=white)](https://videos.flisk.si/app)
-[![Linux](https://img.shields.io/badge/Linux-Install-FCC624?style=for-the-badge&logo=linux&logoColor=black)](https://videos.flisk.si/app)
+[![Mac](https://img.shields.io/badge/Mac-Download-555555?style=for-the-badge&logo=apple&logoColor=white)](https://github.com/flisk-sh/videos/releases/latest/download/Flisk-Videos-macOS.dmg)
+[![Windows](https://img.shields.io/badge/Windows-Download-0078D6?style=for-the-badge)](https://github.com/flisk-sh/videos/releases/latest/download/Flisk-Videos-Windows.exe)
+[![Linux](https://img.shields.io/badge/Linux-Download-FCC624?style=for-the-badge&logo=linux&logoColor=black)](https://github.com/flisk-sh/videos/releases/latest/download/Flisk-Videos-Linux.AppImage)
+[![Linux_.deb](https://img.shields.io/badge/Linux_.deb-Download-A81D33?style=for-the-badge&logo=debian&logoColor=white)](https://github.com/flisk-sh/videos/releases/latest/download/Flisk-Videos-Linux.deb)
+
+On a Mac, open the download and drag the app onto Applications. On a phone or tablet, open https://videos.flisk.si/app to add it to the home screen. We pay no signing fee, so the first opening shows a warning. On a Mac press **Done**, then System Settings, Privacy & Security, **Open Anyway**. On Windows press **More info**, then **Run anyway**.
 
 Hand-picked documentaries, short films and music, and a search of open video sources, from the browser's address bar. A Cloudflare Worker with no database, no keys and no dependencies.
 
