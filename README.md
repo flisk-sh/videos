@@ -5,7 +5,7 @@
 [![Linux](https://img.shields.io/badge/Linux-Download-FCC624?style=for-the-badge&logo=linux&logoColor=black)](https://github.com/flisk-sh/videos/releases/latest/download/Flisk-Videos-Linux.AppImage)
 [![Linux_.deb](https://img.shields.io/badge/Linux_.deb-Download-A81D33?style=for-the-badge&logo=debian&logoColor=white)](https://github.com/flisk-sh/videos/releases/latest/download/Flisk-Videos-Linux.deb)
 
-On a Mac, open the download and drag the app onto Applications. On a phone or tablet, open https://videos.flisk.si/app to add it to the home screen. We pay no signing fee, so the first opening shows a warning. On a Mac press **Done**, then System Settings, Privacy & Security, **Open Anyway**. On Windows press **More info**, then **Run anyway**.
+**[⬇ Get the app](#get-the-app)**
 
 Hand-picked documentaries, short films and music, and a search of open video sources, from the browser's address bar. A Cloudflare Worker with no database, no keys and no dependencies.
 
@@ -30,7 +30,16 @@ A shared link shows the title, a line of text and the picture of the page ([ADR 
 
 ## Get the app
 
-[videos.flisk.si/app](https://videos.flisk.si/app) shows how to install the site on Android, iPhone, iPad, Windows, Mac and Linux. It installs from the browser, free and without a store.
+| Platform | Download | Notes |
+|---|---|---|
+| macOS | [.dmg](https://github.com/flisk-sh/videos/releases/latest/download/Flisk-Videos-macOS.dmg) | Open it and drag Flisk Videos into Applications. Or, with no warning: `brew tap flisk-sh/videos https://github.com/flisk-sh/videos && brew trust flisk-sh/videos && brew install --cask flisk-videos` |
+| Windows | [.exe](https://github.com/flisk-sh/videos/releases/latest/download/Flisk-Videos-Windows.exe) | On the SmartScreen warning: More info, then Run anyway |
+| Linux | [AppImage](https://github.com/flisk-sh/videos/releases/latest/download/Flisk-Videos-Linux.AppImage) · [.deb](https://github.com/flisk-sh/videos/releases/latest/download/Flisk-Videos-Linux.deb) | AppImage: allow it to run as a program, then open it |
+| Android, iPhone, iPad | no app file yet | Open https://videos.flisk.si/app and add it to the home screen |
+
+**First run on a Mac:** the app is not signed by Apple, because we pay no fee, so the Mac stops it once. Press **Done**, open System Settings, Privacy & Security, scroll down, press **Open Anyway**. The brew command above skips this.
+
+Only download Flisk Videos from this page or GitHub Releases.
 
 ## Addresses
 
